@@ -454,6 +454,24 @@ describe('Plex Home profiles', () => {
       expect(await titles(cookie)).toEqual(['Cartoon', 'Comedy']);
     });
 
+    it('signs the device out of settings when it goes to someone with limits, and only then', async () => {
+      sees = { [KID]: [cartoon!].map(onPlex) };
+      const { app, store, id } = await synced({ restrictionProfile: 'little_kid' });
+      const isOwner = async (cookie: string) =>
+        (await app.inject({ method: 'GET', url: '/api/settings', headers: { cookie } })).statusCode === 200;
+      let tablet = signedInAsOwner(app);
+      for (const name of ['Owner', 'Member']) {
+        tablet = cookiesOf(await select(app, idOf(store, name), { cookie: tablet, pin: name === 'Member' ? '1234' : undefined }), tablet);
+        expect(await isOwner(tablet)).toBe(true);
+      }
+      const together = (ids: number[]) =>
+        app.inject({ method: 'POST', url: '/api/profiles/together', headers: { cookie: tablet }, payload: { ids } });
+      tablet = cookiesOf(await together([idOf(store, 'Member'), id]), tablet);
+      expect(await isOwner(tablet)).toBe(true); // Member is still the one holding it.
+      tablet = cookiesOf(await select(app, id, { cookie: tablet }), tablet);
+      expect(await isOwner(tablet)).toBe(false);
+    });
+
     it('offers a group only what everyone in it can open', async () => {
       sees = { [KID]: [cartoon!, comedy!].map(onPlex) };
       const { app, store, id, titles } = await synced({ restrictionProfile: 'little_kid' });

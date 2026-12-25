@@ -1,5 +1,5 @@
 import type { ProfileChoice } from '@curatorr/shared';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { parse, within, type RouteModule } from '../context.js';
 import { Guesses } from '../guesses.js';
@@ -7,8 +7,10 @@ import { HttpError } from '../http.js';
 import { syncServerState } from '../services/mediaServer.js';
 import { hashPin, pinMatches } from '../pins.js';
 import { linkProfile, verifyPin } from '../services/profiles.js';
+import { isLimited } from '../services/recommend.js';
 import {
   PIN_HOLDS_MS,
+  clearAdminCookie,
   clearProfileCookie,
   clearTogetherCookie,
   currentProfile,
@@ -92,9 +94,19 @@ export const profileRoutes: RouteModule = (app, { store }) => {
     // One profile on its own ends watching together.
     clearTogetherCookie(reply);
     await within(syncServerState(store, row, req.log), readWait([row]));
-    // Read again: the sync may have found out what they can open.
-    return profileFor(store, store.profileRow(row.id) ?? row);
+    return handedTo(reply, row);
   });
+
+  /**
+   * The profile now holding the device, as the app sees it, read again since the sync may have found out what they can
+   * open. One with parental limits signs the device out of settings: a parent who set Curatorr up on the family tablet
+   * mustn't leave its limits and PINs open to a kid.
+   */
+  function handedTo(reply: FastifyReply, row: ProfileRow) {
+    const now = store.profileRow(row.id) ?? row;
+    if (isLimited(store, now)) clearAdminCookie(reply);
+    return profileFor(store, now);
+  }
 
   /**
    * Watching together: these profiles pick as one until the evening is over. Protected ones ask for their
@@ -145,7 +157,7 @@ export const profileRoutes: RouteModule = (app, { store }) => {
     const held = members.filter((m) => unlocks.has(m.id) || entered.has(m.id));
     setUnlocks(req, reply, store, new Map(held.map((m) => [m.id, until(m.id)])));
     await within(Promise.all(members.map((m) => syncServerState(store, m, req.log))), readWait(members));
-    return [lead, ...others].map((r) => profileFor(store, store.profileRow(r.id) ?? r));
+    return [handedTo(reply, lead), ...others.map((r) => profileFor(store, store.profileRow(r.id) ?? r))];
   });
 
   app.post('/api/profiles/logout', async (_req, reply) => {
