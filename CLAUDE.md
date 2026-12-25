@@ -31,7 +31,7 @@ npm run icons        # regenerates the committed PWA icons from web/public/logo.
 - **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and `develop` and on pull requests:
   - the typecheck, the tests and the build, on Node 26 and 22.13;
   - the changelog check, and on `main` the release (see below);
-  - everywhere but `main`, a build of the Docker image for both platforms, without pushing it. Then it starts the amd64 image in demo mode, which must become healthy, run as PUID:PGID, keep the database at mode 600 and exit with 0 on SIGTERM.
+  - everywhere but `main`, a build of the Docker image for both platforms, without pushing it. Then it starts the amd64 image in demo mode (`.github/scripts/start-image.sh`), which must become healthy, run as PUID:PGID, keep the database at mode 600 and exit with 0 on SIGTERM. A release starts its own image the same way before pushing it.
   - Actions are pinned to commit SHAs, with the release in a comment. Change both together.
 - **Dependency updates:** Dependabot (`.github/dependabot.yml`) opens grouped pull requests against `develop`: monthly for npm and the Actions, weekly for the Dockerfile's base images, which are pinned by full version and digest (a moving tag like `26-alpine` never got past the wait). New versions wait a week first. `node-security.yml` fails every Monday that Node has a security release the Dockerfile lacks (`node .github/scripts/node-security.mjs` checks it by hand). A new Node major is adopted by hand.
 
