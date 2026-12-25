@@ -292,17 +292,18 @@ export function undoFeedback(id: number) {
 }
 
 /**
- * Undoes a mark saved for several people: whether the media server failed for any of them, and the error when some
- * rows couldn't be undone. It only throws when none could.
+ * Undoes a mark saved for several people. `left` are the rows still there, to try again: those the media server didn't
+ * answer for, and those Curatorr itself didn't, with its `error`.
  */
-export async function undoAll(ids: number[]): Promise<{ server?: ServerSyncResult; partial?: unknown }> {
+export async function undoAll(ids: number[]): Promise<{ left: number[]; error?: unknown }> {
   const results = await Promise.allSettled(ids.map(undoFeedback));
-  const done = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-  if (failed && !done.length) throw failed.reason;
+  const rejected = results.find((r) => r.status === 'rejected');
   return {
-    server: done.some((r) => r.server === 'failed') ? 'failed' : done[0]?.server,
-    partial: failed?.reason,
+    left: ids.filter((_, i) => {
+      const r = results[i]!;
+      return r.status === 'rejected' || r.value.server === 'failed';
+    }),
+    error: rejected?.reason,
   };
 }
 

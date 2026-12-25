@@ -151,6 +151,12 @@ export async function revertInJellyfin(
     }
     return 'synced';
   } catch (err) {
+    if (err instanceof UpstreamError && err.status === 404) {
+      // Jellyfin no longer has the movie, so there's nothing to change back.
+      if (kind === 'seen') store.removeWatched(profile.id, movie.id);
+      else store.removeFromWatchlist(profile.id, movie.id);
+      return 'skipped';
+    }
     log.warn({ err, movie: movie.title, profile: profile.name, kind }, 'could not undo the change in Jellyfin');
     return 'failed';
   }

@@ -46,7 +46,8 @@ export async function saveFeedback(
 
 /**
  * Undoes one row of `row`'s feedback. A shown, skipped or played pick just goes. A mark goes with every mark of its kind
- * for the movie, and the media server is changed back only where Curatorr changed it: answers what it did then.
+ * for the movie, and the media server is changed back only where Curatorr changed it: answers what it did then. When
+ * that failed the marks stay, since the server still has it, and so does the way to undo it later.
  */
 export async function undoFeedback(
   store: Store,
@@ -58,15 +59,17 @@ export async function undoFeedback(
     store.deleteFeedback(row.id, entry.id);
     return undefined;
   }
-  const { serverSynced } = store.deleteMarks(row.id, entry.movieId, entry.kind);
-  const movie = store.movie(entry.movieId);
-  if (!serverSynced || !movie || !isServerMark(entry.kind)) return 'skipped';
-  return revertMark(store, row, movie, entry.kind, log);
+  const { movieId, kind } = entry;
+  const movie = store.movie(movieId);
+  const changed = movie && isServerMark(kind) && store.serverSynced(row.id, movieId, kind);
+  const result = changed ? await revertMark(store, row, movie, kind, log) : 'skipped';
+  if (result !== 'failed') store.deleteMarks(row.id, movieId, kind);
+  return result;
 }
 
 /**
  * Takes a movie off `row`'s watchlist: its Watchlist marks, and the media server's entry when Curatorr put it there, or
- * any entry while the owner lets marks update the server.
+ * any entry while the owner lets marks update the server. As with Undo, nothing goes when the server doesn't answer.
  */
 export async function takeOffWatchlist(
   store: Store,
@@ -74,8 +77,9 @@ export async function takeOffWatchlist(
   movie: StoredMovie,
   log: FastifyBaseLogger,
 ): Promise<ServerSyncResult> {
-  const { serverSynced } = store.deleteMarks(row.id, movie.id, 'later');
   const onServer = store.watchlistIds(row.id).has(movie.id);
-  if (!onServer || !(serverSynced || store.get('app').syncToServer)) return 'skipped';
-  return revertMark(store, row, movie, 'later', log);
+  const mayChange = store.get('app').syncToServer || store.serverSynced(row.id, movie.id, 'later');
+  const result = onServer && mayChange ? await revertMark(store, row, movie, 'later', log) : 'skipped';
+  if (result !== 'failed') store.deleteMarks(row.id, movie.id, 'later');
+  return result;
 }

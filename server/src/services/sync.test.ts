@@ -12,6 +12,7 @@ import { LibrarySync } from './library.js';
 import { syncServerState } from './mediaServer.js';
 import { ensurePlexIds } from './plexLibrary.js';
 import { toDTO } from './recommend.js';
+import { syncRequests } from './requests.js';
 import { listen, oldDatabase, silentLog, tempStore } from '../testing.js';
 
 const RADARR_KEY = 'radarr-key';
@@ -347,6 +348,19 @@ describe('library sync against fake Radarr and Plex servers', () => {
     expect(store.get('seerrSync').error).toMatch(/Seerr: unauthorized/);
     expect(store.get('sync').error).toBeNull();
     expect([...store.requestedIds(owner)]).toEqual([2]);
+  });
+
+  it('drops the answer of a Seerr that was disconnected while it was being read', async () => {
+    const owner = plexProfile(OWNER_PLEX_ID, 'Plex owner');
+    await sync();
+    for (const apiKey of [SEERR_KEY, 'wrong']) {
+      store.set('seerr', { url: base, apiKey });
+      const reading = syncRequests(store, silentLog);
+      store.set('seerr', null);
+      await reading;
+      expect(store.requestedIds(owner).size).toBe(0);
+      expect(store.get('seerrSync')).toMatchObject({ at: null, error: null });
+    }
   });
 
   it('records a failed sync without losing the library', async () => {

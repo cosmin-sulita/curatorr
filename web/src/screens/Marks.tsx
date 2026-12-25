@@ -16,7 +16,7 @@ import {
   type HiddenMovie,
 } from '../lib/api';
 import { plural, serverName } from '../lib/format';
-import { MARK_LISTS, unwatchlistMessage, type MarkListId } from '../lib/marks';
+import { MARK_LISTS, stillMarkedMessage, unwatchlistMessage, type MarkListId } from '../lib/marks';
 import { ENTERED, ENTRANCE_SPRING, useEntrance } from '../lib/wizard';
 
 /** Posters shown at a time: each one is fetched as soon as it's on the page, and a list can grow to hundreds. */
@@ -93,8 +93,10 @@ export function MarksScreen({ list: id }: { list: MarkListId }) {
         });
       } else {
         const res = await undoFeedback(h.id);
-        const done = `Restored ${h.movie.title}`;
-        toast({ message: res.server === 'failed' ? `${done}, but couldn't update ${server}` : done, action: undo(h) });
+        if (res.server === 'failed') {
+          bringBack(h.movie.id);
+          toast({ message: stillMarkedMessage(h.kind, h.movie.title, status?.server ?? null) });
+        } else toast({ message: `Restored ${h.movie.title}`, action: undo(h) });
       }
     } catch (err) {
       bringBack(h.movie.id);

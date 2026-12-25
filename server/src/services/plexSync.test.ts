@@ -40,6 +40,8 @@ describe('two-way Plex sync over the API', () => {
   const watchlists = new Map<string, string[]>();
   /** While set, a Watchlist read gets the list as it was when asked, but only once `release` settles. */
   let watchlistHeld: { asked: () => void; release: Promise<void> } | null = null;
+  /** What Plex answers a change with, when it isn't making it. */
+  let changeStatus = 200;
   /** Plex leaves the Watchlist's size out of its answers. */
   let watchlistSizeUnknown = false;
   const originalDiscover = PLEX_HOSTS.discover;
@@ -63,6 +65,8 @@ describe('two-way Plex sync over the API', () => {
           },
         });
       }
+      const change = url.pathname.startsWith('/:/') || url.pathname.startsWith('/actions/');
+      if (change && changeStatus !== 200) return json(changeStatus, {});
       if (url.pathname === '/:/scrobble' || url.pathname === '/:/unscrobble') {
         calls.push({ action: url.pathname.slice(3), key: url.searchParams.get('key'), token });
         return json(200, {});
@@ -119,6 +123,7 @@ describe('two-way Plex sync over the API', () => {
 
   beforeEach(() => {
     calls.length = 0;
+    changeStatus = 200;
     store.update('app', { syncToServer: true });
   });
 
@@ -182,6 +187,29 @@ describe('two-way Plex sync over the API', () => {
     expect((await undo('Member', id)).server).toBe('synced');
     expect(calls[1]).toEqual({ action: 'unscrobble', key: '102', token: MEMBER });
     expect(store.watchedIds(profileId('Member')).has(2)).toBe(false);
+  });
+
+  it("keeps a mark Plex couldn't take back, so Undo works once it answers again", async () => {
+    const [seen, later] = [await mark('Member', 2, 'seen'), await mark('Member', 1, 'later')];
+    changeStatus = 503;
+    expect((await undo('Member', seen.id)).server).toBe('failed');
+    expect((await undo('Member', later.id)).server).toBe('failed');
+    expect((await unlist('Member', 1)).server).toBe('failed');
+    changeStatus = 200;
+    // Marks that no longer update Plex only take back what Curatorr put there, which it still knows.
+    store.update('app', { syncToServer: false });
+    expect((await undo('Member', seen.id)).server).toBe('synced');
+    expect((await undo('Member', later.id)).server).toBe('synced');
+    expect(store.watchedIds(profileId('Member')).has(2)).toBe(false);
+    expect(watchlists.get(MEMBER)).toEqual([]);
+  });
+
+  it('lets go of a mark for a movie Plex no longer has', async () => {
+    const { id } = await mark('Member', 2, 'seen');
+    changeStatus = 404;
+    expect((await undo('Member', id)).server).toBe('skipped');
+    expect(store.watchedIds(profileId('Member')).has(2)).toBe(false);
+    expect(store.feedback(profileId('Member')).filter((e) => e.kind === 'seen')).toEqual([]);
   });
 
   it('leaves Plex alone for a movie that was already watched', async () => {

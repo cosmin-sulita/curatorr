@@ -1,6 +1,6 @@
 import type { Pick, Profile } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
-import { isMarkList, markMessage, unwatchlistMessage, withWatchlist } from './marks';
+import { isMarkList, markMessage, stillMarkedMessage, unwatchlistMessage, withWatchlist } from './marks';
 
 const person = (id: number, name: string): Profile => ({
   id,
@@ -26,6 +26,13 @@ describe('what a mark says', () => {
     expect(markMessage('never', 'Heat', undefined, 'plex', ['A', 'B'])).toBe("Heat won't be suggested to A and B again");
     expect(markMessage('later', 'Heat', 'failed', 'plex', ['A', 'B'])).toBe(
       "Added Heat to A's and B's watchlists, but couldn't update Plex",
+    );
+  });
+
+  it("says a mark is still there when the media server couldn't take it back", () => {
+    expect(stillMarkedMessage('seen', 'Heat', 'plex')).toBe("Couldn't reach Plex, so Heat is still marked as seen");
+    expect(stillMarkedMessage('later', 'Heat', 'jellyfin')).toBe(
+      "Couldn't reach Jellyfin, so Heat is still on your watchlist",
     );
   });
 

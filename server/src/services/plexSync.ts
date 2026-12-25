@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import { UpstreamError } from '../http.js';
 import { addToWatchlist, PlexServerClient, removeFromWatchlist } from '../integrations/plex.js';
 import type { ProfileRow, StoredMovie, Store } from '../store.js';
 import type { ServerMark, ServerSyncResult } from './mediaServer.js';
@@ -58,6 +59,12 @@ export async function revertInPlex(
     store.removeFromWatchlist(profile.id, movie.id);
     return 'synced';
   } catch (err) {
+    if (err instanceof UpstreamError && err.status === 404) {
+      // Plex no longer has the movie, so there's nothing to change back.
+      if (kind === 'seen') store.removeWatched(profile.id, movie.id);
+      else store.removeFromWatchlist(profile.id, movie.id);
+      return 'skipped';
+    }
     log.warn({ err, movie: movie.title, profile: profile.name, kind }, 'could not undo the change in Plex');
     return 'failed';
   }

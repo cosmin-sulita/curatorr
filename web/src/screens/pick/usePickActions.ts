@@ -2,10 +2,10 @@ import type { AppStatus, Pick } from '@curatorr/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import type { MouseEvent } from 'react';
 import type { ForWhomKind } from '../../components/ForWhom';
-import { useToast } from '../../components/Toast';
+import { useToast, type ToastAction } from '../../components/Toast';
 import { errorMessage, refreshQuestions, removeFromWatchlist, sendFeedback, undoAll } from '../../lib/api';
 import { fallBackIfStillHere, serverName, vibrate, type WatchLink } from '../../lib/format';
-import { markMessage, unwatchlistMessage, withWatchlist, type Decline } from '../../lib/marks';
+import { markMessage, stillMarkedMessage, unwatchlistMessage, withWatchlist, type Decline } from '../../lib/marks';
 import { justArrived } from '../../lib/router';
 import type { PickQueue } from './usePickQueue';
 
@@ -42,31 +42,34 @@ export function usePickActions({
     const who = profileIds?.flatMap((id) => people.find((p) => p.id === id)?.name ?? []);
     vibrate();
     // Undo puts it back where it was.
-    const putBack = queue.take(pick);
+    let putBack = queue.take(pick);
     // A skip only demotes the movie; the other marks change what the questions can offer
     // (and Seen it adds to "Something like…"'s recently watched), and so does undoing them.
     const refresh = () => {
       if (kind !== 'skipped') refreshQuestions(qc);
     };
+    // The pick is back at once. What couldn't be undone is still marked, so it goes again, with Undo to try once more.
+    const undo = (ids: number[]): ToastAction => ({
+      kind: 'undo',
+      run: () => {
+        putBack();
+        void undoAll(ids).then(({ left, error }) => {
+          refresh();
+          if (!left.length) return;
+          const why = error ? errorMessage(error) : stillMarkedMessage(kind, pick.movie.title, server);
+          const some = left.length < ids.length;
+          if (!some) putBack = queue.take(pick);
+          toast({ message: some ? `Undone, but not for everyone. ${why}` : why, action: undo(left) });
+        });
+      },
+    });
     sendFeedback(pick.movie.id, kind, { profileIds })
       .then(({ ids, server: result }) => {
         refresh();
         toast({
           message: markMessage(kind, pick.movie.title, result, server, who),
           duration: kind === 'skipped' ? 3000 : undefined,
-          action: {
-            kind: 'undo',
-            run: () => {
-              putBack();
-              undoAll(ids)
-                .then((res) => {
-                  refresh();
-                  if (res.partial) toast({ message: `Undone, but not for everyone: ${errorMessage(res.partial)}` });
-                  else if (res.server === 'failed') toast({ message: `Undone here, but ${name} couldn't be updated` });
-                })
-                .catch((err) => toast({ message: errorMessage(err) }));
-            },
-          },
+          action: undo(ids),
         });
       })
       .catch((err) => {

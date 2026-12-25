@@ -35,6 +35,12 @@ export function markMessage(
   return `Marked ${title} as seen`;
 }
 
+/** Toast after an Undo the media server didn't answer: the mark stays, so it can be undone again. */
+export function stillMarkedMessage(kind: Decline, title: string, server: MediaServer | null) {
+  const still = kind === 'later' ? 'on your watchlist' : 'marked as seen';
+  return `Couldn't reach ${serverName(server)}, so ${title} is still ${still}`;
+}
+
 /** The pick once it's on these people's watchlists only: its chip names who's left, or goes. */
 export function withWatchlist(pick: Pick, profileIds: number[], people: Profile[]): Pick {
   const names = people.filter((p) => profileIds.includes(p.id)).map((p) => p.name);
