@@ -163,7 +163,7 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
   - Watchlist's sheet only offers those who don't have it yet. Taking it off asks whose ("Take it off whose watchlist?"), starting with nobody ticked.
   - `POST /api/feedback` returns `ids`, one per row, and Undo deletes each of them. `DELETE` accepts a row of the device's profile, or of anyone in the current group when it was made tonight.
   - **Afterwards:** `accepted` in a group also records a `together` row (migration v9; a second Watch within 6 hours reuses it).
-    - Every 10 minutes, outside demo mode, `services/together.ts` (`settleTogether`, started in `index.ts`) refreshes the members' histories.
+    - Every 10 minutes, outside demo mode, `services/together.ts` (`settleTogether`, started in `index.ts`) refreshes the members' histories: once each, only from when a movie can be nearly over until three hours after its end, and a last time after 12 hours.
     - Once one shows the movie watched since the pick, the others who haven't watched it get `seen` and `applyMark`.
     - Rows close then, or after 12 hours.
 - **Ranking:**

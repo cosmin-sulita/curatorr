@@ -19,6 +19,8 @@ describe('marking a movie watched for everyone who watched it together', () => {
   let viewedAt: Record<string, number> = {};
   /** The accounts Curatorr marked it watched for. */
   let scrobbled: string[] = [];
+  /** The accounts whose watch history was read, each time. */
+  let read: string[] = [];
   const cleanups: (() => void)[] = [];
 
   beforeAll(async () => {
@@ -30,6 +32,7 @@ describe('marking a movie watched for everyone who watched it together', () => {
         res.end(JSON.stringify(body));
       };
       if (url.pathname === '/library/sections/1/all') {
+        read.push(token);
         const seen = viewedAt[token];
         return json(200, {
           MediaContainer: {
@@ -58,6 +61,7 @@ describe('marking a movie watched for everyone who watched it together', () => {
   afterEach(() => {
     viewedAt = {};
     scrobbled = [];
+    read = [];
     cleanups.splice(0).forEach((cleanup) => cleanup());
   });
 
@@ -75,8 +79,12 @@ describe('marking a movie watched for everyone who watched it together', () => {
       rmSync(dir, { recursive: true, force: true });
     });
     store.update('plex', { adminToken: 'owner-token', machineId: 'machine', serverUrl: base, sectionIds: ['1'] });
-    const matrix = { ...fromRadarr({ id: 1, title: 'The Matrix', tmdbId: 603, hasFile: true }), plexRatingKey: '101', plexGuid: 'g' };
-    store.replaceMovies([matrix], Date.now());
+    const matrix = {
+      ...fromRadarr({ id: 1, title: 'The Matrix', tmdbId: 603, hasFile: true, runtime: 136 }),
+      plexRatingKey: '101',
+      plexGuid: 'g',
+    };
+    store.replaceMovies([matrix, { ...fromRadarr({ id: 2, title: 'Heat', tmdbId: 949, hasFile: true }) }], Date.now());
     const [alex, sam] = ['Alex', 'Sam'].map((name) => {
       const id = store.createLocalProfile(name);
       store.setProfileTokens(id, `${name.toLowerCase()}-user`, `${name.toLowerCase()}-token`);
@@ -104,6 +112,33 @@ describe('marking a movie watched for everyone who watched it together', () => {
     await settleTogether(store, silentLog);
     expect(seenBy(sam)).toEqual([]);
     expect(store.pendingTogether()).toHaveLength(1);
+  });
+
+  it('reads nobody before the movie can be over, then each person once, however many movies they started', async () => {
+    const { store, alex, sam, startedAt } = pickedTogether();
+    await settleTogether(store, silentLog, startedAt + HOUR);
+    expect(read).toEqual([]);
+    startedTogether(store, 2, [alex, sam], startedAt);
+    await settleTogether(store, silentLog, startedAt + 2 * HOUR);
+    expect(read.sort()).toEqual(['alex-token', 'sam-token']);
+  });
+
+  it('stops asking a few hours after the movie, until one last time before giving up', async () => {
+    const { store, sam, startedAt, seenBy } = pickedTogether();
+    await settleTogether(store, silentLog, startedAt + 8 * HOUR);
+    expect(read).toEqual([]);
+    viewedAt = { 'alex-token': plexSeconds(startedAt + 7 * HOUR) };
+    await settleTogether(store, silentLog, startedAt + 13 * HOUR);
+    expect(seenBy(sam)).toEqual([1]);
+    expect(store.pendingTogether()).toEqual([]);
+  });
+
+  it("doesn't take a later evening's watch for the one together, after Curatorr was off for a while", async () => {
+    const { store, sam, startedAt, seenBy } = pickedTogether();
+    viewedAt = { 'alex-token': plexSeconds(startedAt + 30 * HOUR) };
+    await settleTogether(store, silentLog, startedAt + 31 * HOUR);
+    expect(seenBy(sam)).toEqual([]);
+    expect(store.pendingTogether()).toEqual([]);
   });
 
   it('gives up twelve hours after the pick', async () => {
