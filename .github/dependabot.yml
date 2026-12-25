@@ -1,4 +1,4 @@
-# Monthly, grouped pull requests against develop. Their subjects use chore, ci and build, which stay
+# Grouped pull requests against develop, monthly for npm and the Actions, weekly for the Dockerfile. Their subjects use chore, ci and build, which stay
 # out of What's new. A new version waits a week first, since a hijacked package is usually caught by then.
 version: 2
 updates:
@@ -36,12 +36,13 @@ updates:
       actions:
         patterns: ['*']
 
-  # The Dockerfile pins its base images by digest, so this proposes their rebuilds too.
+  # The Dockerfile pins its base images by version and digest, so this proposes their rebuilds too. Weekly, since
+  # they bring Node's security releases; node-security.yml warns when one is still missing.
   - package-ecosystem: docker
     directory: /
     target-branch: develop
     schedule:
-      interval: monthly
+      interval: weekly
     cooldown:
       default-days: 7
     commit-message:

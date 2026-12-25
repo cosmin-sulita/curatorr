@@ -1,11 +1,14 @@
 # syntax=docker/dockerfile:1
-# The base images are pinned by digest: Dependabot proposes newer ones as pull
-# requests, so CI builds and starts each before it ships with a release.
+# The base images are pinned by version and digest: Dependabot proposes newer ones
+# as pull requests, so CI builds and starts each before it ships with a release.
+# The version is spelled out because Docker Hub moves a tag like 26-alpine every few
+# days, which always made it too new for Dependabot's week of waiting. The Node
+# security workflow checks it against Node's security releases.
 
 # ---- build ------------------------------------------------------------------
 # Runs on the build machine's own platform: everything it produces is plain
 # JavaScript, so a multi-arch build doesn't need to emulate this stage.
-FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:298992629d69bbd5b2b03ad57094d8e4fcb3a8eeb7c4e25d29de656519568913 AS build
+FROM --platform=$BUILDPLATFORM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -24,7 +27,7 @@ RUN mkdir /prod && cp package.json package-lock.json /prod/ \
   && cd /prod && npm ci --omit=dev --workspace=server --ignore-scripts
 
 # ---- runtime ----------------------------------------------------------------
-FROM node:26-alpine@sha256:6f08a523443ddedf52941874c203475b0ad503e859ad70cb26ab8be9a517dbd5
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 RUN apk add --no-cache su-exec tzdata
 
 ENV NODE_ENV=production \
