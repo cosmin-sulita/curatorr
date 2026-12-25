@@ -22,7 +22,9 @@ export const statusRoutes: RouteModule = (app, { store, library }) => {
     // The profile cookie outlives a session, so picking a profile isn't the only time to catch up
     // with the media server: refresh a stale watch history in the background whenever the app opens.
     for (const row of group) {
-      syncServerState(store, row, req.log).catch((err) => req.log.warn({ err }, 'media server state sync failed'));
+      syncServerState(store, row, req.log, { unasked: true }).catch((err) =>
+        req.log.warn({ err }, 'media server state sync failed'),
+      );
     }
     const admin = isAdmin(req, store);
     // A sync error names Radarr's or the media server's address, which only the owner needs to see.

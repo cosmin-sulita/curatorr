@@ -7,22 +7,28 @@ import { importHomeUsers, plexStateReader } from './profiles.js';
 
 /** A profile's watch history and watchlist read from the media server this recently are fresh enough. */
 const SERVER_STATE_TTL_MS = 10 * 60 * 1000;
+/**
+ * After a read that failed, opening the app waits this long before starting another. The app asks for the status every
+ * two seconds while a read is under way, so without a wait it would go on asking for as long as the server is down.
+ */
+const FAILED_READ_WAIT_MS = 60 * 1000;
 /** After a library sync, this many profiles are read at a time: each is a listing of the whole library. */
 const READERS = 2;
 
 /**
- * Per store and profile: the read under way, so status refetches and a profile pick share one, and when one last
- * changed what the profile picks from.
+ * Per store and profile: the read under way, so status refetches and a profile pick share one, when the last one
+ * failed, if it did, and when one last changed what the profile picks from.
  */
 interface Reads {
   pending: Map<number, Promise<void>>;
+  failedAt: Map<number, number>;
   changedAt: Map<number, number>;
 }
 const allReads = new WeakMap<Store, Reads>();
 
 function readsOf(store: Store): Reads {
   let reads = allReads.get(store);
-  if (!reads) allReads.set(store, (reads = { pending: new Map(), changedAt: new Map() }));
+  if (!reads) allReads.set(store, (reads = { pending: new Map(), failedAt: new Map(), changedAt: new Map() }));
   return reads;
 }
 
@@ -53,13 +59,14 @@ export async function refreshProfiles(store: Store, log: FastifyBaseLogger) {
 /**
  * Refreshes a profile's watch history and watchlist from the media server, if they are stale (or `force`). Plex and
  * Jellyfin each read and store their own; what's common happens here: freshness, one read at a time per profile, and
- * following movies taken off the server's watchlist while marks update it (`syncToServer`).
+ * following movies taken off the server's watchlist while marks update it (`syncToServer`). `unasked` is for opening
+ * the app, which waits a little after a read that failed.
  */
 export async function syncServerState(
   store: Store,
   row: ProfileRow,
   log: FastifyBaseLogger,
-  { force = false }: { force?: boolean } = {},
+  { force = false, unasked = false }: { force?: boolean; unasked?: boolean } = {},
 ) {
   // Before the first library sync there's nothing to match them with, and an empty read would pass for fresh for
   // ten minutes. The status calls made while that sync runs read them once the library is in.
@@ -71,10 +78,17 @@ export async function syncServerState(
   // Fresh either way round: a read dated in the future was made while the clock was wrong.
   if (!force && row.watched_synced_at && Math.abs(Date.now() - row.watched_synced_at) < SERVER_STATE_TTL_MS) return;
 
-  const { pending } = readsOf(store);
+  const { pending, failedAt } = readsOf(store);
   let sync = pending.get(row.id);
   if (!sync) {
-    sync = readAndFollow(store, row, log, read).finally(() => pending.delete(row.id));
+    if (unasked && Math.abs(Date.now() - (failedAt.get(row.id) ?? 0)) < FAILED_READ_WAIT_MS) return;
+    const readBefore = store.profileRow(row.id)?.watched_synced_at;
+    sync = readAndFollow(store, row, log, read).finally(() => {
+      pending.delete(row.id);
+      // The readers log what went wrong and leave the history as it was, with its date.
+      if (store.profileRow(row.id)?.watched_synced_at === readBefore) failedAt.set(row.id, Date.now());
+      else failedAt.delete(row.id);
+    });
     pending.set(row.id, sync);
   }
   await sync;

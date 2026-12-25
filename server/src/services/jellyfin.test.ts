@@ -87,6 +87,9 @@ function fakeJellyfin() {
     signIns: 0,
     version: '12.0.1',
     usersStatus: 200,
+    /** What reading movies answers, and how often it was asked for. */
+    itemsStatus: 200,
+    itemReads: 0,
     /** What sign-ins answer while Jellyfin isn't answering them normally. */
     authStatus: 200,
     /**
@@ -111,6 +114,7 @@ function fakeJellyfin() {
     state.marks.length = 0;
     state.version = '12.0.1';
     state.usersStatus = 200;
+    state.itemsStatus = 200;
     state.authStatus = 200;
     state.lockoutAfter = {};
     state.wrongPasswords = {};
@@ -216,6 +220,8 @@ function fakeJellyfin() {
       ]);
     }
     if (url.pathname === '/Items') {
+      state.itemReads++;
+      if (state.itemsStatus !== 200) return jf(state.itemsStatus, {});
       const userId = url.searchParams.get('userId');
       const viewer = state.users.find((u) => u.id === (userId ?? session.user))!;
       const parentId = url.searchParams.get('parentId');
@@ -511,6 +517,32 @@ describe('Curatorr with Jellyfin, over the API', () => {
     expect(await reopen()).toBe(first);
     fake.state.userData[DAD]!['jf-matrix']!.Played = true;
     expect(await reopen()).toBeGreaterThan(first!);
+  });
+
+  it("doesn't ask a server that's down again each time the app looks whether the read is over", async () => {
+    await synced();
+    const headers = { cookie: profiles.Dad! };
+    const reading = async () =>
+      ((await app.inject({ method: 'GET', url: '/api/status', headers })).json() as AppStatus).history.reading;
+    store.db.prepare('UPDATE profiles SET watched_synced_at = 1').run();
+    fake.state.itemsStatus = 503;
+    fake.state.itemReads = 0;
+    expect(await reading()).toBe(true);
+    // The app looks every two seconds until it's over: were each look to start another read, it never would be.
+    await vi.waitFor(async () => expect(await reading()).toBe(false));
+    expect(fake.state.itemReads).toBe(1);
+
+    // Picking the profile tries again at once, and so does opening the app a while later.
+    await app.inject({ method: 'POST', url: `/api/profiles/${profileId('Dad')}/select`, payload: {}, headers });
+    expect(fake.state.itemReads).toBe(2);
+    const later = Date.now() + 2 * 60 * 1000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      expect(await reading()).toBe(true);
+    } finally {
+      clock.mockRestore();
+    }
+    await vi.waitFor(() => expect(fake.state.itemReads).toBe(3));
   });
 
   it("shows a person's Jellyfin favourites in Settings, as their watchlist", async () => {
