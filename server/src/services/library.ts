@@ -45,6 +45,10 @@ export class LibrarySync {
       // Movies whose genres, keywords, plot and runtime haven't changed keep their tags: tagging is the slow part.
       const stored = new Map(this.store.movies().map((m) => [m.id, m]));
       const movies: StoredMovie[] = raw.filter((m) => m.hasFile).map((m) => fromRadarr(m, stored.get(m.id)));
+      // A new Radarr whose library isn't imported yet, say. Taking its word would empty Curatorr's.
+      if (!movies.length && stored.size) {
+        throw new Error('Radarr lists no downloaded movies, so Curatorr keeps the library as it was');
+      }
       // Collections give each saga's full part list; without them only owned parts are counted.
       const collections = await client.collections().catch((err) => {
         this.log.warn({ err }, 'could not read Radarr collections; numbering owned parts only');
@@ -83,7 +87,8 @@ export class LibrarySync {
         }
       }
 
-      this.store.replaceMovies(movies, startedAt);
+      const listed = raw.map((m) => ({ id: m.id, tmdbId: m.tmdbId ?? null }));
+      this.store.replaceMovies(movies, startedAt, listed);
       this.store.set('sync', { at: startedAt, movies: movies.length, matched, error: null });
       this.log.info({ movies: movies.length, matched, ms: Date.now() - startedAt }, 'library synced');
       // A PIN, a parental limit or an administrator's rights may have changed on the media server since.

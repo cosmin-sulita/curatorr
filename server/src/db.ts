@@ -159,6 +159,11 @@ export const migrations: string[] = [
   `
   ALTER TABLE profiles ADD COLUMN pin_hash TEXT;  -- scrypt, never the PIN itself (pins.ts); NULL for none
   `,
+  // v12: marks know their movie by TMDB id, since Radarr numbers its movies anew when it's rebuilt.
+  `
+  ALTER TABLE feedback ADD COLUMN tmdb_id INTEGER;  -- NULL for a movie that had left the library before v12
+  UPDATE feedback SET tmdb_id = (SELECT m.tmdb_id FROM movies m WHERE m.id = feedback.movie_id);
+  `,
 ];
 
 /** Opens the database, updating an older one: after a copy in config/backups, with `backups`. */

@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openDb, type DB } from '../db.js';
+import { openDb } from '../db.js';
 import { PLEX_HOSTS } from '../integrations/plex.js';
 import { fromRadarr, type RadarrMovie } from '../integrations/radarr.js';
 import type { SeerrRequest, SeerrUser } from '../integrations/seerr.js';
@@ -12,7 +12,7 @@ import { LibrarySync } from './library.js';
 import { syncServerState } from './mediaServer.js';
 import { ensurePlexIds } from './plexLibrary.js';
 import { toDTO } from './recommend.js';
-import { listen, silentLog, tempStore } from '../testing.js';
+import { listen, oldDatabase, silentLog, tempStore } from '../testing.js';
 
 const RADARR_KEY = 'radarr-key';
 const OWNER_TOKEN = 'owner-token';
@@ -103,6 +103,8 @@ describe('library sync against fake Radarr and Plex servers', () => {
   let base: string;
   let store: Store;
   let closeStore: () => void;
+  /** What Radarr lists; a test may change it. */
+  let inRadarr = radarrMovies;
   const plexHosts = { ...PLEX_HOSTS };
 
   beforeAll(async () => {
@@ -113,7 +115,7 @@ describe('library sync against fake Radarr and Plex servers', () => {
         res.end(JSON.stringify(body));
       };
       if (url.pathname === '/api/v3/movie') {
-        return req.headers['x-api-key'] === RADARR_KEY ? json(200, radarrMovies) : json(401, { error: 'nope' });
+        return req.headers['x-api-key'] === RADARR_KEY ? json(200, inRadarr) : json(401, { error: 'nope' });
       }
       if (url.pathname === '/api/v3/collection') {
         return json(200, [
@@ -176,6 +178,7 @@ describe('library sync against fake Radarr and Plex servers', () => {
     store.update('plex', { adminToken: OWNER_TOKEN, machineId: 'machine', serverUrl: base, sectionIds: ['1'] });
     store.set('setupComplete', true);
     metadataLookups.length = 0;
+    inRadarr = radarrMovies;
   });
 
   afterEach(() => closeStore());
@@ -353,6 +356,93 @@ describe('library sync against fake Radarr and Plex servers', () => {
     expect(store.get('sync').error).toMatch(/Radarr: unauthorized/);
     expect(store.movies()).toHaveLength(3);
   });
+
+  it('keeps the library, and says so, when Radarr lists no downloaded movies', async () => {
+    await sync();
+    for (const answer of [[], [{ ...radarrMovies[0]!, hasFile: false }]]) {
+      inRadarr = answer;
+      await expect(sync()).rejects.toThrow(/no downloaded movies/);
+      expect(store.get('sync')).toMatchObject({ movies: 3, error: expect.stringMatching(/no downloaded movies/) });
+      expect(store.movies()).toHaveLength(3);
+    }
+  });
+
+  describe('when Radarr is rebuilt, and gives its movies other ids', () => {
+    /** The Matrix 1 → 4, Heat 2 → 1, Alien 4 → 2, with every file imported again. */
+    const rebuilt = ([[4, 0], [1, 1], [3, 2], [2, 3]] as const).map(([id, i]) => ({
+      ...radarrMovies[i]!,
+      id,
+      movieFile: radarrMovies[i]!.hasFile ? { dateAdded: '2026-10-01T08:00:00Z' } : undefined,
+    }));
+    const marks = (profileId: number) => store.feedback(profileId).map((f) => [f.movieId, f.kind]);
+
+    it('takes every mark, watch, watchlist, request and evening together along to the same movie', async () => {
+      await sync();
+      const id = plexProfile(OWNER_PLEX_ID, 'Alex');
+      store.addFeedback(id, 1, 'later', 1000);
+      const never = store.addFeedback(id, 2, 'never', 2000);
+      store.replaceWatched(id, [{ movieId: 1, viewedAt: 5 }, { movieId: 4, viewedAt: 6 }], 1);
+      store.replaceWatchlist(id, [2, 1], 100);
+      store.replaceWatchlist(id, [2, 1, 4], 200);
+      store.replaceRequests([{ profileId: id, movieId: 2, requestedAt: 7 }]);
+      store.recordTogether(4, [id, 99], 8, 0);
+
+      inRadarr = rebuilt;
+      await sync();
+      expect(marks(id)).toEqual([[4, 'later'], [1, 'never']]);
+      expect(store.feedbackEntryOf([id], never)).toMatchObject({ movieId: 1 }); // for Undo
+      expect(store.watchHistory(id)).toEqual([{ movieId: 2, viewedAt: 6 }, { movieId: 4, viewedAt: 5 }]);
+      expect(store.watchlistEntries(id)).toEqual([
+        { movieId: 2, addedAt: 200 },
+        { movieId: 1, addedAt: 100 },
+        { movieId: 4, addedAt: 100 },
+      ]);
+      expect([...store.requestedIds(id)]).toEqual([1]);
+      expect(store.pendingTogether()).toMatchObject([{ movieId: 2, profileIds: [id, 99] }]);
+    });
+
+    it("keeps when each movie arrived and its Plex page's name", async () => {
+      await sync();
+      await ensurePlexIds(store, store.movies());
+      inRadarr = rebuilt;
+      await sync();
+      const heat = store.movies().find((m) => m.title === 'Heat')!;
+      expect(heat).toMatchObject({ id: 1, plexSlug: 'heat', arrivedAt: '2026-04-20T08:00:00.000Z' });
+      const alien = store.movies().find((m) => m.title === 'Alien')!;
+      expect(alien).toMatchObject({ id: 2, plexSlug: '' });
+    });
+
+    it('sets the marks of a movie that left aside until it returns, under whatever id', async () => {
+      await sync();
+      const id = plexProfile(OWNER_PLEX_ID, 'Alex');
+      store.addFeedback(id, 2, 'never', 1000);
+      inRadarr = radarrMovies.filter((m) => m.id !== 2);
+      await sync();
+      // Heat's old id is now another movie's, which nobody marked.
+      inRadarr = [...inRadarr, { id: 2, title: 'Speed', tmdbId: 1637, hasFile: true, genres: ['Action'] }];
+      await sync();
+      expect(marks(id).filter(([movieId]) => store.movie(movieId as number))).toEqual([]);
+
+      inRadarr = [...inRadarr, { ...radarrMovies[1]!, id: 90 }];
+      await sync();
+      expect(marks(id)).toEqual([[90, 'never']]);
+    });
+
+    it("finds the movie of marks from before Curatorr kept its TMDB id, and drops those it can't place", async () => {
+      await sync();
+      const id = plexProfile(OWNER_PLEX_ID, 'Alex');
+      // Two movies that had left before the update: 3 is still in Radarr, without a file, and 50 is gone from it.
+      for (const movieId of [3, 50]) store.addFeedback(id, movieId, 'never', movieId);
+      store.db.exec('UPDATE feedback SET tmdb_id = NULL');
+      await sync();
+      expect(marks(id)).toHaveLength(2);
+
+      inRadarr = [...rebuilt.filter((m) => m.id !== 3), { ...radarrMovies[2]!, id: 50, hasFile: true }];
+      await sync();
+      expect(marks(id)).toEqual([[50, 'never']]);
+      expect(store.feedback(id)[0]!.createdAt).toBe(3);
+    });
+  });
 });
 
 describe('tagging a movie from Radarr', () => {
@@ -394,30 +484,11 @@ describe('re-tagging the stored library', () => {
 });
 
 describe('a database from an older version', () => {
-  /**
-   * Takes a new database back to version 6: v7 only renamed settings, v8 added Jellyfin, v9 watching together,
-   * v10 dated the watchlist and v11 gave Jellyfin profiles PINs.
-   */
-  const backToVersion6 = (db: DB) =>
-    db.exec(`
-      ALTER TABLE profiles DROP COLUMN pin_hash;
-      ALTER TABLE watchlist DROP COLUMN added_at;
-      DROP TABLE together;
-      DROP TABLE available;
-      DROP INDEX profiles_jellyfin_user;
-      ALTER TABLE profiles DROP COLUMN jellyfin_user_id;
-      ALTER TABLE movies DROP COLUMN jellyfin_id;
-      PRAGMA user_version = 6;
-    `);
 
   it('gains arrival dates and reads the library again on the next start', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'curatorr-migrate-'));
     // As version 5 left it: no arrival dates, and a recent sync that wouldn't be repeated for hours.
-    const old = openDb(dir);
-    backToVersion6(old);
-    old.exec('ALTER TABLE movies DROP COLUMN arrived_at; PRAGMA user_version = 5');
-    new Store(old).set('sync', { at: Date.now(), movies: 1, matched: 0, error: null });
-    old.close();
+    oldDatabase(dir, 5, (old) => new Store(old).set('sync', { at: Date.now(), movies: 1, matched: 0, error: null }));
 
     const store = new Store(openDb(dir));
     expect(store.get('sync').at).toBeNull();
@@ -431,12 +502,11 @@ describe('a database from an older version', () => {
   it("keeps the owner's settings that were named after Plex, under names that cover any media server", () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'curatorr-migrate-'));
     // As version 6 saved them, with syncing to Plex turned off.
-    const old = openDb(dir);
-    backToVersion6(old);
-    const save = old.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
-    save.run('app', JSON.stringify({ includeWatched: false, syncIntervalHours: 6, syncToPlex: false, boostRequests: true }));
-    save.run('sync', JSON.stringify({ at: 1, movies: 20, matchedInPlex: 12, error: null }));
-    old.close();
+    oldDatabase(dir, 6, (old) => {
+      const save = old.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+      save.run('app', JSON.stringify({ includeWatched: false, syncIntervalHours: 6, syncToPlex: false, boostRequests: true }));
+      save.run('sync', JSON.stringify({ at: 1, movies: 20, matchedInPlex: 12, error: null }));
+    });
 
     const store = new Store(openDb(dir));
     expect(store.get('app')).toEqual({ includeWatched: false, syncIntervalHours: 6, syncToServer: false, boostRequests: true });

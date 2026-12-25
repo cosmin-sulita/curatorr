@@ -4,10 +4,11 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { movieMaker, type MovieFields } from '@curatorr/shared/testing';
 import type { FastifyBaseLogger, LightMyRequestResponse } from 'fastify';
 import { buildApp } from './app.js';
-import { openDb } from './db.js';
+import { migrations, openDb } from './db.js';
 import { Store, type StoredMovie } from './store.js';
 
 export type App = Awaited<ReturnType<typeof buildApp>>['app'];
@@ -31,6 +32,15 @@ export const silentLog: FastifyBaseLogger = {
 export function tempDir(name: string) {
   const dir = mkdtempSync(path.join(tmpdir(), `curatorr-${name}-`));
   return { dir, remove: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+/** Creates `curatorr.db` in `dir` as the first `version` migrations leave it, closed again after `fill`. */
+export function oldDatabase(dir: string, version: number, fill: (db: DatabaseSync) => void) {
+  const db = new DatabaseSync(path.join(dir, 'curatorr.db'));
+  for (const sql of migrations.slice(0, version)) db.exec(sql);
+  db.exec(`PRAGMA user_version = ${version}`);
+  fill(db);
+  db.close();
 }
 
 /** An app on a temporary folder: the demo unless `demo: false`. `close` stops it and removes the folder. */

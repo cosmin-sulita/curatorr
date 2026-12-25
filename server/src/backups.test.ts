@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backUp, backUpIfDue, backupFiles } from './backups.js';
 import { migrations, openDb, transaction, type DB } from './db.js';
 import { Store } from './store.js';
-import { silentLog, tempDir } from './testing.js';
+import { oldDatabase, silentLog, tempDir } from './testing.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Noon on a day of October 2026, local time. */
@@ -42,20 +42,15 @@ const warnings = () => {
   return { log: { ...silentLog, warn }, warn };
 };
 
-/** A database as the first `version` migrations left it, with a profile that marked a movie. */
-function oldDatabase(version: number) {
-  const db = new DatabaseSync(path.join(dir, 'curatorr.db'));
-  for (const sql of migrations.slice(0, version)) db.exec(sql);
+/** A profile that marked a movie, in any version's database. */
+const fill = (db: DB) =>
   db.exec(`
-    PRAGMA user_version = ${version};
     INSERT INTO settings VALUES ('setupComplete', 'true');
     INSERT INTO movies (id, tmdb_id, title, synced_at) VALUES (7, 949, 'Heat', 1);
     INSERT INTO profiles (id, name) VALUES (1, 'Alex');
     INSERT INTO feedback (id, profile_id, movie_id, kind, created_at) VALUES (5, 1, 7, 'never', 1000);
     INSERT INTO watched VALUES (1, 7, 2000);
   `);
-  db.close();
-}
 
 const MARKS = `SELECT p.name, m.title, f.kind, f.created_at AS at, w.viewed_at AS viewed
   FROM feedback f JOIN profiles p ON p.id = f.profile_id JOIN movies m ON m.id = f.movie_id
@@ -66,11 +61,12 @@ describe('updating an older database', () => {
   const versions = Array.from({ length: migrations.length - 1 }, (_, i) => i + 1);
 
   it.each(versions)('keeps what version %i held, and backs it up first', (version) => {
-    oldDatabase(version);
+    oldDatabase(dir, version, fill);
     const db = open();
     const marks = [{ name: 'Alex', title: 'Heat', kind: 'never', at: 1000, viewed: 2000 }];
     expect(rows(db, MARKS)).toEqual(marks);
     expect(versionOf(db)).toBe(migrations.length);
+    expect(rows(db, 'SELECT tmdb_id FROM feedback')).toEqual([{ tmdb_id: 949 }]);
 
     const [backup, ...others] = backupFiles(dir);
     expect(others).toEqual([]);
@@ -87,7 +83,7 @@ describe('updating an older database', () => {
   });
 
   it('goes on with a warning when the backup fails', () => {
-    oldDatabase(1);
+    oldDatabase(dir, 1, fill);
     writeFileSync(path.join(dir, 'backups'), 'a file where the folder should be');
     const { log, warn } = warnings();
     expect(versionOf(open(log))).toBe(migrations.length);

@@ -153,8 +153,13 @@ export class Store {
     return this.movies().find((m) => m.id === id);
   }
 
-  /** Replaces the whole library in one transaction. */
-  replaceMovies(movies: StoredMovie[], syncedAt: number) {
+  /**
+   * Replaces the whole library in one transaction. Radarr's ids are only good until it's rebuilt, so what's kept about
+   * a movie follows its TMDB id. `listed` is every movie Radarr knows, also those without a file.
+   */
+  replaceMovies(movies: StoredMovie[], syncedAt: number, listed: Pick<StoredMovie, 'id' | 'tmdbId'>[] = movies) {
+    const before = this.movies();
+    const byTmdbId = new Map(before.flatMap((m) => (m.tmdbId != null ? [[m.tmdbId, m] as const] : [])));
     const upsert = this.db.prepare(`
       INSERT INTO movies (id, tmdb_id, imdb_id, title, year, overview, runtime, certification, genres, keywords,
         themes, moods, rt, imdb, tmdb, metacritic, poster_url, fanart_url, poster_path, fanart_path,
@@ -171,28 +176,68 @@ export class Store {
         plex_rating_key = excluded.plex_rating_key, jellyfin_id = excluded.jellyfin_id, added_at = excluded.added_at,
         synced_at = excluded.synced_at,
         saga_id = excluded.saga_id, saga_title = excluded.saga_title, saga_part = excluded.saga_part,
-        saga_parts = excluded.saga_parts,
-        -- Keep ids looked up earlier when the library listing doesn't include them.
-        plex_slug = COALESCE(excluded.plex_slug, movies.plex_slug),
-        plex_guid = COALESCE(excluded.plex_guid, movies.plex_guid),
-        -- An upgrade brings a new file, but the movie arrived with the first. (One whose file is
-        -- deleted leaves the table, so a new download later counts as a new arrival.)
-        arrived_at = COALESCE(MIN(movies.arrived_at, excluded.arrived_at), movies.arrived_at, excluded.arrived_at)
+        saga_parts = excluded.saga_parts, plex_slug = excluded.plex_slug, plex_guid = excluded.plex_guid,
+        arrived_at = excluded.arrived_at
     `);
     transaction(this.db, () => {
       for (const m of movies) {
+        const was = m.tmdbId != null ? byTmdbId.get(m.tmdbId) : undefined;
+        // An upgrade brings a new file, but the movie arrived with the first. (One whose file is deleted leaves the
+        // table, so a new download later counts as a new arrival.)
+        const arrivals = [m.arrivedAt, was?.arrivedAt].filter((at) => at != null).sort();
         upsert.run(
           m.id, m.tmdbId, m.imdbId, m.title, m.year, m.overview, m.runtime, m.certification,
           JSON.stringify(m.genres), JSON.stringify(m.keywords), JSON.stringify(m.themes), JSON.stringify(m.moods),
           m.ratings.rt, m.ratings.imdb, m.ratings.tmdb, m.ratings.metacritic,
-          m.posterUrl, m.fanartUrl, m.posterPath, m.fanartPath, m.trailerId, m.plexRatingKey, m.plexSlug,
-          m.plexGuid, m.jellyfinId, m.saga?.id ?? null, m.saga?.title ?? null, m.saga?.part ?? null, m.saga?.parts ?? null,
-          m.addedAt, m.arrivedAt, syncedAt,
+          m.posterUrl, m.fanartUrl, m.posterPath, m.fanartPath, m.trailerId, m.plexRatingKey,
+          // Ids looked up earlier, when the library listing doesn't include them.
+          m.plexSlug ?? was?.plexSlug ?? null, m.plexGuid ?? was?.plexGuid ?? null,
+          m.jellyfinId, m.saga?.id ?? null, m.saga?.title ?? null, m.saga?.part ?? null, m.saga?.parts ?? null,
+          m.addedAt, arrivals[0] ?? null, syncedAt,
         );
       }
       this.db.prepare('DELETE FROM movies WHERE synced_at <> ?').run(syncedAt);
+      this.followMovies(before, movies, listed);
     });
     this.movieCache = null;
+  }
+
+  /** Points what's kept by Radarr's id at the ids the same movies have now. Part of `replaceMovies`. */
+  private followMovies(before: StoredMovie[], movies: StoredMovie[], listed: Pick<StoredMovie, 'id' | 'tmdbId'>[]) {
+    const tmdbIds = new Map(listed.map((m) => [m.id, m.tmdbId]));
+    const same = before.filter((m) => tmdbIds.get(m.id) === m.tmdbId).length;
+    // Another movie has one's id, or most are gone: this is a rebuilt Radarr, or another one.
+    const rebuilt = same < before.length / 2 || before.some((m) => tmdbIds.has(m.id) && tmdbIds.get(m.id) !== m.tmdbId);
+
+    // Marks from before v12 whose movie had left: Radarr may still list it. After a rebuild nothing says which movie
+    // they were for, and their id may be another's.
+    const unplaced = this.db.prepare('SELECT DISTINCT movie_id AS id FROM feedback WHERE tmdb_id IS NULL').all() as { id: number }[];
+    const place = this.db.prepare('UPDATE feedback SET tmdb_id = ? WHERE tmdb_id IS NULL AND movie_id = ?');
+    if (rebuilt) this.db.prepare('DELETE FROM feedback WHERE tmdb_id IS NULL').run();
+    else for (const { id } of unplaced) if (tmdbIds.get(id) != null) place.run(tmdbIds.get(id)!, id);
+
+    // A movie that left keeps its marks under a negative id, no movie's, until it returns.
+    const current = 'COALESCE((SELECT m.id FROM movies m WHERE m.tmdb_id = feedback.tmdb_id), -feedback.tmdb_id)';
+    this.db.exec(`UPDATE feedback SET movie_id = ${current} WHERE tmdb_id IS NOT NULL AND movie_id <> ${current}`);
+
+    const ids = new Map(movies.flatMap((m) => (m.tmdbId != null ? [[m.tmdbId, m.id] as const] : [])));
+    const stayed = before.flatMap((m) => {
+      const id = ids.get(m.tmdbId ?? NaN);
+      return id == null ? [] : [{ old: m.id, id }];
+    });
+    if (stayed.every((m) => m.old === m.id)) return;
+    this.db.exec('CREATE TEMP TABLE renumbered (old INTEGER PRIMARY KEY, id INTEGER NOT NULL)');
+    const insert = this.db.prepare('INSERT INTO renumbered (old, id) VALUES (?, ?)');
+    for (const m of stayed) insert.run(m.old, m.id);
+    for (const table of ['watched', 'watchlist', 'requests', 'together']) {
+      // By way of negative ids, so movies that trade ids don't collide.
+      this.db.exec(`
+        DELETE FROM ${table} WHERE movie_id NOT IN (SELECT old FROM renumbered);
+        UPDATE ${table} SET movie_id = -(SELECT r.id FROM renumbered r WHERE r.old = movie_id);
+        UPDATE ${table} SET movie_id = -movie_id;
+      `);
+    }
+    this.db.exec('DROP TABLE renumbered');
   }
 
   /** Rewrites movies' themes and moods, for a vocabulary that changed since the last sync. */
@@ -497,7 +542,10 @@ export class Store {
 
   addFeedback(profileId: number, movieId: number, kind: FeedbackKind, at = Date.now()): number {
     const row = this.db
-      .prepare('INSERT INTO feedback (profile_id, movie_id, kind, created_at) VALUES (?, ?, ?, ?) RETURNING id')
+      .prepare(`
+        INSERT INTO feedback (profile_id, movie_id, kind, created_at, tmdb_id)
+        VALUES (?1, ?2, ?3, ?4, (SELECT tmdb_id FROM movies WHERE id = ?2)) RETURNING id
+      `)
       .get(profileId, movieId, kind, at) as { id: number };
     return row.id;
   }
