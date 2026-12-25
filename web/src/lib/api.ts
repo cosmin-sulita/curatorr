@@ -42,6 +42,16 @@ export class ApiError extends Error {
   }
 }
 
+/** Where the browser goes to sign in to a proxy in front of Curatorr: any address the app doesn't serve itself. */
+export const PROXY_SIGN_IN = '/api/signin';
+
+/** Something in front of Curatorr answered instead of it, and wants a sign-in of its own (Authelia, Authentik…). */
+export class ProxySignInError extends ApiError {
+  constructor(status: number) {
+    super(status, 'Something in front of Curatorr, like a proxy, wants you to sign in first.');
+  }
+}
+
 /** Curatorr didn't answer in time, like an address that leads nowhere from the network the phone is on. */
 export const isTimeout = (err: unknown) => err instanceof DOMException && err.name === 'TimeoutError';
 
@@ -54,11 +64,13 @@ export const isNetworkError = (err: unknown) => err instanceof TypeError || isTi
  */
 const READ_TIMEOUT_MS = 15_000;
 
+const STATUS = '/api/status';
+
 let signedOut: () => void = () => {};
 
 /**
- * What to do when an answer says the device has no profile any more (its cookie expired, or the profile was removed)
- * or setup isn't complete: reads and changes alike.
+ * What to do when an answer says the device has no profile any more (its cookie expired, or the profile was removed),
+ * setup isn't complete, or a proxy wants a sign-in: reads and changes alike.
  */
 export function whenSignedOut(fn: () => void) {
   signedOut = fn;
@@ -86,6 +98,9 @@ export async function api<T>(
       body: init.json !== undefined ? JSON.stringify(init.json) : undefined,
       keepalive: init.keepalive,
       signal,
+      // Curatorr's API never redirects. A proxy does, to a sign-in on an address of its own, which can't be read from
+      // here: following it would look like Curatorr can't be reached.
+      redirect: 'manual',
     });
   } catch (err) {
     throw signal?.aborted ? timedOut() : err;
@@ -99,12 +114,16 @@ export async function api<T>(
     // Curatorr always answers in JSON: this is a proxy's own page, say. Taken for an answer, it would show an empty app.
     data = null;
   }
+  if (data === null && (res.ok || res.type === 'opaqueredirect' || res.status === 401 || res.status === 403)) {
+    // The app offers the sign-in going by its status, which finds out the same.
+    if (path !== STATUS) signedOut();
+    throw new ProxySignInError(res.status);
+  }
   if (!res.ok) {
     if (data?.needProfile || data?.needSetup) signedOut();
     const message = data?.error ?? `Curatorr isn't answering right now (error ${res.status}).`;
     throw new ApiError(res.status, String(message), data ?? {});
   }
-  if (data === null) throw new ApiError(res.status, "Something else answered in Curatorr's place, like a proxy's sign-in page.");
   return data as T;
 }
 
@@ -186,7 +205,7 @@ export function useStatus() {
   return useQuery({
     queryKey: keys.status,
     queryFn: async () => {
-      const status = await api<AppStatus>('/api/status', { timeout: STATUS_TIMEOUT_MS });
+      const status = await api<AppStatus>(STATUS, { timeout: STATUS_TIMEOUT_MS });
       rememberProfile(status);
       return status;
     },

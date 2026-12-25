@@ -102,7 +102,10 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        // Only the app's own screens (screenFor in App.tsx) open from the phone. A proxy's sign-in comes back through an
+        // address of its own on this host (/oauth2/callback, /outpost.goauthentik.io/…, /cdn-cgi/access/…), which has
+        // to reach it.
+        navigateFallbackAllowlist: [/^\/((ask|settings)(\/[^?]*)?|pick|like|profiles)?(\?|$)/],
         // Archivo's Latin subset is the one the app shows. The others load from the server when a title needs them.
         globPatterns: ['**/*.{js,css,html,svg,png,ico}', '**/archivo-latin-wdth-*.woff2'],
         // iOS fetches the startup images itself, when the app is added to the home screen.

@@ -2,7 +2,7 @@ import type { AppStatus } from '@curatorr/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CenteredState, Frame, Shell } from './components/Shell';
-import { Button, Notice, Spinner } from './components/ui';
+import { Button, buttonClass, Notice, Spinner } from './components/ui';
 import { WhatsNew } from './components/WhatsNew';
 import {
   afterLibraryChange,
@@ -10,6 +10,8 @@ import {
   isNetworkError,
   likeSeedsQuery,
   profilesQuery,
+  PROXY_SIGN_IN,
+  ProxySignInError,
   refreshPicking,
   useStatus,
   wizardQuery,
@@ -34,6 +36,20 @@ export function App() {
   useHistoryRefresh(status.data);
 
   if ((status.isLoading && !offline) || opening) return <Launch />;
+
+  const proxied = status.error instanceof ProxySignInError;
+  if (!status.data && proxied) {
+    return (
+      <Frame bare>
+        <Shell>
+          <CenteredState title="Sign in first">
+            <p className="text-muted">{errorMessage(status.error)} Then you come back here.</p>
+            <ProxySignIn />
+          </CenteredState>
+        </Shell>
+      </Frame>
+    );
+  }
 
   // Only when nothing has loaded yet. A later check that fails (say, coming back to the app while
   // Wi-Fi reconnects) leaves the screen as it is, and its own requests say what went wrong.
@@ -60,9 +76,27 @@ export function App() {
   const { screen, bare } = screenFor(path, search, status.data);
   return (
     <>
-      <Frame bare={bare}>{screen}</Frame>
+      <Frame bare={bare}>
+        {/* The proxy's sign-in ran out with the app open: what's on screen stays, but nothing else will load. */}
+        {proxied && (
+          <div role="alert" className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-safe-4 pb-4 sm:px-safe-6">
+            <p className="min-w-48 flex-1 text-sm text-muted">{errorMessage(status.error)}</p>
+            <ProxySignIn />
+          </div>
+        )}
+        {screen}
+      </Frame>
       <WhatsNew setupComplete={status.data.setupComplete} />
     </>
+  );
+}
+
+/** A plain link, so the browser itself goes there and the proxy can show its page. */
+function ProxySignIn() {
+  return (
+    <a href={PROXY_SIGN_IN} className={buttonClass('primary')}>
+      Sign in
+    </a>
   );
 }
 

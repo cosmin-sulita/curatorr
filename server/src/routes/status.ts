@@ -8,6 +8,12 @@ import { currentGroup, isAdmin, profileFor, togetherUntil } from '../session.js'
 export const statusRoutes: RouteModule = (app, { store, library }) => {
   app.get('/api/health', async () => ({ ok: true }));
 
+  /**
+   * Where the app sends the browser when a proxy in front wants a sign-in of its own. The installed app's pages come
+   * from the phone, so opening one never reaches the proxy; this address does, and leads back once they're signed in.
+   */
+  app.get('/api/signin', async (_req, reply) => reply.header('cache-control', 'no-store').redirect('/'));
+
   app.get('/api/status', async (req): Promise<AppStatus> => {
     const sync = store.get('sync');
     // The device's profile, then anyone watching with it tonight.

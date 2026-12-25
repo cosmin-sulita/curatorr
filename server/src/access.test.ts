@@ -47,6 +47,7 @@ const PROFILE_ROUTES: [Method, string][] = [
 const PUBLIC_ROUTES: [Method, string][] = [
   ['GET', '/api/health'],
   ['GET', '/api/status'],
+  ['GET', '/api/signin'],
   ['GET', '/api/profiles'],
   ['POST', '/api/profiles/logout'],
   ['POST', '/api/profiles/1/select'],
@@ -203,6 +204,12 @@ describe('who can call each route, once the Plex owner has set Curatorr up', () 
     expect(await rotate({ host: 'curatorr:7979', origin: 'http://movies.home', [APP_HEADER]: '1' })).toBe(200);
     // Where the browser does say who's asking, that decides.
     expect(await rotate({ host, origin: `http://${host}`, 'sec-fetch-site': 'cross-site', [APP_HEADER]: '1' })).toBe(403);
+  });
+
+  it("sends the way to a proxy's own sign-in back to the app", async () => {
+    const res = await call(app, 'GET', '/api/signin');
+    expect(res.statusCode).toBe(302);
+    expect(res.headers).toMatchObject({ location: '/', 'cache-control': 'no-store' });
   });
 
   it("tells browsers not to sniff Curatorr's responses or pass on its address", async () => {
