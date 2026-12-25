@@ -474,9 +474,9 @@ export interface SeasonDef extends ShelfDef {
   keywords: string[];
   /** The chip for those movies, which rank first. */
   chip?: string;
-  /** Genres and themes that fit the season too. */
+  /** Genres that fit the season too, and themes, each from the tag score it takes. */
   genres?: string[];
-  themes?: string[];
+  themes?: Record<string, number>;
 }
 
 export const SEASONS: SeasonDef[] = [
@@ -484,7 +484,8 @@ export const SEASONS: SeasonDef[] = [
     id: 'halloween', label: 'Halloween', icon: 'Ghost', color: '#c2410c', month: 10,
     keywords: ['halloween', 'trick or treating'], chip: 'Set on Halloween',
     // Not Monsters & Creatures: sharks, dinosaurs and kaiju aren't Halloween's.
-    genres: ['Horror'], themes: ['supernatural', 'vampires', 'zombies'],
+    // One supernatural keyword is as often a family movie's or a fantasy's: Coco's afterlife, Frozen's curse.
+    genres: ['Horror'], themes: { supernatural: 4, vampires: 2, zombies: 2 },
   },
   {
     id: 'christmas', label: 'Christmas', icon: 'TreePine', color: '#15803d', month: 12,

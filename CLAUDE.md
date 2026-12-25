@@ -57,7 +57,7 @@ An npm workspace in three parts. `@curatorr/shared` is consumed as TypeScript so
       - **Just arrived** (`'new'`) is the movies that arrived in the last `JUST_ARRIVED_DAYS` (30), by `arrivalTime`. Its tile needs at least 3 of them and at most half of the pool, so a library imported last week isn't all "new". Every pick on it says when it arrived.
       - **Seasons** (`SEASONS`):
         - **Halloween** is October and **Christmas** is December, by `pickingDay`, so the last night lasts until 4 am (`seasonFor`).
-        - A season has keywords that set a movie on the holiday itself (found inside longer keywords through `keywordPhrases`), plus genres and themes that fit it. Halloween is Horror, Supernatural, Vampires and Zombies; Monsters is left out because of its sharks and kaiju.
+        - A season has keywords that set a movie on the holiday itself (found inside longer keywords through `keywordPhrases`), plus genres and themes that fit it. Each theme has the tag score it counts from. Halloween is Horror, Vampires, Zombies, and Supernatural from score 4, since one keyword is as often a family movie's (Coco led the demo's Halloween; decided with the maintainer); Monsters is left out because of its sharks and kaiju.
         - Keyword matches get `SEASON_BONUS` (5) and the season's chip.
         - The tile needs at least 3 movies, with no half rule.
       - **Sagas:** a new sequel still brings in its unwatched first part, as answers do. On a season, the first part must fit the season too.

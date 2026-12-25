@@ -52,11 +52,11 @@ export function onHoliday(m: Movie, season: SeasonDef) {
   return on;
 }
 
-/** Whether the movie fits the season: one of its genres or themes, or set on the holiday itself. */
+/** Whether the movie fits the season: one of its genres, enough of one of its themes, or set on the holiday itself. */
 export function inSeason(m: Movie, season: SeasonDef) {
   return (
     Boolean(season.genres?.some((g) => m.genres.includes(g))) ||
-    Boolean(season.themes?.some((t) => (m.themes[t] ?? 0) > 0)) ||
+    Object.entries(season.themes ?? {}).some(([theme, least]) => (m.themes[theme] ?? 0) >= least) ||
     onHoliday(m, season)
   );
 }

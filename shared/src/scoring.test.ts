@@ -645,7 +645,7 @@ describe('seasons', () => {
   it('gives Halloween the horror, ghosts, vampires and zombies, and the movies set on Halloween', () => {
     const spooky = [
       movie({ genres: ['Horror'] }),
-      movie({ genres: ['Comedy'], themes: { supernatural: 2 } }),
+      movie({ genres: ['Comedy'], themes: { supernatural: 4 } }),
       movie({ genres: ['Comedy'], themes: { vampires: 2 } }),
       movie({ genres: ['Action'], themes: { zombies: 2 } }),
       movie({ genres: ['Family'], keywords: ['halloween party'] }),
@@ -655,6 +655,19 @@ describe('seasons', () => {
     const others = [movie({ genres: ['Thriller'], themes: { monsters: 4 } }), movie({ genres: ['Drama'] })];
     const ranked = rankMovies([...spooky, ...others], { shelf: 'halloween' }, [], { now: OCTOBER, seed: 'test' });
     expect(ids(ranked)).toEqual(ids(spooky.map((movie) => ({ movie }))));
+  });
+
+  it("leaves out movies that only touch on the supernatural, unless they're horror", () => {
+    const fixture = (title: string) => {
+      const { genres, keywords, overview, runtime } = TAGGED_MOVIES.find((m) => m.title === title)!;
+      return movie({ title, genres, keywords, overview, runtime, ...tagMovie({ genres, keywords, overview, runtime }) });
+    };
+    const afterlife = movie({ genres: ['Animation', 'Family', 'Music'], keywords: ['afterlife', 'guitar', 'singer'], themes: { supernatural: 2 } });
+    const curse = movie({ genres: ['Fantasy'], themes: { supernatural: 3 } });
+    const scary = movie({ genres: ['Horror'], themes: { supernatural: 2 } });
+    const fits = (m: Movie) => matchesShelf(m, 'halloween', OCTOBER);
+    expect([afterlife, curse, fixture('Encanto')].map(fits)).toEqual([false, false, false]);
+    expect([scary, fixture('Ghostbusters')].map(fits)).toEqual([true, true]);
   });
 
   it('puts the movies set on Halloween first, and says so', () => {
@@ -688,7 +701,7 @@ describe('seasons', () => {
 
   it('needs three movies of the season that the profile may watch, however much of the library they are', () => {
     const scary = Array.from({ length: 5 }, () => movie({ genres: ['Horror'], certification: 'R' }));
-    const friendly = [movie({ themes: { supernatural: 2 }, certification: 'PG' }), movie({ keywords: ['halloween'], certification: 'G' })];
+    const friendly = [movie({ themes: { supernatural: 4 }, certification: 'PG' }), movie({ keywords: ['halloween'], certification: 'G' })];
     const kids = ctx({ allowedCerts: new Set(RESTRICTION_CERTS.older_kid) });
     expect(shelves(eligibleMovies([...scary, ...friendly], kids), OCTOBER)).toEqual([]);
     const more = [...friendly, movie({ themes: { vampires: 2 }, certification: 'PG' })];
@@ -736,7 +749,7 @@ describe('seasons', () => {
   const referenceInSeason = (m: Movie, season: SeasonDef) =>
     referenceOnHoliday(m, season) ||
     Boolean(season.genres?.some((g) => m.genres.includes(g))) ||
-    Boolean(season.themes?.some((t) => (m.themes[t] ?? 0) > 0));
+    Object.entries(season.themes ?? {}).some(([t, least]) => (m.themes[t] ?? 0) >= least);
 
   it('tells the same movies apart as before, on the shortcut, its first-question tile and its bonus', () => {
     const keywords = ['halloween party', 'trick or treating', 'christmas eve', 'santa claus', 'halloweentown', 'santa'];

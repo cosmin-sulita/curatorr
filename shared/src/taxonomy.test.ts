@@ -20,7 +20,7 @@ describe('the vocabulary', () => {
     }
     for (const s of SEASONS) {
       s.genres?.forEach(genre);
-      for (const id of s.themes ?? []) expect(themeById.has(id), `theme ${id}`).toBe(true);
+      for (const id of Object.keys(s.themes ?? {})) expect(themeById.has(id), `theme ${id}`).toBe(true);
     }
   });
 
