@@ -38,6 +38,10 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Again where it's already tomorrow: evenings go by the local time.
+      - run: npm test
+        env:
+          TZ: Pacific/Auckland
       - run: npm run build
 
   # Builds the image a release would push, without pushing it, so a broken build shows up before main.

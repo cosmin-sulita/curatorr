@@ -9,7 +9,8 @@ import { DAY, movieMaker } from './testing.js';
 
 const movie = movieMaker();
 
-const NOW = Date.parse('2026-10-08T20:00:00Z');
+// 8 pm wherever the tests run: the whole library's expected picks include that evening's shuffle.
+const NOW = new Date(2026, 9, 8, 20).getTime();
 
 /** Ranks `eligible` by likeness to `liked`; the library is everything given. */
 function like(

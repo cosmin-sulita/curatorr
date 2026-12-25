@@ -29,7 +29,7 @@ npm run icons        # regenerates the committed PWA icons from web/public/logo.
 - **Install scripts:** npm skips dependencies' install scripts unless `allowScripts` in the root `package.json` allows them. esbuild's is denied on purpose (it works without it). Approve a new one only after reviewing it, with `npm install-scripts approve <pkg>`.
 - **Not configured:** there's no linter, no formatter, and no tests of web's screens (only of the pure modules in `web/src/lib`: `criteria`, `format`, `marks`, `pictures`, `settings`, `url`, which must stay free of side effects at import). Match the surrounding style: 2-space indent, single quotes, lines up to about 120 characters, and sparse, explanatory comments.
 - **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and `develop` and on pull requests:
-  - the typecheck, the tests and the build, on Node 26 and 22.13;
+  - the typecheck, the tests (also in New Zealand's time zone) and the build, on Node 26 and 22.13;
   - the changelog check, and on `main` the release (see below);
   - everywhere but `main`, a build of the Docker image for both platforms, without pushing it. Then it starts the amd64 image in demo mode (`.github/scripts/start-image.sh`), which must become healthy, run as PUID:PGID, keep the database at mode 600 and exit with 0 on SIGTERM. A release starts its own image the same way before pushing it.
   - Actions are pinned to commit SHAs, with the release in a comment. Change both together.
