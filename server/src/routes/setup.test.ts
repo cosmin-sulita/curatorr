@@ -11,8 +11,10 @@ describe('setup', () => {
   let server: Server;
   let base: string;
   const originalTv = PLEX_HOSTS.tv;
-  /** Plex tokens that reached the fake Plex server's /identity. */
+  /** Plex tokens that reached the fake Plex server. */
   const tokensSeen: string[] = [];
+  /** The machine id of the owner's server, as plex.tv lists it. Null leaves the list out. */
+  let listed: string | null = null;
   /** The id plex.tv gives the next PIN Curatorr asks for. */
   let nextPin = 1;
   /** API keys that reached a fake Radarr or Seerr, and where. */
@@ -34,10 +36,14 @@ describe('setup', () => {
       if (url.pathname === '/api/v2/user') {
         return json(200, token === 'owner-token' ? { id: OWNER, title: 'Owner' } : { id: STRANGER, title: 'Stranger' });
       }
+      if (url.pathname === '/api/v2/resources' && listed) {
+        const connections = [{ uri: base, local: true, relay: false, protocol: 'http', address: '127.0.0.1', port: 1 }];
+        return json(200, [{ name: 'Home', provides: 'server', owned: true, clientIdentifier: listed, connections }]);
+      }
       // A Plex Media Server, or someone pretending to be one.
-      if (url.pathname === '/identity') {
+      if (url.pathname === '/identity' || url.pathname === '/library/sections') {
         if (token) tokensSeen.push(token);
-        return json(200, { MediaContainer: { machineIdentifier: 'elsewhere', version: '1' } });
+        return json(200, { MediaContainer: { machineIdentifier: 'elsewhere', version: '1', Directory: [] } });
       }
       // Radarr and Seerr, under whatever address they were given.
       if (url.pathname.endsWith('/api/v3/system/status') || url.pathname.endsWith('/api/v1/auth/me')) {
@@ -53,6 +59,7 @@ describe('setup', () => {
   afterEach(async () => {
     tokensSeen.length = 0;
     keysSeen.length = 0;
+    listed = null;
     for (const cleanup of cleanups.splice(0)) await cleanup();
   });
 
@@ -102,6 +109,36 @@ describe('setup', () => {
     // Signing in with another Plex account doesn't take setup over either.
     expect((await claim(app, 2)).statusCode).toBe(403);
     expect(store.get('plex').ownerId).toBe(OWNER);
+  });
+
+  it("sends the owner's Plex token only to an address that is their server", async () => {
+    const { app, store } = await freshInstall();
+    const cookie = cookieOf(await claim(app, 1));
+    const choose = (machineId: string) =>
+      app.inject({ method: 'POST', url: '/api/setup/plex/server', headers: { cookie }, payload: { machineId, url: base } });
+
+    const other = await choose('mine');
+    expect(other.json()).toMatchObject({ error: 'That URL points to a different Plex server' });
+    expect(tokensSeen).toEqual([]);
+    expect(store.get('plex').serverUrl).toBeNull();
+
+    expect((await choose('elsewhere')).json()).toEqual({ ok: true, libraries: [] });
+    expect(tokensSeen).toEqual(['owner-token']);
+  });
+
+  it('offers the addresses where their own server answers, without giving them the token', async () => {
+    const { app } = await freshInstall();
+    const cookie = cookieOf(await claim(app, 1));
+    const answering = async () => {
+      const res = await app.inject({ method: 'GET', url: '/api/setup/plex/servers', headers: { cookie } });
+      return res.json()[0].connections.filter((c: { ok: boolean }) => c.ok).length;
+    };
+    listed = 'elsewhere';
+    expect(await answering()).toBeGreaterThan(0);
+    // A local address can belong to somebody else's server on the network Curatorr is in.
+    listed = 'mine';
+    expect(await answering()).toBe(0);
+    expect(tokensSeen).toEqual([]);
   });
 
   it('only lets the browser that started a Plex sign-in finish it', async () => {

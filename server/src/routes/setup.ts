@@ -104,8 +104,9 @@ export const setupRoutes: RouteModule = (app, { store, library }) => {
             const started = Date.now();
             try {
               const client = new PlexServerClient(c.url, plex.clientId, server.accessToken ?? plex.adminToken!);
-              await client.identity(TIMEOUT.probe);
-              return { ...c, ok: true, ms: Date.now() - started };
+              // Another Plex server may have that local address where Curatorr runs.
+              const { machineId } = await client.identity(TIMEOUT.probe);
+              return { ...c, ok: machineId === server.machineId, ms: Date.now() - started };
             } catch {
               return { ...c, ok: false, ms: null };
             }

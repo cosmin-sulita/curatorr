@@ -267,8 +267,15 @@ export class PlexServerClient {
     });
   }
 
+  /**
+   * Which server answers there. Plex tells anyone, so the token stays home: this is how Curatorr finds out whether an
+   * address is the owner's server, before it sends one.
+   */
   async identity(timeoutMs: number = TIMEOUT.quick): Promise<{ machineId: string; version: string }> {
-    const body = await this.get<any>('/identity', timeoutMs);
+    const body = await requestJson<any>(SERVICE, `${this.baseUrl}/identity`, {
+      headers: plexHeaders(this.clientId),
+      timeoutMs,
+    });
     // Another app on that address may answer too: a helpful error, not a TypeError that reads as Curatorr's own.
     const id = body?.MediaContainer?.machineIdentifier;
     if (!id) throw notTheApp(SERVICE, this.baseUrl);
