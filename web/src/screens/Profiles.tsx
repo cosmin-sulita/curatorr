@@ -45,6 +45,8 @@ export function ProfilesScreen() {
         },
         onError: (err) => {
           if (err instanceof ApiError && err.data.needPin) askPin(profile, err, pin);
+          // Couldn't be checked: said on the pad, which covers the screen.
+          else if (pin) setPinError(errorMessage(err));
         },
       },
     );
@@ -65,6 +67,8 @@ export function ProfilesScreen() {
             // Once one person's PIN went through, the next person's pad opens clean: it's only wrong when it's theirs.
             const theirs = pin && pin.id === err.data.profileId ? pin.pin : undefined;
             askPin(profiles?.find((p) => p.id === err.data.profileId), err, theirs);
+          } else if (pin) {
+            setPinError(errorMessage(err));
           }
         },
       },
@@ -173,7 +177,7 @@ export function ProfilesScreen() {
           )}
           {picked && startButtons('mt-12 hidden gap-3 md:flex')}
 
-          {failure && (
+          {failure && !pinFor && (
             <div className="mt-8 max-w-md">
               <Notice>{errorMessage(failure)}</Notice>
             </div>
@@ -208,6 +212,9 @@ export function ProfilesScreen() {
             onCancel={() => {
               setPinFor(null);
               setPinError(null);
+              // What the pad said goes with it.
+              select.reset();
+              selectTogether.reset();
             }}
             onSubmit={(pin) => (picked ? start({ id: pinFor.id, pin }) : choose(pinFor, pin))}
           />

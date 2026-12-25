@@ -90,7 +90,6 @@ export default defineConfig({
         theme_color: INK,
         background_color: INK,
         display: 'standalone',
-        orientation: 'portrait',
         start_url: '/',
         scope: '/',
         categories: ['entertainment'],

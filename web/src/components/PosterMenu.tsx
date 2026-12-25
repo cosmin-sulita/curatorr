@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { motion, useReducedMotionConfig } from 'motion/react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { MENU_WIDTH, placeMenu, type Insets } from '../lib/menuLayout';
 import { useModal } from '../lib/modal';
 import { Img } from './ui';
 
@@ -15,27 +16,29 @@ export interface MenuAction {
   danger?: boolean;
 }
 
-/** The screen's safe areas (the status bar, the home indicator), which JavaScript can only read through CSS. */
-function safeInsets() {
+/** The screen's safe areas (the status bar, the notch, the home indicator), which JavaScript can only read through CSS. */
+function safeInsets(): Insets {
   const probe = document.createElement('div');
   probe.style.cssText =
-    'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+    'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
   document.body.append(probe);
   const style = getComputedStyle(probe);
-  const insets = { top: parseFloat(style.paddingTop) || 0, bottom: parseFloat(style.paddingBottom) || 0 };
+  const insets = {
+    top: parseFloat(style.paddingTop) || 0,
+    right: parseFloat(style.paddingRight) || 0,
+    bottom: parseFloat(style.paddingBottom) || 0,
+    left: parseFloat(style.paddingLeft) || 0,
+  };
   probe.remove();
   return insets;
 }
 
-const WIDTH = 248;
 const TITLE = 40;
 const ROW = 48;
-const GAP = 12;
-const EDGE = 16;
 
 /**
  * The menu of a poster held down, as on an iPhone: the poster lifts where it is, the screen behind dims, and the menu
- * opens beside it, under it when there's room and on its side of the screen. A tap outside or Escape closes it.
+ * opens next to it (see placeMenu). A tap outside or Escape closes it.
  * Rendered into the body, so it sits above the screen whatever renders it.
  *
  * Choosing an item closes the menu, and `onChoose` hands its action back: the caller runs it once the menu is gone
@@ -77,29 +80,14 @@ export function PosterMenu({
     items.at(to % items.length)?.focus();
   };
 
-  // Where everything goes: the poster moves fully into view (it may sit behind the bottom bar, or past an edge), and
-  // the menu opens under it, or over it, or the poster moves up until both fit, as an iPhone does.
-  const [layout] = useState(() => {
-    const insets = safeInsets();
-    const min = insets.top + EDGE;
-    const max = window.innerHeight - insets.bottom - EDGE;
-    const height = TITLE + actions.length * ROW;
-    let poster = Math.min(Math.max(anchor.top, min), max - anchor.height);
-    let top: number;
-    let below = true;
-    if (poster + anchor.height + GAP + height <= max) top = poster + anchor.height + GAP;
-    else if (poster - GAP - height >= min) {
-      top = poster - GAP - height;
-      below = false;
-    } else {
-      poster = Math.max(min, max - height - GAP - anchor.height);
-      top = poster + anchor.height + GAP;
-    }
-    return { poster, top, below };
-  });
-  const { top, below } = layout;
-  const onLeft = anchor.left + anchor.width / 2 < window.innerWidth / 2;
-  const left = onLeft ? Math.max(EDGE, anchor.left) : Math.min(window.innerWidth - EDGE - WIDTH, anchor.right - WIDTH);
+  // Once, as it opens: turning the phone closes the menu (below).
+  const [layout] = useState(() =>
+    placeMenu(anchor, TITLE + actions.length * ROW, { width: window.innerWidth, height: window.innerHeight }, safeInsets()),
+  );
+  useEffect(() => {
+    window.addEventListener('resize', onClose);
+    return () => window.removeEventListener('resize', onClose);
+  }, []); // `onClose` only closes the menu, whichever render it's from
   const spring = { type: 'spring', stiffness: 420, damping: 32 } as const;
   // Closing is quick, since the chosen action waits for it.
   const leave = { duration: 0.15 };
@@ -132,8 +120,14 @@ export function PosterMenu({
         role="menu"
         aria-label={title}
         tabIndex={-1}
-        className="absolute overflow-hidden rounded-2xl focus:outline-none bg-raised shadow-2xl shadow-black/60 ring-1 ring-line"
-        style={{ left, top, width: WIDTH, transformOrigin: `${onLeft ? 'left' : 'right'} ${below ? 'top' : 'bottom'}` }}
+        className="absolute overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl focus:outline-none bg-raised shadow-2xl shadow-black/60 ring-1 ring-line"
+        style={{
+          left: layout.left,
+          top: layout.top,
+          width: MENU_WIDTH,
+          maxHeight: layout.maxHeight,
+          transformOrigin: layout.origin,
+        }}
         initial={{ opacity: 0, scale: reduce ? 1 : 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: reduce ? 1 : 0.8, transition: leave }}

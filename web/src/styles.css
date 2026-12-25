@@ -19,6 +19,9 @@
   --color-imdb: #f5c518;
 }
 
+/* A phone held sideways: about 320 to 440 points tall, less in a browser. */
+@custom-variant short (@media (max-height: 500px));
+
 @layer base {
   html {
     background: var(--color-ink);

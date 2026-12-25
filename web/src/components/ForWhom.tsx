@@ -48,7 +48,7 @@ export function ForWhom({
       className="flex items-end justify-center bg-ink/70 backdrop-blur-sm md:items-center"
     >
       <motion.div
-        className="w-full max-w-md rounded-t-3xl bg-surface px-5 pt-6 pb-safe ring-1 ring-line md:rounded-3xl md:pb-6"
+        className="max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-surface px-5 pt-6 pb-safe ring-1 ring-line md:rounded-3xl md:pb-6"
         initial={{ y: 40 }}
         animate={{ y: 0 }}
         exit={{ y: 40 }}

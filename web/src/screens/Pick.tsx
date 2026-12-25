@@ -223,8 +223,9 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
       {/* No backdrop while shuffling: the pick's fanart would give it away. */}
       <Backdrop src={shuffling ? null : (m.fanartUrl ?? m.posterUrl)} />
       <Shell wide>
-        {/* Desktop leaves room for the backdrop above, but little enough to keep the actions on a laptop screen. */}
-        <div className="grid gap-5 pt-[2vh] md:grid-cols-[minmax(0,320px)_1fr] md:items-end md:gap-12 md:pt-[16vh]">
+        {/* Desktop leaves room for the backdrop above, but little enough to keep the actions on a laptop screen. A phone
+            held sideways has none to spare. */}
+        <div className="grid gap-5 pt-[2vh] md:grid-cols-[minmax(0,320px)_1fr] md:items-end md:gap-12 md:pt-[16vh] md:short:grid-cols-[170px_1fr] md:short:items-start md:short:gap-8 md:short:pt-0">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div
               key={m.id}
