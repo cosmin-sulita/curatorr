@@ -6,23 +6,24 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import type {
-  AppStatus,
-  Criteria,
-  ErrorFlags,
-  FeedbackKind,
-  FeedbackResponse,
-  HiddenMovie,
-  LikeSeed,
-  Profile,
-  ProfileChoice,
-  RecommendationsResponse,
-  ServerSyncResult,
-  SettingsResponse,
-  UndoResponse,
-  WatchlistRemoval,
-  WizardOptionsResponse,
-  WizardStep,
+import {
+  APP_HEADER,
+  type AppStatus,
+  type Criteria,
+  type ErrorFlags,
+  type FeedbackKind,
+  type FeedbackResponse,
+  type HiddenMovie,
+  type LikeSeed,
+  type Profile,
+  type ProfileChoice,
+  type RecommendationsResponse,
+  type ServerSyncResult,
+  type SettingsResponse,
+  type UndoResponse,
+  type WatchlistRemoval,
+  type WizardOptionsResponse,
+  type WizardStep,
 } from '@curatorr/shared';
 import { PICTURE, sized, warmImages } from './pictures';
 import { readStored, writeStored } from './storage';
@@ -78,7 +79,10 @@ export async function api<T>(
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: init.json !== undefined ? { 'content-type': 'application/json' } : undefined,
+      headers: {
+        ...(init.json !== undefined && { 'content-type': 'application/json' }),
+        ...(method !== 'GET' && { [APP_HEADER]: '1' }),
+      },
       body: init.json !== undefined ? JSON.stringify(init.json) : undefined,
       keepalive: init.keepalive,
       signal,

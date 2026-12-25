@@ -1,5 +1,8 @@
 import type { STEP_ORDER } from './taxonomy.js';
 
+/** The app sends this with every change. Another site's page can't: browsers would ask Curatorr first, which says no. */
+export const APP_HEADER = 'x-curatorr';
+
 /** Tag strengths keyed by theme/mood id. Higher means a stronger signal. */
 export type TagScores = Record<string, number>;
 

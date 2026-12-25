@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { APP_HEADER } from '@curatorr/shared';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
-import Fastify, { LogController } from 'fastify';
+import Fastify, { LogController, type FastifyRequest } from 'fastify';
 import { scheduleBackups } from './backups.js';
 import { compressAnswers } from './compress.js';
 import { config } from './config.js';
@@ -42,6 +43,21 @@ const CONTENT_SECURITY_POLICY = [
   "base-uri 'none'",
   "form-action 'self'",
 ].join('; ');
+
+/**
+ * Whether another site's page sent this, going by what browsers say of it. Over plain http they leave Sec-Fetch-Site
+ * out, and the page's own address has to do: it's Curatorr's, unless a proxy asks for Curatorr by another name. The
+ * app's header tells those apart. Radarr's webhook and curl say nothing, and pass.
+ */
+function fromAnotherSite(req: FastifyRequest): boolean {
+  const { origin, host, 'sec-fetch-site': site } = req.headers;
+  if (site) return site === 'cross-site' || site === 'same-site';
+  if (!origin || req.headers[APP_HEADER]) return false;
+  if (!URL.canParse(origin)) return true;
+  const page = new URL(origin);
+  // Read as the page's own address is, which leaves out a default port.
+  return ![host, req.host].some((h) => h && URL.parse(`${page.protocol}//${h}`)?.host === page.host);
+}
 
 export async function buildApp(
   opts: {
@@ -90,12 +106,11 @@ export async function buildApp(
     reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'same-origin');
   });
   // Another site's page mustn't change anything here with the browser's cookies, and one on a sibling subdomain
-  // gets them sent along. Browsers say where a request comes from; Radarr's webhook doesn't, and it passes.
-  // Reading stays open to anyone, since no other site can read the answers.
+  // or another port of the same machine gets them sent along. Reading stays open to anyone, since no other site can
+  // read the answers.
   app.addHook('onRequest', async (req) => {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
-    const site = req.headers['sec-fetch-site'];
-    if (site === 'cross-site' || site === 'same-site') throw new HttpError(403, 'Requests from other sites are refused');
+    if (fromAnotherSite(req)) throw new HttpError(403, 'Requests from other sites are refused');
   });
   // The picking answers go compressed to browsers that accept it; nothing holding a secret does (compress.ts).
   compressAnswers(app);

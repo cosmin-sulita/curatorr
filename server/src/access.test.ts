@@ -1,3 +1,4 @@
+import { APP_HEADER } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { config } from './config.js';
 import { adminCookie, tempApp } from './testing.js';
@@ -182,6 +183,26 @@ describe('who can call each route, once the Plex owner has set Curatorr up', () 
     const webhook = await app.inject({ method: 'POST', url: `/api/radarr/webhook?token=${token}`, payload: { eventType: 'Test' } });
     expect(webhook.statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: '/api/settings', headers: from('cross-site') })).statusCode).toBe(200);
+  });
+
+  it('refuses them over plain http too, where browsers only say which page they come from', async () => {
+    // Another app on the same machine is the same site: its port doesn't keep the cookies from Curatorr.
+    const rotate = async (headers: Record<string, string>) =>
+      (await app.inject({ method: 'POST', url: '/api/settings/webhook', headers: { cookie: owner, ...headers } })).statusCode;
+    const host = '192.168.1.5:7979';
+    const before = store.get('radarrWebhook').token;
+    for (const origin of ['http://192.168.1.5:8080', 'http://evil.example', 'null']) {
+      expect(await rotate({ host, origin }), origin).toBe(403);
+    }
+    expect(store.get('radarrWebhook').token).toBe(before);
+
+    // The app itself: as it was before it sent a header of its own, behind a proxy that says what it was asked for...
+    expect(await rotate({ host, origin: `http://${host}` })).toBe(200);
+    expect(await rotate({ host: 'curatorr:7979', origin: 'http://movies.home', 'x-forwarded-host': 'movies.home' })).toBe(200);
+    // ...and behind one that doesn't, going by the header, which another site's page can't send.
+    expect(await rotate({ host: 'curatorr:7979', origin: 'http://movies.home', [APP_HEADER]: '1' })).toBe(200);
+    // Where the browser does say who's asking, that decides.
+    expect(await rotate({ host, origin: `http://${host}`, 'sec-fetch-site': 'cross-site', [APP_HEADER]: '1' })).toBe(403);
   });
 
   it("tells browsers not to sniff Curatorr's responses or pass on its address", async () => {
