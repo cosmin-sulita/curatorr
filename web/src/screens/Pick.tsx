@@ -27,7 +27,7 @@ import { criteriaFrom, useAdvance } from '../lib/wizard';
 import { Backdrop } from './pick/Backdrop';
 import { NoPicks } from './pick/NoPicks';
 import { OtherPicks } from './pick/OtherPicks';
-import { DesktopActions, PhoneActions, WatchButton, type PickAction } from './pick/PickActions';
+import { DesktopActions, PhoneActions, WatchButton, WatchingButton, type PickAction } from './pick/PickActions';
 import { PickDetails } from './pick/PickDetails';
 import { usePickActions } from './pick/usePickActions';
 import { usePickQueue } from './pick/usePickQueue';
@@ -60,7 +60,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
   const { current, rest } = queue;
   // Watching together: Seen it, Watchlist and Never first ask who they're for, and so does taking a movie off.
   const [asking, setAsking] = useState<{ kind: ForWhomKind; pick: Pick } | null>(null);
-  const { people, decline, unwatchlist, watch } = usePickActions({
+  const { people, decline, unwatchlist, watch, watching, toggleWatching } = usePickActions({
     queue,
     status,
     ask: (kind, pick) => setAsking({ kind, pick }),
@@ -189,7 +189,6 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
       }
     }
   };
-  const link = status?.demo ? { href: '#', newTab: false, fallback: null } : watchLink(m.watchAppUrl, m.watchUrl);
 
   // Once the pick is on everyone's watchlist, the Watchlist button says so, and takes it off. Watching together,
   // taking it off offers those who have it, and adding those who don't.
@@ -223,7 +222,11 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
     { key: 'seen', label: 'Seen it', Icon: Eye, run: () => decline('seen') },
     { key: 'never', label: 'Never', Icon: Ban, run: () => decline('never') },
   ];
-  const watchButton = <WatchButton link={link} server={name} onWatch={watch} />;
+  const watchButton = status?.server ? (
+    <WatchButton link={watchLink(m.watchAppUrl, m.watchUrl)} server={name} onWatch={watch} />
+  ) : (
+    <WatchingButton on={watching === m.id} onClick={toggleWatching} />
+  );
   const heading = data?.like
     ? `${current.closeMatch ? 'A bit like' : 'Something like'} ${data.like.title}`
     : current.closeMatch

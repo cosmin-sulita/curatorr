@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Play, type LucideIcon } from 'lucide-react';
+import { Check, Play, type LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { MouseEvent, ReactNode } from 'react';
 import { BottomBar } from '../../components/Shell';
@@ -40,6 +40,15 @@ export function WatchButton({
   ) : (
     <Button variant="primary" size="lg" disabled className={WATCH_CLASS}>
       <Play className="size-5 fill-current" /> Not in {server} yet
+    </Button>
+  );
+}
+
+/** Without a media server, there's nothing to open: it only remembers tonight's movie, until it's tapped again. */
+export function WatchingButton({ on, onClick }: { on: boolean; onClick: () => void }) {
+  return (
+    <Button variant={on ? 'selected' : 'primary'} size="lg" onClick={onClick} aria-pressed={on} className={WATCH_CLASS}>
+      {on ? <Check className="size-5" /> : <Play className="size-5 fill-current" />} We're watching this
     </Button>
   );
 }

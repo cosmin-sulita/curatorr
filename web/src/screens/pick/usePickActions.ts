@@ -1,6 +1,6 @@
 import type { AppStatus, Pick } from '@curatorr/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, type MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import type { ForWhomKind } from '../../components/ForWhom';
 import { useToast, type ToastAction } from '../../components/Toast';
 import { errorMessage, refreshQuestions, removeFromWatchlist, sendFeedback, undoAll } from '../../lib/api';
@@ -135,21 +135,53 @@ export function usePickActions({
       });
   };
 
-  // The tap on the link itself does the navigation; this only records it (and handles demo mode).
+  // Without a media server there's nowhere to open the movie, and no history that would show it was watched: "We're
+  // watching this" is saved the way a tap on Watch is, stays on, and a second tap takes it back.
+  const [watching, setWatching] = useState<{ movieId: number; ids: number[] } | null>(null);
+  const stopWatching = (was: { movieId: number; ids: number[] }) => {
+    setWatching(null);
+    void undoAll(was.ids).then(({ left, error }) => {
+      if (!left.length) return;
+      setWatching({ ...was, ids: left });
+      toast({ message: errorMessage(error) });
+    });
+  };
+  const toggleWatching = () => {
+    const movie = queue.current?.movie;
+    if (!movie || doubleTap()) return;
+    acted.current = performance.now();
+    if (watching?.movieId === movie.id) {
+      // Not before it's saved, which is when there's something to take back.
+      if (watching.ids.length) stopWatching(watching);
+      return;
+    }
+    vibrate();
+    setWatching({ movieId: movie.id, ids: [] });
+    sendFeedback(movie.id, 'accepted')
+      .then(({ ids }) => {
+        const now = { movieId: movie.id, ids };
+        setWatching(now);
+        toast({
+          message: `Enjoy ${movie.title}! Tap Seen it when it's over, so it doesn't come up again.`,
+          action: { kind: 'undo', run: () => stopWatching(now) },
+        });
+      })
+      .catch((err) => {
+        setWatching(null);
+        toast({ message: errorMessage(err) });
+      });
+  };
+
+  // The tap on the link itself does the navigation; this only records it.
   const watch = (e: MouseEvent<HTMLAnchorElement>, link: WatchLink) => {
     if (doubleTap()) {
       e.preventDefault();
       return;
     }
     if (!queue.current) return;
-    if (status?.demo) {
-      e.preventDefault();
-      toast({ message: 'Demo mode: connect Plex or Jellyfin in setup to play movies.' });
-      return;
-    }
     sendFeedback(queue.current.movie.id, 'accepted', { keepalive: true }).catch(() => {});
     if (link.fallback) fallBackIfStillHere(link.fallback);
   };
 
-  return { people, decline, unwatchlist, watch };
+  return { people, decline, unwatchlist, watch, watching: watching?.movieId ?? null, toggleWatching };
 }

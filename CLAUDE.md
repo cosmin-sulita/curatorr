@@ -200,7 +200,8 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
   - On phones, actions sit in a sticky `BottomBar`: Watch on Plex (or Jellyfin) plus Not tonight / Watchlist / Seen it / Never on the pick screen, and the "no preference" answer in the wizard. Swiping the poster left means Not tonight.
   - Toasts appear at the top on phones and at the bottom on desktop, and every mark or skip offers Undo.
   - On phones, "Watch on Plex" opens `https://watch.plex.tv/movie/<slug>`, because the redesigned Plex apps ignore `plex://` links (`watchLink` in `web/src/lib/format.ts`). Desktop opens Plex Web. "Watch on Jellyfin" opens Jellyfin's web app everywhere: its apps take no links.
-  - Copy names the server through `serverName()`, which says "Plex" when there is none, so the demo and the README screenshots are unchanged.
+  - Copy names the server through `serverName()`, which says "Plex" when there is none, as in the demo.
+  - Without a media server (the demo too), the Watch button is "We're watching this" (`WatchingButton`): it saves `accepted`, stays on, and a second tap or Undo takes it back (decided with the maintainer).
   - The wizard only offers answers matching at least 3 movies, never one matching every movie left (that's "no preference"), and auto-skips questions with no real choice. Once 12 or fewer movies are left (`MAX_RESULTS`, one list of picks) it asks nothing more, so "Start a saga" isn't offered then (decided with the maintainer). "Start a saga" is an answer to the time question. "Surprise me" goes straight to a pick, drawn from the ten best and the same all evening.
   - **Watching together:**
     - It starts from a **Watching together** button on "Who's watching?", where the device's profile starts ticked, and lasts until 4 am.
@@ -228,4 +229,4 @@ Build, run the demo server, and drive it with Playwright at 390×844 (`isMobile`
 - **Stubbing requests:** once the service worker controls the page, `page.route` no longer sees `/api` requests. Use `context.route`, or create the context with `serviceWorkers: 'block'`.
 - **Update available:** the built server's version is fixed at build time, but a run from source reads `CURATORR_VERSION`. `CURATORR_VERSION=0.1.0 CURATORR_DEMO=1 CONFIG_DIR=<tmp dir> PORT=7979 npx tsx server/src/index.ts` serves `web/dist` and finds the latest GitHub release newer.
 - **Installed app:** headless browsers run as a browser tab. An init script that defines `navigator.standalone` as true makes the page act as the installed app (no install tip). Dispatch a synthetic `beforeinstallprompt` to see the Android tip.
-- **README screenshots:** `docs/screenshots/*.webp` show the demo as the installed app (Alex) at 390×844, device scale 2, converted with `sharp`. Retake them when those screens change.
+- **README screenshots:** `docs/screenshots/*.webp` show the demo as the installed app (Alex) at 390×844, device scale 2, converted with `sharp`. Retake them when those screens change. The pick's two show it as with Plex: `/api/status` stubbed with `server: 'plex'`, and the picks with a `watchUrl`.
