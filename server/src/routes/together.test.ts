@@ -203,5 +203,11 @@ describe('how long a group lasts', () => {
     expect(togetherUntil(Date.parse('2026-10-12T01:30:00+03:00'))).toBe(Date.parse('2026-10-12T04:00:00+03:00'));
     // The night the clocks go back.
     expect(togetherUntil(Date.parse('2026-10-24T22:00:00+03:00'))).toBe(Date.parse('2026-10-25T04:00:00+02:00'));
+    expect(togetherUntil(Date.parse('2026-10-25T03:30:00+02:00'))).toBe(Date.parse('2026-10-25T04:00:00+02:00'));
+  });
+
+  it('for the whole next evening when it starts right after a turnover the clocks changed', () => {
+    vi.stubEnv('TZ', 'Europe/Bucharest');
+    expect(togetherUntil(Date.parse('2026-03-29T04:30:00+03:00'))).toBe(Date.parse('2026-03-30T04:00:00+03:00'));
   });
 });

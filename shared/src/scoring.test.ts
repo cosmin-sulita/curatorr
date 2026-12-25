@@ -88,6 +88,8 @@ describe('eligibleMovies', () => {
 });
 
 describe('rankMovies', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it('ranks by rating', () => {
     const low = movie({ ratings: { rt: 60 } });
     const high = movie({ ratings: { rt: 95 } });
@@ -133,34 +135,26 @@ describe('rankMovies', () => {
   it('demotes a pick more steeply for each evening it was shown, for a month', () => {
     // Evenings turn over at 4 am local time; in UTC, every show here is at 8 pm or 7 pm.
     vi.stubEnv('TZ', 'UTC');
-    try {
-      const a = movie({ ratings: { rt: 90 } });
-      const fresh = rank([a])[0]!.score;
-      const shownOn = (...daysAgo: number[]) =>
-        rank([a], {}, daysAgo.map((d) => ({ movieId: a.id, kind: 'shown' as const, createdAt: NOW - d * DAY })))[0]!.score;
-      expect(shownOn(1, 2)).toBeCloseTo(fresh - 12, 5);
-      expect(shownOn(1, 2, 3)).toBeCloseTo(fresh - 24, 5);
-      // Twice on one evening is one evening.
-      expect(shownOn(1, 1 + 1 / 24)).toBeCloseTo(fresh - 4, 5);
-      expect(shownOn(1, 2, 3, 4, 5, 6, 7)).toBeCloseTo(fresh - 112, 5);
-      expect(shownOn(31, 40)).toBeCloseTo(fresh, 5);
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const a = movie({ ratings: { rt: 90 } });
+    const fresh = rank([a])[0]!.score;
+    const shownOn = (...daysAgo: number[]) =>
+      rank([a], {}, daysAgo.map((d) => ({ movieId: a.id, kind: 'shown' as const, createdAt: NOW - d * DAY })))[0]!.score;
+    expect(shownOn(1, 2)).toBeCloseTo(fresh - 12, 5);
+    expect(shownOn(1, 2, 3)).toBeCloseTo(fresh - 24, 5);
+    // Twice on one evening is one evening.
+    expect(shownOn(1, 1 + 1 / 24)).toBeCloseTo(fresh - 4, 5);
+    expect(shownOn(1, 2, 3, 4, 5, 6, 7)).toBeCloseTo(fresh - 112, 5);
+    expect(shownOn(31, 40)).toBeCloseTo(fresh, 5);
   });
 
   it("doesn't count an evening it was started as one it was passed over", () => {
     vi.stubEnv('TZ', 'UTC');
-    try {
-      const a = movie({ ratings: { rt: 90 } });
-      const fresh = rank([a])[0]!.score;
-      const did = (kind: FeedbackEvent['kind'], daysAgo: number): FeedbackEvent => ({ movieId: a.id, kind, createdAt: NOW - daysAgo * DAY });
-      expect(rank([a], {}, [did('shown', 1), did('accepted', 1 - 1 / 24)])[0]!.score).toBeCloseTo(fresh, 5);
-      // Another evening it was only shown still counts.
-      expect(rank([a], {}, [did('shown', 1), did('accepted', 1), did('shown', 2)])[0]!.score).toBeCloseTo(fresh - 4, 5);
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const a = movie({ ratings: { rt: 90 } });
+    const fresh = rank([a])[0]!.score;
+    const did = (kind: FeedbackEvent['kind'], daysAgo: number): FeedbackEvent => ({ movieId: a.id, kind, createdAt: NOW - daysAgo * DAY });
+    expect(rank([a], {}, [did('shown', 1), did('accepted', 1 - 1 / 24)])[0]!.score).toBeCloseTo(fresh, 5);
+    // Another evening it was only shown still counts.
+    expect(rank([a], {}, [did('shown', 1), did('accepted', 1), did('shown', 2)])[0]!.score).toBeCloseTo(fresh - 4, 5);
   });
 
   it('lets a strong pick passed over evening after evening fall below weaker ones', () => {
@@ -186,29 +180,25 @@ describe('rankMovies', () => {
 
   it('keeps a movie passed on tonight behind the other matches until 4 am', () => {
     vi.stubEnv('TZ', 'UTC');
-    try {
-      // Requested and just in: worth 30 points, twice what a pass takes off.
-      const wanted = movie({ genres: ['Horror'], ratings: { rt: 90 }, arrivedAt: new Date(NOW - DAY).toISOString() });
-      const others = [70, 60].map((rt) => movie({ genres: ['Horror'], ratings: { rt } }));
-      const close = movie({ genres: ['Horror'], ratings: { rt: 99 } });
-      for (const m of [wanted, ...others]) m.moods = { dark: 4 };
-      const order = (now: number, ...feedback: FeedbackEvent[]) =>
-        rankMovies([wanted, ...others, close], { genre: 'Horror', mood: 'dark' }, feedback, {
-          now,
-          seed: 'test',
-          requested: new Set([wanted.id]),
-        }).map((r) => r.movie.id);
-      const passed: FeedbackEvent = { movieId: wanted.id, kind: 'skipped', createdAt: NOW - 60_000 };
-      expect(order(NOW)[0]).toBe(wanted.id);
-      // Last of the exact matches, ahead of the ones that don't answer everything.
-      expect(order(NOW, passed)).toEqual([...others.map((m) => m.id), wanted.id, close.id]);
-      const lateNight = Date.parse('2026-10-09T03:00:00Z');
-      expect(order(lateNight, passed).at(-2)).toBe(wanted.id);
-      // The next evening only the points count.
-      expect(order(NOW + DAY, passed)[0]).toBe(wanted.id);
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    // Requested and just in: worth 30 points, twice what a pass takes off.
+    const wanted = movie({ genres: ['Horror'], ratings: { rt: 90 }, arrivedAt: new Date(NOW - DAY).toISOString() });
+    const others = [70, 60].map((rt) => movie({ genres: ['Horror'], ratings: { rt } }));
+    const close = movie({ genres: ['Horror'], ratings: { rt: 99 } });
+    for (const m of [wanted, ...others]) m.moods = { dark: 4 };
+    const order = (now: number, ...feedback: FeedbackEvent[]) =>
+      rankMovies([wanted, ...others, close], { genre: 'Horror', mood: 'dark' }, feedback, {
+        now,
+        seed: 'test',
+        requested: new Set([wanted.id]),
+      }).map((r) => r.movie.id);
+    const passed: FeedbackEvent = { movieId: wanted.id, kind: 'skipped', createdAt: NOW - 60_000 };
+    expect(order(NOW)[0]).toBe(wanted.id);
+    // Last of the exact matches, ahead of the ones that don't answer everything.
+    expect(order(NOW, passed)).toEqual([...others.map((m) => m.id), wanted.id, close.id]);
+    const lateNight = Date.parse('2026-10-09T03:00:00Z');
+    expect(order(lateNight, passed).at(-2)).toBe(wanted.id);
+    // The next evening only the points count.
+    expect(order(NOW + DAY, passed)[0]).toBe(wanted.id);
   });
 
   it('filters by genre and runtime', () => {
@@ -279,6 +269,7 @@ describe('rankMovies', () => {
   });
 
   it('favours movies that just arrived, and says when', () => {
+    vi.stubEnv('TZ', 'UTC');
     // Two days in, the bonus is enough to beat a 6-point rating gap even with the shuffle.
     const fresh = movie({ ratings: { rt: 82 }, addedAt: new Date(NOW - 2 * DAY).toISOString() });
     const old = movie({ ratings: { rt: 88 }, addedAt: '2020-01-01T00:00:00Z' });
@@ -286,6 +277,14 @@ describe('rankMovies', () => {
     expect(ranked.map((r) => r.movie.id)).toEqual([fresh.id, old.id]);
     expect(ranked[0]!.reasons).toContainEqual({ kind: 'added', label: 'Added 2 days ago' });
     expect(ranked[1]!.reasons.some((r) => r.kind === 'added')).toBe(false);
+  });
+
+  it('says when a movie arrived by the calendar: last night was yesterday', () => {
+    vi.stubEnv('TZ', 'UTC');
+    const added = (arrivedAt: string) => rank([movie({ arrivedAt })])[0]!.reasons.find((r) => r.kind === 'added')?.label;
+    expect(added('2026-10-08T03:00:00Z')).toBe('Added today');
+    expect(added('2026-10-07T23:00:00Z')).toBe('Added yesterday');
+    expect(added('2026-10-06T23:00:00Z')).toBe('Added 2 days ago');
   });
 
   it('lets the arrival bonus fade over a few weeks', () => {
@@ -300,6 +299,7 @@ describe('rankMovies', () => {
   });
 
   it('counts from when the file arrived, not from when Radarr added the movie', () => {
+    vi.stubEnv('TZ', 'UTC');
     // Requested before its release: in Radarr for three months, in the library for two days.
     const m = movie({
       ratings: { rt: 80 },
@@ -592,6 +592,7 @@ describe('Just arrived', () => {
   });
 
   it('says when each one arrived, also after the new-arrival chip has gone', () => {
+    vi.stubEnv('TZ', 'UTC');
     const [late] = rank([arrived(25)], { shelf: 'new' });
     expect(late!.reasons).toContainEqual({ kind: 'added', label: 'Added 25 days ago' });
     const [early] = rank([arrived(2)], { shelf: 'new' });

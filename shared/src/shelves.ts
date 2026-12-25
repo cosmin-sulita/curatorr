@@ -1,5 +1,5 @@
 // The first question's shortcuts: what just arrived, and the season's movies.
-import { DAY, pickingDay } from './clock.js';
+import { DAY, daysBefore, pickingDay } from './clock.js';
 import { JUST_ARRIVED, SEASONS, seasonById, type SeasonDef } from './taxonomy.js';
 import { keywordPhrases } from './tagger.js';
 import type { Movie } from './types.js';
@@ -14,6 +14,12 @@ export function arrivalTime(m: Movie): number | null {
 export function daysInLibrary(m: Movie, now: number): number | null {
   const at = arrivalTime(m);
   return at == null ? null : Math.max(0, (now - at) / DAY);
+}
+
+/** Days since it arrived as people say it, for the "Added … ago" chip: last night's file came yesterday. */
+export function arrivedDaysAgo(m: Movie, now: number): number | null {
+  const at = arrivalTime(m);
+  return at == null ? null : daysBefore(at, now);
 }
 
 /** "Just arrived" offers the movies that arrived this recently. */

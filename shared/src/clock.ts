@@ -10,13 +10,25 @@ const DAY_TURNS_AT_HOUR = 4;
  * The app goes by the turnover the server gives (`AppStatus.turnover`) instead of working it out on the phone.
  */
 export function pickingDay(now: number) {
-  const d = new Date(now - DAY_TURNS_AT_HOUR * 60 * 60 * 1000);
+  const d = eveningOf(now);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** Midnight of the date the evening `now` belongs to. By the clock's hour, since on some nights 4 am isn't 4 hours in. */
+function eveningOf(now: number) {
+  const d = new Date(now);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getHours() < DAY_TURNS_AT_HOUR ? 1 : 0));
+}
+
 /** When the evening `now` belongs to began: the turnover hour on its picking day. */
 export function dayStart(now: number) {
-  const d = new Date(now - DAY_TURNS_AT_HOUR * 60 * 60 * 1000);
+  const d = eveningOf(now);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), DAY_TURNS_AT_HOUR).getTime();
+}
+
+/** How many days before the evening `now` belongs to `at` was, by the calendar: 0 today, 1 yesterday. */
+export function daysBefore(at: number, now: number) {
+  const day = new Date(at).setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((eveningOf(now).getTime() - day) / DAY));
 }

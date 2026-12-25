@@ -4,7 +4,7 @@ import { matchesCriteria, matchesGenre, matchesMood, matchesTheme, matchesTime }
 import { addedReasons, personalAdjustment, profileSignals, seededUnit, wantedReasons, type WantedBy } from './personal.js';
 import { qualityScore } from './quality.js';
 import { emptySagaState, type SagaState } from './sagas.js';
-import { SEASON_BONUS, arrivedLately, daysInLibrary, inSeason, matchesShelf, onHoliday } from './shelves.js';
+import { SEASON_BONUS, arrivedDaysAgo, arrivedLately, inSeason, matchesShelf, onHoliday } from './shelves.js';
 import { TASTE_CHIP, blendTaste, type TasteProfile } from './tastePoints.js';
 import { JUST_ARRIVED, SAGA_TIME, genreById, moodById, seasonById, themeById, timeById, type SeasonDef } from './taxonomy.js';
 import type { Criteria, FeedbackEvent, Movie, Reason } from './types.js';
@@ -265,7 +265,7 @@ export function rankMovies(
 
     // On "Just arrived" every new arrival says when it came, also once its bonus no longer would.
     const listedNew = c.shelf === JUST_ARRIVED.id && arrivedLately(m, opts.now);
-    const arrived = { addedDaysAgo: adj.addedDaysAgo ?? (listedNew ? daysInLibrary(m, opts.now) : null) };
+    const arrived = { addedDaysAgo: adj.addedDaysAgo ?? (listedNew ? arrivedDaysAgo(m, opts.now) : null) };
     const personal = [...wantedReasons(adj, opts.wantedBy?.get(m.id)), ...saga.reasons, ...addedReasons(arrived)];
     tasteChipAt.set(m.id, personal.length);
     return {

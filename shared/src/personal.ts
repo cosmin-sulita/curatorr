@@ -2,7 +2,7 @@
 // daily shuffle. "Something like…" adds these as they are; the wizard's picks weigh what's wanted more (ranking.ts).
 import { DAY, dayStart, pickingDay } from './clock.js';
 import type { RankOptions } from './ranking.js';
-import { daysInLibrary } from './shelves.js';
+import { arrivedDaysAgo, daysInLibrary } from './shelves.js';
 import type { FeedbackEvent, Movie, Reason } from './types.js';
 
 /** "Not tonight" keeps a movie down for two weeks, and two more for each other skip in the last 90 days. */
@@ -120,7 +120,8 @@ export function personalAdjustment(m: Movie, s: ProfileSignals, opts: RankOption
     jitter: (seededUnit(`${opts.seed}|${s.day}|${m.id}`) * 2 - 1) * JITTER,
   };
   const delta = parts.skip + parts.shown + parts.wanted + parts.arrival + parts.jitter;
-  return { delta, parts, onWatchlist, requested, addedDaysAgo: parts.arrival >= ADDED_CHIP_BONUS ? days : null };
+  const addedDaysAgo = parts.arrival >= ADDED_CHIP_BONUS ? arrivedDaysAgo(m, opts.now) : null;
+  return { delta, parts, onWatchlist, requested, addedDaysAgo };
 }
 
 /** Who wants a movie, when several watch together: who requested it, and whose watchlist it's on. */
@@ -149,8 +150,8 @@ export function wantedReasons(adj: { onWatchlist: boolean; requested: boolean },
 
 /** The chip for a movie that just arrived in the library. */
 export function addedReasons(adj: { addedDaysAgo: number | null }): Reason[] {
-  if (adj.addedDaysAgo == null) return [];
-  const days = Math.floor(adj.addedDaysAgo);
+  const days = adj.addedDaysAgo;
+  if (days == null) return [];
   const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
   return [{ kind: 'added', label: `Added ${when}` }];
 }
