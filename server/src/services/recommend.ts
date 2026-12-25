@@ -45,15 +45,31 @@ function allowedCerts(restriction: string | null): Set<string> | null {
   return certs ? new Set(certs) : null;
 }
 
+type Limits = Pick<ProfileContext, 'allowedCerts' | 'available'>;
+
 /**
- * What these profiles may all see, for `allowedFor`: the strictest parental limits, and with Jellyfin the movies
- * every one of them can open. Picks get the same from `picking`.
+ * What some people may all see, for `allowedFor`. The media server knows best what each can open, so its list decides
+ * once Curatorr has read it (`available`). Until then a parental limit's ratings stand in: they're only an estimate,
+ * and an account Plex merely calls "restricted" gets the strictest.
  */
-export function limitsFor(store: Store, rows: ProfileRow[]): Pick<ProfileContext, 'allowedCerts' | 'available'> {
+function limitsOf(people: { restriction: string | null; available: Set<number> | null }[]): Limits {
   return {
-    allowedCerts: intersection(rows.map((r) => allowedCerts(r.restriction_profile))),
-    available: intersection(rows.map((r) => store.availableMovies(r))),
+    allowedCerts: intersection(people.map((p) => (p.available ? null : allowedCerts(p.restriction)))),
+    available: intersection(people.map((p) => p.available)),
   };
+}
+
+/** What these profiles may all see. Picks get the same from `picking`. */
+export const limitsFor = (store: Store, rows: ProfileRow[]): Limits =>
+  limitsOf(rows.map((r) => ({ restriction: r.restriction_profile, available: store.availableMovies(r) })));
+
+/** Whether a profile has parental limits: not if it can open every movie the media server has after all. */
+export function isLimited(store: Store, row: ProfileRow): boolean {
+  if (!row.restriction_profile) return false;
+  const server = store.mediaServer();
+  if (row.available_at == null || !server) return true;
+  const available = store.availableMovies(row)!;
+  return store.movies().some((m) => onServer(m, server) && !available.has(m.id));
 }
 
 /** Everything ranking needs to know about a profile. `npm run eval` builds it for earlier moments too. */
@@ -72,7 +88,7 @@ export interface ProfileData {
   requested: Set<number>;
   /** The media server Curatorr uses. */
   server: MediaServer | null;
-  /** The movies this profile can open there (Jellyfin: its library access and parental controls); null when all can. */
+  /** The movies this profile can open there (its library access and parental controls); null when that isn't known. */
   available: Set<number> | null;
   includeWatched: boolean;
   boostRequests: boolean;
@@ -147,10 +163,8 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
     return { m, watched, seen, requested, wanted: wantedOf(m) };
   });
   const watched = union(views.map((v) => v.watched));
-  const certs = intersection(members.map((m) => allowedCerts(m.restriction)));
   // What each member can open is known by TMDB and IMDb id, so it holds even while matching isn't working.
-  const available = intersection(members.map((m) => m.available));
-  const limits = { allowedCerts: certs, available };
+  const limits = limitsOf(members);
   const seenByAll = intersection(views.map((v) => v.seen))!;
   const feedback = members.length > 1 ? dedupe(members.flatMap((m) => m.feedback)) : d.feedback;
   // A part that's out for whoever is picking (marked Never, or watched by only some of a group) is never offered, so it
@@ -168,10 +182,9 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
   const ctx: ProfileContext = {
     watched,
     feedback,
+    ...limits,
     sagas: sagaState(playable, seenByAll),
-    allowedCerts: certs,
     requireServer,
-    available,
     includeWatched: d.includeWatched,
   };
   return {

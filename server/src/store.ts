@@ -60,6 +60,8 @@ export interface ProfileRow {
   user_token: string | null;
   server_token: string | null;
   watched_synced_at: number | null;
+  /** When what they can open on the media server was last read; null while it isn't known. */
+  available_at: number | null;
   hidden: number;
 }
 
@@ -276,6 +278,14 @@ export class Store {
     return row as unknown as ProfileRow | undefined;
   }
 
+  /**
+   * A parental limit that changed makes the list of what they can open out of date, so it counts as unknown until the
+   * next read, which is due at once.
+   */
+  private static readonly KEPT_WITH_LIMIT = ['available_at', 'watched_synced_at']
+    .map((c) => `${c} = CASE WHEN profiles.restriction_profile IS excluded.restriction_profile THEN profiles.${c} END`)
+    .join(', ');
+
   upsertPlexProfile(p: {
     plexUserId: number;
     name: string;
@@ -291,7 +301,7 @@ export class Store {
         ON CONFLICT (plex_user_id) DO UPDATE SET
           name = excluded.name, avatar_url = excluded.avatar_url,
           is_admin = excluded.is_admin, restriction_profile = excluded.restriction_profile,
-          pin_protected = excluded.pin_protected, gone_at = NULL
+          pin_protected = excluded.pin_protected, gone_at = NULL, ${Store.KEPT_WITH_LIMIT}
         RETURNING id
       `)
       .get(p.plexUserId, p.name, p.avatarUrl, p.isAdmin ? 1 : 0, p.restrictionProfile, p.pinProtected ? 1 : 0) as {
@@ -314,7 +324,7 @@ export class Store {
         VALUES (?, ?, ?, ?, ?)
         ON CONFLICT (jellyfin_user_id) DO UPDATE SET
           name = excluded.name, avatar_url = excluded.avatar_url, is_admin = excluded.is_admin,
-          restriction_profile = excluded.restriction_profile, gone_at = NULL
+          restriction_profile = excluded.restriction_profile, gone_at = NULL, ${Store.KEPT_WITH_LIMIT}
         RETURNING id
       `)
       .get(p.jellyfinUserId, p.name, p.avatarUrl, p.isAdmin ? 1 : 0, p.restrictionProfile) as { id: number };
@@ -341,7 +351,7 @@ export class Store {
     if (named.length !== 1) return;
     // What they may open isn't known until their account is read.
     this.db
-      .prepare('UPDATE profiles SET jellyfin_user_id = ?, watched_synced_at = NULL WHERE id = ?')
+      .prepare('UPDATE profiles SET jellyfin_user_id = ?, watched_synced_at = NULL, available_at = NULL WHERE id = ?')
       .run(user.id, named[0]!.id);
   }
 
@@ -439,36 +449,41 @@ export class Store {
   }
 
   /**
-   * Saves what a Jellyfin profile watched, its favourites (its watchlist) and the movies it can open,
-   * all read at once.
+   * Saves what a profile watched and the movies it can open on the media server, read at once, and with Jellyfin its
+   * favourites (its watchlist). `available` is null when the listing doesn't tell which movies they are.
    */
-  replaceJellyfinState(
+  replaceServerState(
     profileId: number,
-    state: { watched: { movieId: number; viewedAt: number | null }[]; watchlist: number[]; available: Ids[] },
+    state: { watched: { movieId: number; viewedAt: number | null }[]; available: Ids[] | null; watchlist?: number[] },
     syncedAt: number,
   ) {
-    const watched = this.db.prepare('INSERT OR REPLACE INTO watched (profile_id, movie_id, viewed_at) VALUES (?, ?, ?)');
-    const available = this.db.prepare('INSERT OR IGNORE INTO available (profile_id, key) VALUES (?, ?)');
     transaction(this.db, () => {
-      for (const table of ['watched', 'available']) {
-        this.db.prepare(`DELETE FROM ${table} WHERE profile_id = ?`).run(profileId);
-      }
-      for (const e of state.watched) watched.run(profileId, e.movieId, e.viewedAt);
-      this.writeWatchlist(profileId, state.watchlist, syncedAt);
-      for (const item of state.available) for (const key of idKeys(item)) available.run(profileId, key);
-      this.db.prepare('UPDATE profiles SET watched_synced_at = ? WHERE id = ?').run(syncedAt, profileId);
+      this.replaceWatched(profileId, state.watched, syncedAt);
+      if (state.watchlist) this.writeWatchlist(profileId, state.watchlist, syncedAt);
+      // Only what changed is written: it's the whole library's keys, for everyone, every ten minutes.
+      const keys = new Set(state.available?.flatMap(idKeys));
+      const before = this.availableKeys(profileId);
+      const remove = this.db.prepare('DELETE FROM available WHERE profile_id = ? AND key = ?');
+      const insert = this.db.prepare('INSERT INTO available (profile_id, key) VALUES (?, ?)');
+      for (const key of before) if (!keys.has(key)) remove.run(profileId, key);
+      for (const key of keys) if (!before.has(key)) insert.run(profileId, key);
+      this.db.prepare('UPDATE profiles SET available_at = ? WHERE id = ?').run(state.available ? syncedAt : null, profileId);
     });
   }
 
+  private availableKeys(profileId: number): Set<string> {
+    const rows = this.db.prepare('SELECT key FROM available WHERE profile_id = ?').all(profileId) as { key: string }[];
+    return new Set(rows.map((r) => r.key));
+  }
+
   /**
-   * The movies a Jellyfin profile can open, as of its last sync; none before one, since its library access
-   * and parental controls aren't known yet. Null for other profiles.
+   * The movies a profile can open on the media server (its library access and parental controls), as last read. While
+   * that isn't known, none with Jellyfin, and null with Plex, where the limit's ratings stand in (`limitsOf` in
+   * services/recommend.ts). Also null for the Plex owner, who can open everything, and without a media server.
    */
   availableMovies(row: ProfileRow): Set<number> | null {
-    if (row.jellyfin_user_id == null) return null;
-    if (row.watched_synced_at == null) return new Set();
-    const rows = this.db.prepare('SELECT key FROM available WHERE profile_id = ?').all(row.id) as { key: string }[];
-    const keys = new Set(rows.map((r) => r.key));
+    if (row.available_at == null) return row.jellyfin_user_id != null ? new Set() : null;
+    const keys = this.availableKeys(row.id);
     return new Set(this.movies().flatMap((m) => (idKeys(m).some((k) => keys.has(k)) ? [m.id] : [])));
   }
 
@@ -719,14 +734,14 @@ function rowToMovie(r: MovieRow): StoredMovie {
   };
 }
 
-/** A profile as the app sees it. `pinProtected` comes from `hasPin` (session.ts), which knows the media server. */
-export function toProfile(r: ProfileRow, pinProtected: boolean): Profile {
+/** A profile as the app sees it: `profileFor` in session.ts knows whether it has a PIN and limits. */
+export function toProfile(r: ProfileRow, pinProtected: boolean, limited: boolean): Profile {
   return {
     id: r.id,
     name: r.name,
     avatarUrl: r.avatar_url,
     isAdmin: Boolean(r.is_admin),
-    restrictionProfile: (r.restriction_profile as RestrictionProfile) ?? null,
+    restrictionProfile: limited ? (r.restriction_profile as RestrictionProfile) : null,
     pinProtected,
     // Jellyfin users need no token of their own: Curatorr reads their history with the administrator's.
     linked: Boolean(r.server_token) || r.jellyfin_user_id != null,

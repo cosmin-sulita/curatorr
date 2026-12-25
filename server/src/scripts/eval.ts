@@ -133,9 +133,12 @@ const profiles = all<{
   name: string;
   restriction_profile: string | null;
   jellyfin_user_id: string | null;
-  watched_synced_at: number | null;
+  available_at: number | null;
 }>(
-  `SELECT id, name, restriction_profile, jellyfin_user_id, watched_synced_at FROM profiles
+  // Before v14 only Jellyfin profiles had a list of what they can open, read along with their history.
+  `SELECT id, name, restriction_profile, jellyfin_user_id,
+     ${columns('profiles').has('available_at') ? 'available_at' : 'iif(jellyfin_user_id IS NULL, NULL, watched_synced_at) AS available_at'}
+   FROM profiles
    WHERE hidden = 0 ${columns('profiles').has('gone_at') ? 'AND gone_at IS NULL' : ''} ORDER BY is_admin DESC, name`,
 );
 const watched = all<{ profile_id: number; movie_id: number; viewed_at: number | null }>(
@@ -150,7 +153,7 @@ const requests = all<{ profile_id: number; movie_id: number; requested_at: numbe
 const watchlist = all<{ profile_id: number; movie_id: number; added_at: number | null }>(
   `SELECT profile_id, movie_id, ${columns('watchlist').has('added_at') ? 'added_at' : 'NULL AS added_at'} FROM watchlist`,
 );
-/** What each Jellyfin profile can open, as of the copy (no history is kept of it). */
+/** What each profile can open, as of the copy (no history is kept of it). */
 const available = columns('available').size
   ? all<{ profile_id: number; key: string }>('SELECT profile_id, key FROM available')
   : [];
@@ -186,17 +189,16 @@ const server: MediaServer | null = movies.some((m) => m.jellyfinId)
     ? 'plex'
     : null;
 
-/** The movies a Jellyfin profile can open, as the server works them out (`availableMovies`); null for others. */
+/** The movies a profile can open, as the server works them out (`availableMovies`). */
 function availableFor(profile: (typeof profiles)[number]): Set<number> | null {
-  if (profile.jellyfin_user_id == null) return null;
-  if (profile.watched_synced_at == null) return new Set();
+  if (profile.available_at == null) return profile.jellyfin_user_id != null ? new Set() : null;
   const keys = new Set(available.filter((a) => a.profile_id === profile.id).map((a) => a.key));
   return new Set(movies.flatMap((m) => (idKeys(m).some((k) => keys.has(k)) ? [m.id] : [])));
 }
 
 /**
  * A profile as it stood at `at`. Watchlist entries count from when Curatorr first saw them there; ones from before it
- * dated them, from the copy on. What a Jellyfin profile can open is as of the copy.
+ * dated them, from the copy on. What a profile can open is as of the copy.
  */
 function dataAt(profileId: number, at: number, extraFeedback: FeedbackEvent[] = [], keep?: number): ProfileData {
   const profile = profiles.find((p) => p.id === profileId)!;

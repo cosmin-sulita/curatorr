@@ -86,7 +86,8 @@ export const profileRoutes: RouteModule = (app, { store }) => {
     // One profile on its own ends watching together.
     clearTogetherCookie(reply);
     await within(syncServerState(store, row, req.log), WATCHED_WAIT_MS);
-    return profileFor(store, row);
+    // Read again: the sync may have found out what they can open.
+    return profileFor(store, store.profileRow(row.id) ?? row);
   });
 
   /**
@@ -138,7 +139,7 @@ export const profileRoutes: RouteModule = (app, { store }) => {
     const held = members.filter((m) => unlocks.has(m.id) || entered.has(m.id));
     setUnlocks(req, reply, store, new Map(held.map((m) => [m.id, until(m.id)])));
     await within(Promise.all(members.map((m) => syncServerState(store, m, req.log))), WATCHED_WAIT_MS);
-    return [lead, ...others].map((r) => profileFor(store, r));
+    return [lead, ...others].map((r) => profileFor(store, store.profileRow(r.id) ?? r));
   });
 
   app.post('/api/profiles/logout', async (_req, reply) => {

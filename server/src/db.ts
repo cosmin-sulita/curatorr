@@ -168,6 +168,11 @@ export const migrations: string[] = [
   `
   ALTER TABLE profiles ADD COLUMN gone_at INTEGER;  -- when the user was first missing; NULL while they're there
   `,
+  // v14: Plex profiles get a list of the movies they can open too, so "not read yet" must differ from "none".
+  `
+  ALTER TABLE profiles ADD COLUMN available_at INTEGER;  -- when the available table was last filled; NULL while unknown
+  UPDATE profiles SET available_at = watched_synced_at WHERE jellyfin_user_id IS NOT NULL;
+  `,
 ];
 
 /** Opens the database, updating an older one: after a copy in config/backups, with `backups`. */

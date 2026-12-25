@@ -63,7 +63,7 @@ async function readState(
       if (item?.played) watched.push({ movieId: movie.id, viewedAt: item.lastPlayedAt });
       if (item?.favorite) watchlist.push(movie.id);
     }
-    store.replaceJellyfinState(row.id, { watched, watchlist, available: items }, Date.now());
+    store.replaceServerState(row.id, { watched, watchlist, available: items }, Date.now());
     log.info(
       { profile: row.name, watched: watched.length, watchlist: watchlist.length, movies: items.length },
       'Jellyfin state synced',

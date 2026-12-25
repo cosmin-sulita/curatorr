@@ -1,5 +1,5 @@
 import { createServer, type RequestListener } from 'node:http';
-import { tasteEvents, type Criteria, type TasteProfile } from '@curatorr/shared';
+import { tasteEvents, type Criteria, type RestrictionProfile, type TasteProfile } from '@curatorr/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProfileRow, Store, StoredMovie } from '../store.js';
 import { listen, storedMovieMaker, tempStore as makeStore } from '../testing.js';
@@ -85,7 +85,7 @@ describe('a saga with a part marked Never', () => {
 
 describe('a Jellyfin profile limited to some libraries', () => {
   /** A kid with no parental rating, limited to the libraries Jellyfin lets them open. */
-  function jellyfinKid(store: Store) {
+  function jellyfinKid(store: Store, restrictionProfile: RestrictionProfile = null) {
     store.set('jellyfin', {
       url: 'http://127.0.0.1:9',
       publicUrl: null,
@@ -97,11 +97,10 @@ describe('a Jellyfin profile limited to some libraries', () => {
       ownerName: 'Boss',
       libraryIds: [],
     });
-    const id = store.upsertJellyfinProfile({ jellyfinUserId: 'c'.repeat(32), name: 'Kid', avatarUrl: null, isAdmin: false, restrictionProfile: null });
-    return id;
+    return store.upsertJellyfinProfile({ jellyfinUserId: 'c'.repeat(32), name: 'Kid', avatarUrl: null, isAdmin: false, restrictionProfile });
   }
   const canOpen = (store: Store, kid: number, movies: StoredMovie[]) =>
-    store.replaceJellyfinState(kid, { watched: [], watchlist: [], available: movies }, Date.now());
+    store.replaceServerState(kid, { watched: [], watchlist: [], available: movies }, Date.now());
   const titles = (picks: { picks: { movie: { title: string } }[] }) => picks.picks.map((p) => p.movie.title).sort();
 
   it("offers nothing until Curatorr has read what the kid may open", async () => {
@@ -123,6 +122,18 @@ describe('a Jellyfin profile limited to some libraries', () => {
     const kid = jellyfinKid(store);
     canOpen(store, kid, [cartoon]);
     expect(titles(await recommendFor(store, [store.profileRow(kid)!], {}))).toEqual(['Cartoon']);
+  });
+
+  it("goes by Jellyfin's limit, not by Curatorr's table of ratings, once it's read", async () => {
+    const store = tempStore();
+    const cartoon = movie({ title: 'Cartoon', certification: 'Tous publics', jellyfinId: 'jf-cartoon' });
+    store.replaceMovies([cartoon, movie({ title: 'Grown-up', certification: 'G', jellyfinId: 'jf-grown-up' })], Date.now());
+    const kid = jellyfinKid(store, 'little_kid');
+    canOpen(store, kid, [cartoon]);
+    expect(titles(await recommendFor(store, [store.profileRow(kid)!], {}))).toEqual(['Cartoon']);
+    // Another limit in Jellyfin: nothing until what it allows is read.
+    jellyfinKid(store, 'teen');
+    expect(titles(await recommendFor(store, [store.profileRow(kid)!], {}))).toEqual([]);
   });
 
   it("won't start \"Something like…\" from a movie in a library the kid can't open", async () => {

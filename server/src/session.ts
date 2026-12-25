@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { dayStart } from '@curatorr/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { HttpError } from './http.js';
+import { isLimited } from './services/recommend.js';
 import { toProfile, type ProfileRow, type Store } from './store.js';
 
 const PROFILE_COOKIE = 'curatorr_profile';
@@ -145,8 +146,8 @@ export function needsPlexLink(store: Store, row: ProfileRow): boolean {
   return store.plexConfigured() && row.plex_user_id != null && !row.server_token;
 }
 
-/** A profile as the app sees it, with whether it has a PIN here. */
-export const profileFor = (store: Store, row: ProfileRow) => toProfile(row, hasPin(store, row));
+/** A profile as the app sees it, with whether it has a PIN here, and its limits if it has any. */
+export const profileFor = (store: Store, row: ProfileRow) => toProfile(row, hasPin(store, row), isLimited(store, row));
 
 export function currentProfile(req: FastifyRequest, store: Store): ProfileRow | null {
   const value = readSigned(req, PROFILE_COOKIE);

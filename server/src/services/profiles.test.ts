@@ -37,6 +37,8 @@ describe('Plex Home profiles', () => {
   let inRadarr: RadarrMovie[] = [];
   let inPlex: object[] = [];
   let onWatchlist: string[] = [];
+  /** What one user's listing shows instead of all of `inPlex`: Plex leaves out what they may not open. */
+  let sees: Record<number, object[]> = {};
   const cleanups: (() => Promise<void>)[] = [];
 
   beforeAll(async () => {
@@ -79,7 +81,8 @@ describe('Plex Home profiles', () => {
       if (url.pathname === '/api/v3/collection') return json(200, []);
       if (url.pathname === '/library/sections/1/all') {
         const token = req.headers['x-plex-token'] as string;
-        return revoked.has(token) ? json(401, {}) : json(200, { MediaContainer: { Metadata: inPlex } });
+        const userId = Number(/^user-(\d+)-server$/.exec(token)?.[1]);
+        return revoked.has(token) ? json(401, {}) : json(200, { MediaContainer: { Metadata: sees[userId] ?? inPlex } });
       }
       json(404, {});
     });
@@ -99,6 +102,7 @@ describe('Plex Home profiles', () => {
     inRadarr = [];
     inPlex = [];
     onWatchlist = [];
+    sees = {};
     for (const cleanup of cleanups.splice(0)) await cleanup();
   });
 
@@ -288,11 +292,83 @@ describe('Plex Home profiles', () => {
     expect([...store.watchlistIds(owner)]).toEqual([1]);
   });
 
-  it('gives a user with custom Plex restrictions the strictest limit, since Curatorr can\'t read them', async () => {
-    const { store } = await plexInstance();
-    kidInPlex = { restricted: true, restrictionProfile: '' };
-    await importHomeUsers(store, silentLog);
-    expect(store.profileRow(idOf(store, 'Kid'))!.restriction_profile).toBe('little_kid');
+  describe('what each person may see', () => {
+    const film = (id: number, title: string, certification: string) => ({ id, title, tmdbId: 100 + id, certification, hasFile: true, genres: ['Drama'] });
+    const onPlex = (m: { id: number; title: string; tmdbId: number }) => ({ ratingKey: String(m.id), title: m.title, Guid: [{ id: `tmdb://${m.tmdbId}` }] });
+    // French ratings, which Curatorr's rating table doesn't know: only "U" is on it.
+    const [cartoon, comedy, thriller] = [film(1, 'Cartoon', 'U'), film(2, 'Comedy', 'Tous publics'), film(3, 'Thriller', '-16')];
+    const movies = [cartoon!, comedy!, thriller!];
+
+    /** Synced with these movies on Plex, where the Kid's account is set up as `kid`. */
+    async function synced(kid: Record<string, unknown>) {
+      const instance = await plexInstance();
+      kidInPlex = kid;
+      inRadarr = movies;
+      inPlex = movies.map(onPlex);
+      await instance.library.run();
+      const { app, store } = instance;
+      const id = idOf(store, 'Kid');
+      const titles = async (cookie: string) => {
+        const res = await app.inject({ method: 'GET', url: '/api/recommendations', headers: { cookie } });
+        return res.json().picks.map((p: { movie: { title: string } }) => p.movie.title).sort();
+      };
+      const label = async (name = 'Kid') =>
+        (await app.inject({ method: 'GET', url: '/api/profiles' })).json().find((p: { name: string }) => p.name === name).restrictionProfile;
+      const readKid = () => syncServerState(store, store.profileRow(id)!, silentLog, { force: true });
+      return { ...instance, id, titles, label, readKid };
+    }
+
+    it("shows a managed account without limits everything Plex does, and doesn't call it limited", async () => {
+      // `restricted` only says the account is managed.
+      const { app, id, titles, label } = await synced({ restricted: true, restrictionProfile: '' });
+      expect(await label()).toBe('little_kid'); // The strictest guess, until Plex has told what the Kid can open.
+      const picked = await select(app, id);
+      expect(picked.json().restrictionProfile).toBeNull();
+      const cookie = cookiesOf(picked);
+      expect(await titles(cookie)).toEqual(['Cartoon', 'Comedy', 'Thriller']);
+      expect(await label()).toBeNull();
+    });
+
+    it("goes by Plex's own list for someone with limits, whatever the ratings are called", async () => {
+      sees = { [KID]: [cartoon!, comedy!].map(onPlex) };
+      const { app, id, titles, label } = await synced({ restrictionProfile: 'little_kid' });
+      const cookie = cookiesOf(await select(app, id));
+      expect(await titles(cookie)).toEqual(['Cartoon', 'Comedy']);
+      expect(await label()).toBe('little_kid');
+    });
+
+    it("leaves out a library that isn't shared with someone who has no limits", async () => {
+      sees = { [KID]: [thriller!].map(onPlex) };
+      const { app, id, titles, label } = await synced({});
+      expect(await titles(cookiesOf(await select(app, id)))).toEqual(['Thriller']);
+      expect(await label()).toBeNull();
+    });
+
+    it("keeps to the strictest ratings while Plex's list can't be matched", async () => {
+      sees = { [KID]: movies.map((m) => ({ ratingKey: String(m.id), title: m.title })) }; // no ids at all
+      const { app, id, titles, label } = await synced({ restricted: true });
+      expect(await titles(cookiesOf(await select(app, id)))).toEqual(['Cartoon']);
+      expect(await label()).toBe('little_kid');
+    });
+
+    it('goes back to the ratings when the limit changes in Plex, until the list is read again', async () => {
+      const { app, store, id, titles, readKid } = await synced({});
+      const cookie = cookiesOf(await select(app, id));
+      expect(await titles(cookie)).toHaveLength(3);
+      kidInPlex = { restrictionProfile: 'little_kid' };
+      sees = { [KID]: [cartoon!, comedy!].map(onPlex) };
+      await importHomeUsers(store, silentLog);
+      expect(await titles(cookie)).toEqual(['Cartoon']);
+      await readKid();
+      expect(await titles(cookie)).toEqual(['Cartoon', 'Comedy']);
+    });
+
+    it('offers a group only what everyone in it can open', async () => {
+      sees = { [KID]: [cartoon!, comedy!].map(onPlex) };
+      const { app, store, id, titles } = await synced({ restrictionProfile: 'little_kid' });
+      const res = await app.inject({ method: 'POST', url: '/api/profiles/together', payload: { ids: [idOf(store, 'Owner'), id] } });
+      expect(await titles(cookiesOf(res))).toEqual(['Cartoon', 'Comedy']);
+    });
   });
 
   it('picks up a PIN or a restriction added in Plex at the next library sync', async () => {

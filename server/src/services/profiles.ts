@@ -8,7 +8,7 @@ import {
   switchHomeUser,
   type PlexHomeUser,
 } from '../integrations/plex.js';
-import type { ProfileRow, Store } from '../store.js';
+import { idKeys, type ProfileRow, type Store } from '../store.js';
 import { findByIds, indexByIds } from './matching.js';
 import { fetchPlexItems } from './plexLibrary.js';
 
@@ -146,7 +146,10 @@ async function syncWatched(store: Store, row: ProfileRow, log: FastifyBaseLogger
       const item = findByIds(index, movie);
       if (item) entries.push({ movieId: movie.id, viewedAt: item.lastViewedAt });
     }
-    store.replaceWatched(row.id, entries, Date.now());
+    // Plex lists what this person can open, by their limits and the libraries shared with them. The owner can open
+    // everything; a listing without ids, from an old agent, tells nothing.
+    const available = row.is_admin || (items.length && !items.some((i) => idKeys(i).length)) ? null : items;
+    store.replaceServerState(row.id, { watched: entries, available }, Date.now());
     log.info({ profile: row.name, watched: entries.length }, 'watch history synced');
   } catch (err) {
     if (err instanceof UpstreamError && err.status === 401) {
