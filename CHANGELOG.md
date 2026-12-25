@@ -4,6 +4,7 @@ The commits in each version of Curatorr, newest first.
 
 ## 1.6.0 (2026-12-25)
 
+- chore(library): let go of movies that left by their id, not by the sync's time ([f767198](https://github.com/cosmin-sulita/curatorr/commit/f767198))
 - chore(marks): save marks on Node 22.13 too ([404e29a](https://github.com/cosmin-sulita/curatorr/commit/404e29a))
 - chore: rewrap a comment and drop a stray blank line ([b8252ec](https://github.com/cosmin-sulita/curatorr/commit/b8252ec))
 - chore(profiles): don't keep asking a media server that's down ([e796321](https://github.com/cosmin-sulita/curatorr/commit/e796321))
