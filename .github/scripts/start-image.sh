@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts an image as people do and checks it: the entrypoint, the healthcheck, who owns the files, and shutting down.
 #   bash .github/scripts/start-image.sh <image>
+# With BROWSER_CHECK=1 it also uses the app in a browser (browser-check.mjs), which needs `npm ci` and Chrome.
 set -euo pipefail
 image=$1
 
@@ -11,7 +12,7 @@ trap 'code=$?; [ "$code" = 0 ] || docker logs curatorr || true; exit "$code"' EX
 # A file from before that the entrypoint must hand over to PUID:PGID.
 config="$RUNNER_TEMP/config"
 mkdir -p "$config" && touch "$config/older-file"
-docker run -d --name curatorr -e CURATORR_DEMO=1 -e PUID=1234 -e PGID=1234 \
+docker run -d --name curatorr -p 7979:7979 -e CURATORR_DEMO=1 -e PUID=1234 -e PGID=1234 \
   --health-start-interval 2s -v "$config:/config" "$image"
 for _ in $(seq 60); do
   status=$(docker inspect -f '{{.State.Health.Status}}' curatorr)
@@ -30,6 +31,8 @@ for f in "$config"/curatorr*.db*; do
   mode=$(stat -c %u:%a "$f")
   [ "$mode" = 1234:600 ] || fail "$(basename "$f") is $mode, not 1234:600"
 done
+
+[ -z "${BROWSER_CHECK:-}" ] || node .github/scripts/browser-check.mjs http://localhost:7979
 
 # docker stop sends SIGTERM, which Curatorr answers by closing down and exiting with 0.
 docker stop -t 20 curatorr

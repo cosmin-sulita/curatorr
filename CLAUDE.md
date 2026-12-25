@@ -31,7 +31,7 @@ npm run icons        # regenerates the committed PWA icons from web/public/logo.
 - **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and `develop` and on pull requests:
   - the typecheck, the tests (also in New Zealand's time zone) and the build, on Node 26 and 22.13;
   - the changelog check, and on `main` the release (see below);
-  - everywhere but `main`, a build of the Docker image for both platforms, without pushing it. Then it starts the amd64 image in demo mode (`.github/scripts/start-image.sh`), which must become healthy, run as PUID:PGID, keep the database at mode 600 and exit with 0 on SIGTERM. A release starts its own image the same way before pushing it.
+  - everywhere but `main`, a build of the Docker image for both platforms, without pushing it. Then it starts the amd64 image in demo mode (`.github/scripts/start-image.sh`), which must become healthy, run as PUID:PGID, keep the database at mode 600 and exit with 0 on SIGTERM, and uses the app in Chrome while it runs (`browser-check.mjs`: a profile, the questions, a pick, Not tonight, Undo, Back, offline and back, with no console or Content-Security-Policy errors). A release starts its own image the same way before pushing it, without the browser.
   - Actions are pinned to commit SHAs, with the release in a comment. Change both together.
 - **Dependency updates:** Dependabot (`.github/dependabot.yml`) opens grouped pull requests against `develop`: monthly for npm and the Actions, weekly for the Dockerfile's base images, which are pinned by full version and digest (a moving tag like `26-alpine` never got past the wait). New versions wait a week first. `node-security.yml` fails every Monday that Node has a security release the Dockerfile lacks (`node .github/scripts/node-security.mjs` checks it by hand). A new Node major is adopted by hand.
 
@@ -223,7 +223,7 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
 
 ## Checking UI changes
 
-Build, run the demo server, and drive it with Playwright at 390×844 (`isMobile`, `hasTouch`, with an iPhone user agent so the phone paths run) and at 1440×900.
+`node .github/scripts/browser-check.mjs http://localhost:7979` runs CI's browser check on a built demo (`BROWSER=msedge` takes Edge); keep it passing when a screen it uses changes. For the rest, build, run the demo server, and drive it with Playwright (`playwright-core` is a dev dependency and brings no browser: launch with `channel: 'chrome'` or `'msedge'`) at 390×844 (`isMobile`, `hasTouch`, with an iPhone user agent so the phone paths run) and at 1440×900.
 - **What's new:** set `localStorage['curatorr:lastSeenVersion']` to the current version to keep the popup out of the way.
 - **Safe areas:** headless browsers report zero safe-area insets. To see real iPhone spacing, override `.pt-safe` and `.pb-safe` with about 59px top and 34px bottom.
 - **Scrollbars:** Playwright's headless Chromium hides scrollbars (`--hide-scrollbars`), so a layout shift caused by a desktop scrollbar doesn't show. Launch with `ignoreDefaultArgs: ['--hide-scrollbars']` to see it.

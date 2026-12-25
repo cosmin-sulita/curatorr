@@ -1,0 +1,103 @@
+// Uses a running demo in a real browser, on a phone's screen: from "Who's watching?" to a pick, Not tonight, Undo, Back,
+// and without a connection. Fails on anything the browser complains about too, such as the Content-Security-Policy.
+//   node .github/scripts/browser-check.mjs http://localhost:7979
+// It takes the Chrome that's installed; BROWSER=msedge takes Edge instead.
+import assert from 'node:assert/strict';
+import { stripVTControlCharacters } from 'node:util';
+import { chromium } from 'playwright-core';
+
+const at = process.argv[2] ?? 'http://localhost:7979';
+const browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' });
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  userAgent:
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
+    'Version/18.0 Mobile/15E148 Safari/604.1',
+});
+const page = await context.newPage();
+page.setDefaultTimeout(8_000);
+
+const complaints = [];
+let offline = false;
+page.on('pageerror', (err) => complaints.push(String(err)));
+page.on('console', (message) => {
+  // Without a connection, the browser logs each request it couldn't send.
+  if (message.type() === 'error' && !(offline && message.text().includes('net::ERR_'))) complaints.push(message.text());
+});
+
+const button = (name) => page.getByRole('button', { name }).locator('visible=true').first();
+const title = page.getByRole('heading', { level: 1 });
+/** A screen's buttons ignore taps for 300 ms after it changes, and so do a pick's after each one. */
+const settle = () => page.waitForTimeout(400);
+const tap = async (name) => {
+  await settle();
+  await button(name).tap();
+};
+// What's new opens over the first pick, when the latest releases have news.
+await page.addLocatorHandler(button('Got it'), (gotIt) => gotIt.tap());
+const titleIs = (text, options) => page.getByRole('heading', { level: 1, name: text, exact: true }).waitFor(options);
+const step = async (name, run) => {
+  await run();
+  console.log(`✓ ${name}`);
+};
+
+try {
+  await step('opens on "Who\'s watching?" and picks a profile', async () => {
+    await page.goto(at);
+    await tap('Alex');
+    await titleIs('What kind of movie tonight?');
+  });
+
+  await step('answers the questions up to a pick', async () => {
+    await tap(/^Drama/);
+    // However many questions Drama has left, no preference on each of them ends on a pick.
+    await page.waitForURL(/\/(ask\/(?!genre)|pick)/);
+    while (!new URL(page.url()).pathname.startsWith('/pick')) {
+      const question = page.url();
+      await tap(/any|surprise|doesn't matter|no preference/i);
+      await page.waitForURL((url) => url.href !== question);
+    }
+    await button('Not tonight').waitFor();
+  });
+
+  await step('Not tonight shows another movie, and Undo brings the first one back', async () => {
+    const first = await title.innerText();
+    await tap('Not tonight');
+    await page.waitForFunction((was) => document.querySelector('h1')?.innerText !== was, first);
+    await tap('Undo');
+    await titleIs(first);
+  });
+
+  await step('Back returns to the questions', async () => {
+    await settle();
+    await page.goBack();
+    await page.waitForURL(/\/ask\//);
+    await title.waitFor();
+  });
+
+  await step('opens without a connection, says so, and carries on once it is back', async () => {
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    // The service worker answers from the next load on.
+    await page.reload();
+    const question = await title.innerText();
+    offline = true;
+    await context.setOffline(true);
+    await page.reload();
+    await page.getByText("Can't reach Curatorr").first().waitFor();
+    await context.setOffline(false);
+    // It tries again by itself, every ten seconds at the latest.
+    await titleIs(question, { timeout: 15_000 });
+    offline = false;
+  });
+
+  assert.deepEqual(complaints, [], 'The browser complained');
+} catch (err) {
+  console.error(`::error::The app failed in the browser at ${page.url()}: ${stripVTControlCharacters(err.message)}`);
+  if (complaints.length) console.error(`The browser said:\n${complaints.join('\n')}`);
+  console.error(`On screen:\n${await page.locator('body').innerText().catch(() => '(nothing)')}`);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

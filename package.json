@@ -28,6 +28,7 @@
   "devDependencies": {
     "@types/node": "~22.13.17",
     "concurrently": "^10.1.0",
+    "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
