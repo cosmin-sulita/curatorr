@@ -68,7 +68,8 @@ export async function syncServerState(
   const read =
     server === 'plex' ? plexStateReader(store, row, log) : server === 'jellyfin' ? jellyfinStateReader(store, row, log) : null;
   if (!read) return;
-  if (!force && row.watched_synced_at && Date.now() - row.watched_synced_at < SERVER_STATE_TTL_MS) return;
+  // Fresh either way round: a read dated in the future was made while the clock was wrong.
+  if (!force && row.watched_synced_at && Math.abs(Date.now() - row.watched_synced_at) < SERVER_STATE_TTL_MS) return;
 
   const { pending } = readsOf(store);
   let sync = pending.get(row.id);

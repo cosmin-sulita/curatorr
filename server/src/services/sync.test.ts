@@ -573,6 +573,32 @@ describe("the scheduler's check", () => {
     store.update('sync', { at: now - 6 * 60 * MINUTE });
     expect(library.syncDue(now)).toBe(true);
   });
+
+  it('syncs again when the last sync is dated in the future, by a clock that was wrong', () => {
+    const { library, store, now } = justSynced({ ago: 10 * MINUTE, heatOnPlex: true });
+    store.update('sync', { at: now + 24 * 60 * MINUTE });
+    expect(library.syncDue(now)).toBe(true);
+  });
+
+  it('tries a failed sync again after ten minutes, then waits longer each time', async () => {
+    const { library, store } = justSynced({ ago: 10 * MINUTE, heatOnPlex: true });
+    // Nothing answers there, whichever way the sync was asked for.
+    store.set('radarr', { url: 'http://127.0.0.1:9', apiKey: 'k' });
+    for (const wait of [10, 20, 40]) {
+      await library.run().catch(() => {});
+      expect(library.syncDue(Date.now() + (wait - 1) * MINUTE)).toBe(false);
+      expect(library.syncDue(Date.now() + wait * MINUTE)).toBe(true);
+    }
+    // Never longer than between two ordinary syncs.
+    for (let i = 0; i < 5; i++) await library.run().catch(() => {});
+    expect(library.syncDue(Date.now() + 6 * 60 * MINUTE)).toBe(true);
+  });
+
+  it('tries a sync that failed before a restart again at once', () => {
+    const { library, store, now } = justSynced({ ago: 10 * MINUTE, heatOnPlex: true });
+    store.update('sync', { error: 'Radarr: HTTP 502' });
+    expect(library.syncDue(now)).toBe(true);
+  });
 });
 
 describe('sync requests while a sync is under way', () => {

@@ -497,6 +497,16 @@ describe('Plex Home profiles', () => {
     expect((await select(app, kid)).json()).toMatchObject({ needPin: true });
   });
 
+  it('picks it up while Radarr is down too', async () => {
+    const { app, store, library } = await plexInstance();
+    await importHomeUsers(store, silentLog);
+    kidInPlex = { protected: true };
+    pins[KID] = '4321';
+    store.set('radarr', { url: 'http://127.0.0.1:9', apiKey: 'k' });
+    await expect(library.run()).rejects.toThrow('could not reach');
+    expect((await select(app, idOf(store, 'Kid'))).json()).toMatchObject({ needPin: true });
+  });
+
   describe('a PIN-protected profile', () => {
     it('asks for the PIN once on each device', async () => {
       const { app, store } = await plexInstance();

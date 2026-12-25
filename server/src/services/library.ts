@@ -25,6 +25,8 @@ export class LibrarySync {
   private timer: NodeJS.Timeout | null = null;
   /** A sync Radarr's webhook asked for, waiting for the media server to catch up. */
   private soon: NodeJS.Timeout | null = null;
+  /** Syncs that failed in a row, and when the last of them began. */
+  private failed = { times: 0, at: 0 };
 
   constructor(
     private readonly store: Store,
@@ -39,12 +41,21 @@ export class LibrarySync {
     }
     const radarr = this.store.get('radarr');
     if (!radarr) return;
-    await this.syncLibrary(radarr);
+    // A PIN, a parental limit or an administrator's rights may have changed on the media server since, which applies
+    // whether or not Radarr answers.
+    const profiles = refreshProfiles(this.store, this.log).catch((err) =>
+      this.log.warn({ err }, 'could not refresh profiles'),
+    );
+    try {
+      await this.syncLibrary(radarr, profiles);
+    } finally {
+      await profiles;
+    }
     await syncEveryone(this.store, this.log);
   }
 
   /** Pulls the Radarr library, re-tags it and links each movie to its item on the media server. */
-  private async syncLibrary(radarr: { url: string; apiKey: string }): Promise<void> {
+  private async syncLibrary(radarr: { url: string; apiKey: string }, profiles: Promise<void>): Promise<void> {
     this.syncing = true;
     const startedAt = Date.now();
     try {
@@ -98,12 +109,13 @@ export class LibrarySync {
       const listed = raw.map((m) => ({ id: m.id, tmdbId: m.tmdbId ?? null }));
       this.store.replaceMovies(movies, startedAt, listed);
       this.store.set('sync', { at: startedAt, movies: movies.length, matched, error: null });
+      this.failed.times = 0;
       this.log.info({ movies: movies.length, matched, ms: Date.now() - startedAt }, 'library synced');
-      // A PIN, a parental limit or an administrator's rights may have changed on the media server since.
-      await refreshProfiles(this.store, this.log).catch((err) => this.log.warn({ err }, 'could not refresh profiles'));
-      // Requested movies only show up once they're in the library, so read requests after it.
+      // Requested movies only show up once they're in the library, and go by whose profile they are: read them last.
+      await profiles;
       await syncRequests(this.store, this.log);
     } catch (err) {
+      this.failed = { times: this.failed.times + 1, at: startedAt };
       let message = err instanceof Error ? err.message : String(err);
       if (signedOut(err)) message = JELLYFIN_SIGNED_OUT;
       const turnedDown = err instanceof UpstreamError && err.service === 'Plex' && err.status === 401;
@@ -154,11 +166,17 @@ export class LibrarySync {
 
   /** Whether the scheduler should sync now. */
   syncDue(now = Date.now()): boolean {
-    const { at } = this.store.get('sync');
+    const { at, error } = this.store.get('sync');
     const intervalMs = this.store.get('app').syncIntervalHours * 60 * 60 * 1000;
+    if (this.failed.times) {
+      // Soon at first, as a restart of Radarr takes a few minutes, then less and less often.
+      const wait = Math.min(CHECK_EVERY_MS * 2 ** (this.failed.times - 1), intervalMs);
+      return Math.abs(now - this.failed.at) >= wait;
+    }
     // Movies synced by an older version lack Plex ids that newer features rely on.
     const outdated = this.store.movies().some((m) => m.plexRatingKey && m.plexGuid == null);
-    return !at || now - at >= intervalMs || outdated || this.awaitingServer(now);
+    // An error here is from before a restart. A sync dated later than now ran while the clock was wrong.
+    return !at || error != null || at > now || now - at >= intervalMs || outdated || this.awaitingServer(now);
   }
 
   /**
