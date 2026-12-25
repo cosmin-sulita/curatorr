@@ -636,6 +636,19 @@ describe('Plex Home profiles', () => {
       expect(switches).toBe(asked + 1);
     });
 
+    it("doesn't let a device that needs no PIN clear another's wrong ones", async () => {
+      const { app, store } = await plexInstance();
+      await importHomeUsers(store, silentLog);
+      const member = idOf(store, 'Member');
+      const unlocked = cookiesOf(await select(app, member, { pin: '1234' }));
+
+      // Whatever PIN it sends isn't checked, since Member's still holds there.
+      for (let i = 0; i < 4; i++) await select(app, member, { pin: '0000' });
+      expect((await select(app, member, { pin: '0000', cookie: unlocked })).statusCode).toBe(200);
+      expect((await select(app, member, { pin: '0000' })).statusCode).toBe(403);
+      expect((await select(app, member, { pin: '0000' })).statusCode).toBe(429);
+    });
+
     it('counts wrong PINs sent all at once, so a burst gets no further than five', async () => {
       const { app, store } = await plexInstance();
       await importHomeUsers(store, silentLog);

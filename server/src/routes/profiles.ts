@@ -50,8 +50,11 @@ export const profileRoutes: RouteModule = (app, { store }) => {
    * entry. Says whether the PIN was entered, for the caller to remember.
    */
   async function unlock(req: FastifyRequest, row: ProfileRow, pin?: string) {
+    // One that nobody will check says nothing about the ones before: it neither counts nor clears them. plex.tv also
+    // checks it when it signs somebody other than the owner in.
+    const counted = pin && (pinNeededHere(req, store, row) || (needsPlexLink(store, row) && !row.is_admin));
     // Counted as wrong before plex.tv checks it, so PINs sent all at once can't all get through.
-    const wait = pin ? wrongPins.take(row.id) : null;
+    const wait = counted ? wrongPins.take(row.id) : null;
     if (wait) throw new HttpError(429, `Too many wrong PINs. Try again in ${wait}`, { needPin: true, profileId: row.id });
     let pinEntered = false;
     try {
@@ -66,10 +69,10 @@ export const profileRoutes: RouteModule = (app, { store }) => {
       }
     } catch (err) {
       // A wrong PIN stays counted; one plex.tv couldn't check doesn't.
-      if (pin && !(err instanceof HttpError && err.details?.needPin)) wrongPins.refund(row.id);
+      if (counted && !(err instanceof HttpError && err.details?.needPin)) wrongPins.refund(row.id);
       throw err;
     }
-    if (pin) wrongPins.hit(row.id);
+    if (counted) wrongPins.hit(row.id);
     return { row, pinEntered };
   }
 
