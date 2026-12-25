@@ -14,6 +14,8 @@
   --color-faint: #858ca8;
   --color-accent: #6366f1;
   --color-accent-2: #9333ea;
+  /* The keyboard's ring: 6:1 on ink, where accent-2 has 3:1. */
+  --color-focus: #818cf8;
   --color-fresh: #fa320a;
   --color-rotten: #3bb33b;
   --color-imdb: #f5c518;
@@ -71,7 +73,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent-2);
+    outline: 2px solid var(--color-focus);
     outline-offset: 3px;
   }
 

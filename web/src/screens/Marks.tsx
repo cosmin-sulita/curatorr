@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState, type MouseEvent } from 'react';
 import { BackButton, Shell } from '../components/Shell';
 import { useToast, type ToastAction } from '../components/Toast';
+import { Title } from '../components/Title';
 import { Button, Img, Notice, PICTURE, SearchField, sized, Spinner } from '../components/ui';
 import {
   errorMessage,
@@ -117,7 +118,7 @@ export function MarksScreen({ list: id }: { list: MarkListId }) {
         transition={ENTRANCE_SPRING}
         className="pt-6 pb-10"
       >
-        <h1 className="font-display text-[44px] sm:text-6xl">{list.title}</h1>
+        <Title className="text-[44px] sm:text-6xl">{list.title}</Title>
         {marked.data && (
           <p className="mt-3 text-muted">
             {all.length ? list.lede(status?.server ?? null) : `Nothing here. ${list.hint(status?.server ?? null)}.`}

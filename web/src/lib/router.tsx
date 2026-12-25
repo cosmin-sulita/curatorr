@@ -29,9 +29,15 @@ let place = placeOf(window.history.state);
 let direction: Direction = 'forward';
 // When the screen last changed: the second tap of a double tap mustn't act on the screen the first one opened.
 let arrivedAt = 0;
+let moves = 0;
+
+function arrive() {
+  arrivedAt = performance.now();
+  moves++;
+}
 
 window.addEventListener('popstate', (e) => {
-  arrivedAt = performance.now();
+  arrive();
   const idx = placeOf(e.state);
   const animated = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition;
   direction = animated ? 'none' : idx < place ? 'back' : 'forward';
@@ -40,6 +46,9 @@ window.addEventListener('popstate', (e) => {
 
 /** True for a moment after moving to another screen (Back included), so the taps that matter can wait it out. */
 export const justArrived = (ms = 300) => performance.now() - arrivedAt < ms;
+
+/** How many times the app has moved to another screen since it opened (see Title). */
+export const arrivals = () => moves;
 
 /** Pure, so it's safe to read while rendering. */
 export const navigationDirection = () => direction;
@@ -53,7 +62,7 @@ export function navigate(to: string, opts: { replace?: boolean; back?: boolean; 
   if (opts.replace) window.history.replaceState({ idx: place }, '', to);
   else {
     window.history.pushState({ idx: ++place }, '', to);
-    arrivedAt = performance.now();
+    arrive();
   }
   direction = opts.animate === false ? 'none' : opts.back ? 'back' : 'forward';
   window.dispatchEvent(new Event(NAV_EVENT));

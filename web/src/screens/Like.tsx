@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { BackButton, Shell } from '../components/Shell';
+import { Title } from '../components/Title';
 import { Button, Img, Notice, Pending, PICTURE, SearchField, sized, Spinner } from '../components/ui';
 import { errorMessage, useLikeSeeds, useStatus } from '../lib/api';
 import { serverName } from '../lib/format';
@@ -89,7 +90,7 @@ export function LikeScreen({ search }: { search: URLSearchParams }) {
         transition={ENTRANCE_SPRING}
         className="pt-6 pb-10"
       >
-        <h1 className="font-display text-[44px] sm:text-6xl">Which movie did you love?</h1>
+        <Title className="text-[44px] sm:text-6xl">Which movie did you love?</Title>
         <p className="mt-3 text-muted">Curatorr finds movies you haven't seen that share its themes and keywords.</p>
 
         <SearchField

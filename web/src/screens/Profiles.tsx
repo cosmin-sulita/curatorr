@@ -4,7 +4,8 @@ import { Check, Lock, Settings, Users } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { PinPad } from '../components/PinPad';
-import { BottomBar, CenteredState, Shell } from '../components/Shell';
+import { BottomBar, Shell } from '../components/Shell';
+import { Title } from '../components/Title';
 import { Avatar, Button, Notice, Spinner } from '../components/ui';
 import { ApiError, errorMessage, useProfiles, useSelectProfile, useSelectTogether, useStatus } from '../lib/api';
 import { listNames, serverCopy, serverName } from '../lib/format';
@@ -122,7 +123,7 @@ export function ProfilesScreen() {
     <>
       <Shell>
         <div className="flex flex-col items-center pt-10 sm:pt-20">
-          <h1 className="text-center font-display text-5xl sm:text-6xl">{picked ? "Who's watching together?" : "Who's watching?"}</h1>
+          <Title className="text-center text-5xl sm:text-6xl">{picked ? "Who's watching together?" : "Who's watching?"}</Title>
           <p className="mt-3 max-w-sm text-center text-muted">
             {picked
               ? `Picks skip what any of you has watched in ${serverName(status?.server)}, within everyone's limits.`
@@ -139,11 +140,12 @@ export function ProfilesScreen() {
             </div>
           )}
           {profiles && profiles.length === 0 && (
-            <CenteredState title="No profiles yet">
-              <p className="text-muted">
+            <div className="mt-16 max-w-sm text-center">
+              <h2 className="font-display text-4xl">No profiles yet</h2>
+              <p className="mt-4 text-muted">
                 {`In Settings, ${serverCopy(status?.server).admins} can import ${serverCopy(status?.server).home} users.`}
               </p>
-            </CenteredState>
+            </div>
           )}
 
           <ul className="mt-12 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-4">
@@ -164,7 +166,7 @@ export function ProfilesScreen() {
                         name={p.name}
                         src={p.avatarUrl}
                         className={clsx(
-                          'size-24 ring-4 transition group-hover:ring-accent-2 group-focus-visible:ring-accent-2 sm:size-28',
+                          'size-24 ring-4 transition group-hover:ring-accent-2 group-focus-visible:ring-focus sm:size-28',
                           ticked ? 'ring-accent' : 'ring-transparent',
                           ((select.isPending && !busy) || (picked && !ticked)) && 'opacity-60',
                         )}

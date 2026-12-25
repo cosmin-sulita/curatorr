@@ -14,6 +14,7 @@ import { useEffect } from 'react';
 import { FanCard, PosterFan } from '../components/FanCard';
 import { InstallHint } from '../components/InstallHint';
 import { BackButton, BottomBar, CenteredState, Shell } from '../components/Shell';
+import { Title } from '../components/Title';
 import { Button, Img, Notice, Pending, Spinner } from '../components/ui';
 import { errorMessage, questionPicture, useLikeSeeds, useStatus, useWizardOptions } from '../lib/api';
 import { plural } from '../lib/format';
@@ -162,7 +163,7 @@ export function WizardScreen({ step, search }: { step: WizardStep; search: URLSe
             transition={ENTRANCE_SPRING}
             className="pt-6"
           >
-            <h1 className="font-display text-[44px] sm:text-6xl">{COPY[step].title}</h1>
+            <Title className="text-[44px] sm:text-6xl">{COPY[step].title}</Title>
             <p className="mt-3 text-muted">
               {plural(data.total, genreLabel ? `${genreLabel} movie` : 'movie')} to choose from
             </p>
@@ -338,12 +339,13 @@ function MoodGrid({ options, going, onChoose, onTouch }: OptionsProps) {
             className="group press-row relative flex min-h-32 items-end overflow-hidden rounded-2xl p-4 text-left ring-1 ring-line transition"
           >
             <Img src={o.images[0]} className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" />
-            <span className="absolute inset-0 bg-gradient-to-r from-ink via-ink/80 to-ink/20" />
+            {/* Dark from the left and from below, where the words are: 4.5:1 even on a white picture. The rest stays clear. */}
+            <span className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-ink),transparent),linear-gradient(to_right,var(--color-ink),transparent)]" />
             <span className="relative flex items-center gap-3">
               <TagIcon name={o.icon} className="size-7 text-indigo-300" />
               <span>
                 <span className="block font-display text-3xl">{o.label}</span>
-                <span className="block text-sm text-muted">
+                <span className="block text-sm text-fg/85">
                   {o.description} ({o.count})
                 </span>
               </span>

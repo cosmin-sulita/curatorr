@@ -8,6 +8,7 @@ import { FanCard } from '../components/FanCard';
 import { PinPad } from '../components/PinPad';
 import { BackButton, Shell } from '../components/Shell';
 import { useToast } from '../components/Toast';
+import { Title } from '../components/Title';
 import { Avatar, Button, buttonClass, Notice, Spinner, Toggle } from '../components/ui';
 import { WhatsNewDialog } from '../components/WhatsNew';
 import {
@@ -77,7 +78,7 @@ export function SettingsScreen() {
           transition={ENTRANCE_SPRING}
           className="pt-6"
         >
-          <h1 className="font-display text-[44px] sm:text-6xl">Settings</h1>
+          <Title className="text-[44px] sm:text-6xl">Settings</Title>
 
           <div className="mt-8 space-y-5">
             {status?.update && <UpdateAvailable release={status.update} running={status.version} />}

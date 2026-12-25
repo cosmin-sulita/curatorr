@@ -7,6 +7,7 @@ import { applyUpdate, useUpdateReady } from '../lib/appUpdate';
 import { listNames } from '../lib/format';
 import { justArrived, Link } from '../lib/router';
 import { syncOverdue } from '../lib/settings';
+import { Title } from './Title';
 import { Avatar } from './ui';
 
 function Wordmark({ className }: { className?: string }) {
@@ -164,7 +165,7 @@ export function BottomBar({ children }: { children: ReactNode }) {
 export function CenteredState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mx-auto flex max-w-sm flex-col items-center gap-4 py-24 text-center">
-      <h1 className="font-display text-4xl">{title}</h1>
+      <Title className="text-4xl">{title}</Title>
       {children}
     </div>
   );

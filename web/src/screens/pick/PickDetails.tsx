@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { Inbox } from 'lucide-react';
 import { motion } from 'motion/react';
 import { RatingBadges } from '../../components/Ratings';
+import { Title } from '../../components/Title';
 import { plural, runtime } from '../../lib/format';
 
 /** What the pick is: its kind of pick, title, year, length, rating, saga, why it was picked, and its plot. */
@@ -38,11 +39,9 @@ export function PickDetails({
         <>
           <p className={clsx('text-sm font-semibold', pick.closeMatch ? 'text-amber-300' : 'text-indigo-200')}>{heading}</p>
           {/* Long titles step down on phones so the ratings still clear the action bar. */}
-          <h1
-            className={clsx('mt-2 font-display text-balance sm:text-6xl lg:text-7xl', m.title.length > 28 ? 'text-[40px]' : 'text-5xl')}
-          >
+          <Title className={clsx('mt-2 text-balance sm:text-6xl lg:text-7xl', m.title.length > 28 ? 'text-[40px]' : 'text-5xl')}>
             {m.title}
-          </h1>
+          </Title>
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px] text-muted">
             {m.year && <span>{m.year}</span>}

@@ -99,6 +99,18 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
     warmImages(rest.slice(0, 3).flatMap((p) => [p.movie.posterUrl, p.movie.fanartUrl]), 'low');
   }, [current?.movie.id]); // Only a new pick, as said above: `rest` changes with every mark
 
+  // Passing on a pick leaves focus on its button, so screen readers are told what came next. A title that took focus
+  // (a poster became the pick) says it itself.
+  const [next, setNext] = useState('');
+  const before = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const first = before.current === undefined;
+    before.current = current?.movie.id;
+    if (first || !current) return;
+    const { title, year } = current.movie;
+    setNext(document.activeElement?.tagName === 'H1' ? '' : `Next pick: ${title}${year ? `, ${year}` : ''}`);
+  }, [current?.movie.id]); // Only a new pick
+
   // Each new pick starts at the top. Passing on one or choosing from "Other good picks" often
   // happens scrolled down, which would leave the next poster and title out of view.
   useLayoutEffect(() => {
@@ -223,6 +235,9 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
       {/* No backdrop while shuffling: the pick's fanart would give it away. */}
       <Backdrop src={shuffling ? null : (m.fanartUrl ?? m.posterUrl)} />
       <Shell wide>
+        <p className="sr-only" aria-live="polite">
+          {next}
+        </p>
         {/* Desktop leaves room for the backdrop above, but little enough to keep the actions on a laptop screen. A phone
             held sideways has none to spare. */}
         <div className="grid gap-5 pt-[2vh] md:grid-cols-[minmax(0,320px)_1fr] md:items-end md:gap-12 md:pt-[16vh] md:short:grid-cols-[170px_1fr] md:short:items-start md:short:gap-8 md:short:pt-0">
