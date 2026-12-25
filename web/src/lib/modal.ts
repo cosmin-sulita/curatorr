@@ -5,7 +5,8 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabin
 /**
  * What every dialog and menu over the screen does while it's mounted: the page behind doesn't scroll, keyboard focus
  * stays inside `root` and goes back to whatever had it (the button that opened it) once it's gone, and Escape closes
- * it wherever focus is (a right click leaves focus on the poster).
+ * it wherever focus is (a right click leaves focus on the poster). So does Android's Back, which would otherwise leave
+ * the screen behind it.
  */
 export function useModal(root: RefObject<HTMLElement | null>, onClose: () => void) {
   useScrollLock();
@@ -13,6 +14,12 @@ export function useModal(root: RefObject<HTMLElement | null>, onClose: () => voi
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
+    // Chrome asks through this, for Back and Escape alike. Elsewhere there's only Escape: on an iPhone, Back is a swipe.
+    if ('CloseWatcher' in window) {
+      const watcher = new CloseWatcher();
+      watcher.onclose = () => close.current();
+      return () => watcher.destroy();
+    }
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
