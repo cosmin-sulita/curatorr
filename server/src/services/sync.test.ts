@@ -254,6 +254,15 @@ describe('library sync against fake Radarr and Plex servers', () => {
     }
   });
 
+  it('lets go of the movies that left, however soon after the last sync', async () => {
+    await sync();
+    const [matrix] = store.movies();
+    const at = Date.now();
+    store.replaceMovies(store.movies(), at);
+    store.replaceMovies([matrix!], at);
+    expect(store.movies().map((m) => m.id)).toEqual([matrix!.id]);
+  });
+
   it('keeps the first arrival when an upgrade replaces the file', async () => {
     await sync();
     const [matrix, heat] = radarrMovies;

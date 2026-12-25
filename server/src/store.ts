@@ -201,7 +201,9 @@ export class Store {
           m.addedAt, arrivals[0] ?? null, syncedAt,
         );
       }
-      this.db.prepare('DELETE FROM movies WHERE synced_at <> ?').run(syncedAt);
+      this.db
+        .prepare('DELETE FROM movies WHERE id NOT IN (SELECT value FROM json_each(?))')
+        .run(JSON.stringify(movies.map((m) => m.id)));
       this.followMovies(before, movies, listed);
     });
     this.movieCache = null;
