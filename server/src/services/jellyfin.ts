@@ -2,7 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { HttpError } from '../http.js';
 import { JellyfinClient, jellyfinRestriction, type JellyfinUser } from '../integrations/jellyfin.js';
 import type { ProfileRow, StoredMovie, Store } from '../store.js';
-import { findByIds, indexByIds } from './matching.js';
+import { copiesOf, indexByIds } from './matching.js';
 import type { ServerMark, ServerSyncResult } from './mediaServer.js';
 
 /** Saves a Jellyfin user's profile. Their picture comes through Curatorr: phones may not reach Jellyfin. */
@@ -59,9 +59,10 @@ async function readState(
     const watched: { movieId: number; viewedAt: number | null }[] = [];
     const watchlist: number[] = [];
     for (const movie of store.movies()) {
-      const item = findByIds(index, movie);
-      if (item?.played) watched.push({ movieId: movie.id, viewedAt: item.lastPlayedAt });
-      if (item?.favorite) watchlist.push(movie.id);
+      const copies = copiesOf(index, movie);
+      const played = copies.filter((c) => c.played);
+      if (played.length) watched.push({ movieId: movie.id, viewedAt: Math.max(...played.map((c) => c.lastPlayedAt ?? 0)) || null });
+      if (copies.some((c) => c.favorite)) watchlist.push(movie.id);
     }
     store.replaceServerState(row.id, { watched, watchlist, available: items }, Date.now());
     log.info(
@@ -75,6 +76,19 @@ async function readState(
   }
 }
 
+/**
+ * The person's copies of a movie in Jellyfin, starting with the one to open: the library's own, unless that's in a
+ * library they can't open (a 4K one that isn't shared, say).
+ */
+export function jellyfinCopies(store: Store, profileId: number | undefined, movie: StoredMovie): [string, ...string[]] | null {
+  const main = movie.jellyfinId;
+  if (!main) return null;
+  const [first, ...others] = profileId == null ? [] : store.copiesFor(profileId, movie);
+  if (!first) return [main];
+  const copies: [string, ...string[]] = [first, ...others];
+  return copies.includes(main) ? [main, ...copies.filter((id) => id !== main)] : copies;
+}
+
 /** "Seen it" marks the movie played in Jellyfin, "Watchlist" makes it a favourite, for the profile's user. */
 export async function applyToJellyfin(
   store: Store,
@@ -85,16 +99,17 @@ export async function applyToJellyfin(
 ): Promise<ServerSyncResult> {
   const jellyfin = store.get('jellyfin');
   const userId = profile.jellyfin_user_id;
-  if (!jellyfin || userId == null || !movie.jellyfinId) return 'skipped';
+  const copies = jellyfinCopies(store, profile.id, movie);
+  if (!jellyfin || userId == null || !copies) return 'skipped';
   try {
     if (kind === 'seen') {
       if (store.watchedIds(profile.id).has(movie.id)) return 'already';
-      await JellyfinClient.connected(jellyfin).setPlayed(userId, movie.jellyfinId, true);
+      await JellyfinClient.connected(jellyfin).setPlayed(userId, copies[0], true);
       store.addWatched(profile.id, movie.id);
       return 'synced';
     }
     if (store.watchlistIds(profile.id).has(movie.id)) return 'already';
-    await JellyfinClient.connected(jellyfin).setFavorite(userId, movie.jellyfinId, true);
+    await JellyfinClient.connected(jellyfin).setFavorite(userId, copies[0], true);
     store.addToWatchlist(profile.id, movie.id);
     return 'synced';
   } catch (err) {
@@ -103,7 +118,10 @@ export async function applyToJellyfin(
   }
 }
 
-/** Undoes what `applyToJellyfin` did, or takes a movie out of the favourites (see `revertMark`). */
+/**
+ * Undoes what `applyToJellyfin` did, or takes a movie out of the favourites (see `revertMark`): every copy, since one
+ * still played or a favourite would bring the mark back at the next read.
+ */
 export async function revertInJellyfin(
   store: Store,
   profile: ProfileRow,
@@ -113,13 +131,15 @@ export async function revertInJellyfin(
 ): Promise<ServerSyncResult> {
   const jellyfin = store.get('jellyfin');
   const userId = profile.jellyfin_user_id;
-  if (!jellyfin || userId == null || !movie.jellyfinId) return 'skipped';
+  const copies = jellyfinCopies(store, profile.id, movie);
+  if (!jellyfin || userId == null || !copies) return 'skipped';
+  const client = JellyfinClient.connected(jellyfin);
   try {
     if (kind === 'seen') {
-      await JellyfinClient.connected(jellyfin).setPlayed(userId, movie.jellyfinId, false);
+      await Promise.all(copies.map((id) => client.setPlayed(userId, id, false)));
       store.removeWatched(profile.id, movie.id);
     } else {
-      await JellyfinClient.connected(jellyfin).setFavorite(userId, movie.jellyfinId, false);
+      await Promise.all(copies.map((id) => client.setFavorite(userId, id, false)));
       store.removeFromWatchlist(profile.id, movie.id);
     }
     return 'synced';

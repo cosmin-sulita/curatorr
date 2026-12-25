@@ -34,6 +34,7 @@ import { HttpError } from '../http.js';
 import { jellyfinLink } from '../integrations/jellyfin.js';
 import { plexLinks } from '../integrations/plex.js';
 import type { ProfileRow, StoredMovie, Store } from '../store.js';
+import { jellyfinCopies } from './jellyfin.js';
 import { ensurePlexIds } from './plexLibrary.js';
 
 /** "Something like…" lists this many recently watched movies, or search results. */
@@ -232,21 +233,21 @@ export function onWatchlistOf(store: Store, rows: ProfileRow[], movieId: number)
   );
 }
 
-/** Links that open a movie on the media server: `web` in a browser, `app` in its phone apps. */
-function watchLinks(store: Store, m: StoredMovie): { web: string; app: string | null } | null {
+/** Links that open a movie on the media server, for this profile: `web` in a browser, `app` in its phone apps. */
+function watchLinks(store: Store, m: StoredMovie, profileId?: number): { web: string; app: string | null } | null {
   const server = store.mediaServer();
   const jellyfin = store.get('jellyfin');
   if (server === 'jellyfin' && jellyfin) {
     // Jellyfin's apps don't open links, so phones get its web app too.
-    if (!m.jellyfinId) return null;
-    return { web: jellyfinLink(jellyfin.publicUrl ?? jellyfin.url, jellyfin.serverId, m.jellyfinId), app: null };
+    const copies = jellyfinCopies(store, profileId, m);
+    return copies && { web: jellyfinLink(jellyfin.publicUrl ?? jellyfin.url, jellyfin.serverId, copies[0]), app: null };
   }
   const plex = store.get('plex');
   return server === 'plex' && m.plexRatingKey && plex.machineId ? plexLinks(plex.machineId, m.plexRatingKey, m.plexSlug) : null;
 }
 
-export function toDTO(store: Store, m: StoredMovie): MovieDTO {
-  const links = watchLinks(store, m);
+export function toDTO(store: Store, m: StoredMovie, profileId?: number): MovieDTO {
+  const links = watchLinks(store, m, profileId);
   return {
     id: m.id,
     title: m.title,
@@ -322,7 +323,8 @@ async function toResponse(store: Store, group: ProfileData[], ranked: RankedMovi
   return {
     total: ranked.filter((r) => r.tier === 0).length,
     picks: ranked.map((r) => ({
-      movie: toDTO(store, { ...(r.movie as StoredMovie), ...plexIds.get(r.movie.id) }),
+      // Together, the copy to open is the one of the device's profile, who comes first.
+      movie: toDTO(store, { ...(r.movie as StoredMovie), ...plexIds.get(r.movie.id) }, group[0]!.profileId),
       score: r.score,
       closeMatch: r.tier > 0,
       reasons: r.reasons,

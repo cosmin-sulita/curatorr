@@ -173,6 +173,10 @@ export const migrations: string[] = [
   ALTER TABLE profiles ADD COLUMN available_at INTEGER;  -- when the available table was last filled; NULL while unknown
   UPDATE profiles SET available_at = watched_synced_at WHERE jellyfin_user_id IS NOT NULL;
   `,
+  // v15: which copies of a movie a Jellyfin profile can open, since an HD and a 4K one are items of their own.
+  `
+  ALTER TABLE available ADD COLUMN items TEXT;  -- Jellyfin item ids, separated by spaces; NULL with Plex, or before v15
+  `,
 ];
 
 /** Opens the database, updating an older one: after a copy in config/backups, with `backups`. */

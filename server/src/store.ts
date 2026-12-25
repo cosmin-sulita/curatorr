@@ -450,30 +450,55 @@ export class Store {
 
   /**
    * Saves what a profile watched and the movies it can open on the media server, read at once, and with Jellyfin its
-   * favourites (its watchlist). `available` is null when the listing doesn't tell which movies they are.
+   * favourites (its watchlist). `available` is null when the listing doesn't tell which movies they are; items with
+   * an `id` (Jellyfin's) are kept for `copiesFor`.
    */
   replaceServerState(
     profileId: number,
-    state: { watched: { movieId: number; viewedAt: number | null }[]; available: Ids[] | null; watchlist?: number[] },
+    state: {
+      watched: { movieId: number; viewedAt: number | null }[];
+      available: (Ids & { id?: string })[] | null;
+      watchlist?: number[];
+    },
     syncedAt: number,
   ) {
     transaction(this.db, () => {
       this.replaceWatched(profileId, state.watched, syncedAt);
       if (state.watchlist) this.writeWatchlist(profileId, state.watchlist, syncedAt);
       // Only what changed is written: it's the whole library's keys, for everyone, every ten minutes.
-      const keys = new Set(state.available?.flatMap(idKeys));
+      const keys = new Map<string, string | null>();
+      for (const item of state.available ?? []) {
+        for (const key of idKeys(item)) {
+          const items = keys.get(key);
+          keys.set(key, items && item.id ? `${items} ${item.id}` : (item.id ?? null));
+        }
+      }
       const before = this.availableKeys(profileId);
       const remove = this.db.prepare('DELETE FROM available WHERE profile_id = ? AND key = ?');
-      const insert = this.db.prepare('INSERT INTO available (profile_id, key) VALUES (?, ?)');
-      for (const key of before) if (!keys.has(key)) remove.run(profileId, key);
-      for (const key of keys) if (!before.has(key)) insert.run(profileId, key);
+      const save = this.db.prepare('INSERT OR REPLACE INTO available (profile_id, key, items) VALUES (?, ?, ?)');
+      for (const key of before.keys()) if (!keys.has(key)) remove.run(profileId, key);
+      for (const [key, items] of keys) if (before.get(key) !== items) save.run(profileId, key, items);
       this.db.prepare('UPDATE profiles SET available_at = ? WHERE id = ?').run(state.available ? syncedAt : null, profileId);
     });
   }
 
-  private availableKeys(profileId: number): Set<string> {
-    const rows = this.db.prepare('SELECT key FROM available WHERE profile_id = ?').all(profileId) as { key: string }[];
-    return new Set(rows.map((r) => r.key));
+  /** The movies a profile can open, by `idKeys`, with the media server's items for each. */
+  private availableKeys(profileId: number): Map<string, string | null> {
+    const rows = this.db.prepare('SELECT key, items FROM available WHERE profile_id = ?').all(profileId) as {
+      key: string;
+      items: string | null;
+    }[];
+    return new Map(rows.map((r) => [r.key, r.items]));
+  }
+
+  /** The Jellyfin items of a movie that a profile can open; none while that isn't known. */
+  copiesFor(profileId: number, m: Ids): string[] {
+    const find = this.db.prepare('SELECT items FROM available WHERE profile_id = ? AND key = ?');
+    for (const key of idKeys(m)) {
+      const row = find.get(profileId, key) as { items: string | null } | undefined;
+      if (row?.items) return row.items.split(' ');
+    }
+    return [];
   }
 
   /**

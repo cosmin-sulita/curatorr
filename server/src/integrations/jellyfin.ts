@@ -212,6 +212,8 @@ export class JellyfinClient {
     const qs = new URLSearchParams({
       includeItemTypes: 'Movie',
       recursive: 'true',
+      // Otherwise "Group movies into collections" lists a collection in place of the movies in it.
+      collapseBoxSetItems: 'false',
       fields: 'ProviderIds',
       enableImages: 'false',
       enableUserData: String(Boolean(userId)),

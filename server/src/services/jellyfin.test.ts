@@ -42,7 +42,7 @@ const radarrMovies: RadarrMovie[] = [
 ];
 
 /** Jellyfin's movies, by library. Alien was matched by its IMDb id only. */
-const items = [
+const ITEMS = [
   { Id: 'jf-matrix', Name: 'The Matrix', library: 'lib-movies', ProviderIds: { Tmdb: '603' } },
   { Id: 'jf-heat', Name: 'Heat', library: 'lib-movies', ProviderIds: { Tmdb: '949', Imdb: 'tt0113277' } },
   { Id: 'jf-paddington', Name: 'Paddington 2', library: 'lib-kids', ProviderIds: { Tmdb: '346648' } },
@@ -75,6 +75,9 @@ const camelize = (v: unknown): unknown =>
 function fakeJellyfin() {
   const state = {
     users: [DAD_USER, KID_USER, RETIRED_USER],
+    items: ITEMS,
+    /** Items in a collection, which Jellyfin lists as the collection alone, unless it's asked not to. */
+    inCollection: [] as string[],
     /** Each user's marks: played (and when) and favourites. */
     userData: {} as Record<string, Record<string, { Played?: boolean; LastPlayedDate?: string; IsFavorite?: boolean }>>,
     /** Signed-in sessions: token → user and device. Jellyfin keeps one per device and user. */
@@ -100,6 +103,8 @@ function fakeJellyfin() {
   };
   const reset = () => {
     state.users = [DAD_USER, KID_USER, RETIRED_USER];
+    state.items = ITEMS;
+    state.inCollection = [];
     state.userData = {
       [DAD]: { 'jf-heat': { Played: true, LastPlayedDate: '2026-09-01T20:00:00.0000000Z' }, 'jf-matrix': { IsFavorite: true } },
     };
@@ -213,7 +218,10 @@ function fakeJellyfin() {
       const userId = url.searchParams.get('userId');
       const viewer = state.users.find((u) => u.id === (userId ?? session.user))!;
       const parentId = url.searchParams.get('parentId');
-      const visible = items.filter((i) => viewer.libraries.includes(i.library) && (!parentId || i.library === parentId));
+      const collapsed = url.searchParams.get('collapseBoxSetItems') === 'false' ? [] : state.inCollection;
+      const visible = state.items.filter(
+        (i) => viewer.libraries.includes(i.library) && (!parentId || i.library === parentId) && !collapsed.includes(i.Id),
+      );
       return jf(200, {
         Items: visible.map(({ library: _, ...i }) => ({ ...i, ...(userId ? { UserData: state.userData[userId]?.[i.Id] ?? {} } : {}) })),
         TotalRecordCount: visible.length,
@@ -421,6 +429,56 @@ describe('Curatorr with Jellyfin, over the API', () => {
     // Finding Nemo is rated for kids, but it's in a library the kid can't open.
     await select('Kid');
     expect((await picks('Kid')).picks.map((p) => p.movie.id)).toEqual([3]);
+  });
+
+  it('finds the movies Jellyfin groups into collections', async () => {
+    fake.state.inCollection = ['jf-matrix', 'jf-paddington'];
+    await synced();
+    expect(store.get('sync')).toMatchObject({ matched: 5 });
+    expect((await picks('Kid')).picks.map((p) => p.movie.id)).toEqual([3]);
+  });
+
+  describe('with an HD and a 4K copy of a movie', () => {
+    const UHD = 'lib-4k';
+    const link = async (name: string, movieId: number) =>
+      (await picks(name)).picks.find((p) => p.movie.id === movieId)?.movie.watchUrl;
+
+    beforeEach(async () => {
+      fake.state.users = [{ ...DAD_USER, libraries: [...DAD_USER.libraries, UHD] }, KID_USER];
+      fake.state.items = [
+        ...ITEMS,
+        { Id: 'uhd-matrix', Name: 'The Matrix', library: UHD, ProviderIds: { Tmdb: '603' } },
+        { Id: 'uhd-heat', Name: 'Heat', library: UHD, ProviderIds: { Tmdb: '949' } },
+        { Id: 'uhd-paddington', Name: 'Paddington 2', library: UHD, ProviderIds: { Tmdb: '346648' } },
+      ];
+      await imported();
+      store.set('jellyfin', { ...store.get('jellyfin')!, libraryIds: ['lib-movies', 'lib-kids', UHD] });
+      store.set('setupComplete', true);
+      await library.run();
+      await select('Dad');
+      await select('Kid');
+      fake.state.marks.length = 0;
+      store.update('app', { syncToServer: true });
+    });
+
+    it('counts a movie as watched or a favourite whichever copy it was', async () => {
+      // Dad watched Heat in HD, and made the HD copy of The Matrix a favourite.
+      expect([...store.watchedIds(profileId('Dad'))]).toEqual([2]);
+      expect([...store.watchlistIds(profileId('Dad'))]).toEqual([1]);
+    });
+
+    it('opens and marks a copy the person can open', async () => {
+      expect(await link('Dad', 3)).toContain('id=uhd-paddington&');
+      expect(await link('Kid', 3)).toContain('id=jf-paddington&');
+      expect((await mark('Kid', 3, 'seen')).server).toBe('synced');
+      expect(fake.state.marks).toEqual([{ route: 'UserPlayedItems', method: 'POST', item: 'jf-paddington', user: KID }]);
+    });
+
+    it('takes every copy out of the favourites, so the movie stays off the watchlist', async () => {
+      await app.inject({ method: 'DELETE', url: '/api/watchlist/1', headers: { cookie: profiles.Dad! } });
+      await syncServerState(store, store.profileRow(profileId('Dad'))!, silentLog, { force: true });
+      expect([...store.watchlistIds(profileId('Dad'))]).toEqual([]);
+    });
   });
 
   it("shows a person's Jellyfin favourites in Settings, as their watchlist", async () => {

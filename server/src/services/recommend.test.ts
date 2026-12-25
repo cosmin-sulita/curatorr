@@ -100,7 +100,11 @@ describe('a Jellyfin profile limited to some libraries', () => {
     return store.upsertJellyfinProfile({ jellyfinUserId: 'c'.repeat(32), name: 'Kid', avatarUrl: null, isAdmin: false, restrictionProfile });
   }
   const canOpen = (store: Store, kid: number, movies: StoredMovie[]) =>
-    store.replaceServerState(kid, { watched: [], watchlist: [], available: movies }, Date.now());
+    store.replaceServerState(
+      kid,
+      { watched: [], watchlist: [], available: movies.map(({ tmdbId, imdbId }) => ({ tmdbId, imdbId })) },
+      Date.now(),
+    );
   const titles = (picks: { picks: { movie: { title: string } }[] }) => picks.picks.map((p) => p.movie.title).sort();
 
   it("offers nothing until Curatorr has read what the kid may open", async () => {
