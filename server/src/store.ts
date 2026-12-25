@@ -355,7 +355,6 @@ export class Store {
       .run(user.id, named[0]!.id);
   }
 
-
   createLocalProfile(
     name: string,
     { admin = false, restriction = null }: { admin?: boolean; restriction?: RestrictionProfile } = {},
