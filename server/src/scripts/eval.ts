@@ -20,6 +20,8 @@
  * the watched movie ranks says how likely the profile was to accept the pick. Watches predate
  * Curatorr, so this rewards existing habits; read it together with the staleness check. A "Seen it"
  * that Curatorr marked watched on the media server comes back as a watch, but isn't one, so it isn't replayed.
+ * Nothing from after the choice counts: not the picks passed over that evening, nor a newer file of the watched
+ * movie (evalReplay.ts).
  *
  * "Something like…" has no watches to replay, so the report checks its lists from every movie a profile
  * watched instead: how many picks share a genre or a theme with the movie, and whether a few movies crowd
@@ -69,6 +71,7 @@ import {
 import { config } from '../config.js';
 import { picking, type Picking, type ProfileData } from '../services/recommend.js';
 import { idKeys, readMovies } from '../store.js';
+import { feedbackBefore, libraryBefore } from './evalReplay.js';
 import { beats, bootstrapMeans, margin, mean, quantile, resultOf, sd, type Result } from './evalStats.js';
 
 const { values } = parseArgs({
@@ -166,6 +169,7 @@ const toEvent = (f: (typeof feedback)[number]): FeedbackEvent => ({
   createdAt: f.created_at,
   serverSynced: Boolean(f.plex_synced),
 });
+const marksOf = (profileId: number) => feedback.filter((f) => f.profile_id === profileId).map(toEvent);
 const arrived = (m: Movie) => arrivalTime(m) ?? 0;
 const libraryStart = Math.min(...movies.map(arrived).filter((t) => t > 0));
 /** When the copy was taken, roughly: its latest activity. */
@@ -197,20 +201,21 @@ function availableFor(profile: (typeof profiles)[number]): Set<number> | null {
 }
 
 /**
- * A profile as it stood at `at`. Watchlist entries count from when Curatorr first saw them there; ones from before it
- * dated them, from the copy on. What a profile can open is as of the copy.
+ * A profile as it stood at `at`, or as it stood for the question that led to its `replayed` movie. Watchlist entries
+ * count from when Curatorr first saw them there; ones from before it dated them, from the copy on. What a profile can
+ * open is as of the copy.
  */
-function dataAt(profileId: number, at: number, extraFeedback: FeedbackEvent[] = [], keep?: number): ProfileData {
+function dataAt(profileId: number, at: number, extraFeedback: FeedbackEvent[] = [], replayed?: number): ProfileData {
   const profile = profiles.find((p) => p.id === profileId)!;
   return {
     profileId,
     name: profile.name,
     restriction: profile.restriction_profile,
-    movies: movies.filter((m) => m.id === keep || arrived(m) <= at),
+    movies: libraryBefore(movies, at, replayed),
     watched: watched
       .filter((w) => w.profile_id === profileId && (w.viewed_at ?? 0) < at)
       .map((w) => ({ movieId: w.movie_id, viewedAt: w.viewed_at })),
-    feedback: [...feedback.filter((f) => f.profile_id === profileId && f.created_at < at).map(toEvent), ...extraFeedback],
+    feedback: [...feedbackBefore(marksOf(profileId), at, replayed != null), ...extraFeedback],
     watchlist: new Set(
       watchlist.filter((w) => w.profile_id === profileId && (w.added_at ?? copiedAt) <= at).map((w) => w.movie_id),
     ),
@@ -369,25 +374,34 @@ function questions(p: Picking, m: Movie): { family: Family; c: Criteria }[] {
   return out;
 }
 
+/** The evening of a watch: what picks went by just before it, and the movie watched as it was in the library then. */
+function eveningOf(profileId: number, w: (typeof watched)[number]) {
+  const at = w.viewed_at! - 60_000;
+  const data = dataAt(profileId, at, [], w.movie_id);
+  const m = data.movies.find((x) => x.id === w.movie_id)!;
+  const arrival = arrivalTime(m);
+  return { p: picking(data, at, { taste: true }), m, at, fresh: arrival != null && at - arrival <= FRESH };
+}
+
 function replay(profileId: number): Watch[] {
-  const echo = seenEchoes(feedback.filter((f) => f.profile_id === profileId).map(toEvent));
+  const echo = seenEchoes(marksOf(profileId));
   const replayable = watched
     .filter(
       (w) =>
         w.profile_id === profileId &&
         w.viewed_at != null &&
         w.viewed_at >= libraryStart + SETTLING &&
+        // A movie that left the library since can't be ranked.
+        movieById.has(w.movie_id) &&
         !echo({ movieId: w.movie_id, viewedAt: w.viewed_at }),
     )
     .sort((a, b) => a.viewed_at! - b.viewed_at!);
   return replayable.map((w) => {
-    const m = movieById.get(w.movie_id)!;
-    const at = w.viewed_at! - 60_000;
-    const p = picking(dataAt(profileId, at, [], m.id), at, { taste: true });
+    const { p, m, at, fresh } = eveningOf(profileId, w);
     const watch: Watch = {
       key: `${m.id}|${w.viewed_at}`,
       at,
-      fresh: arrivalTime(m) != null && w.viewed_at! - arrived(m) <= FRESH,
+      fresh,
       offered: p.eligible.some((x) => x.id === m.id),
       results: {},
       parts: [],
@@ -682,18 +696,16 @@ function printParts(exact: RankedMovie[], pos: number) {
 function explainWatch(profileId: number, query: string) {
   const q = fold(query);
   const found = movies.filter((m) => fold(m.title).includes(q));
-  const m = found.find((x) => fold(x.title) === q) ?? found[0];
-  if (!m) {
+  const movie = found.find((x) => fold(x.title) === q) ?? found[0];
+  if (!movie) {
     console.log(`No movie title contains "${query}".`);
     return;
   }
   const profile = profiles.find((x) => x.id === profileId)!;
-  const evenings = watched.filter((w) => w.profile_id === profileId && w.movie_id === m.id && w.viewed_at != null);
-  if (!evenings.length) console.log(`\n${profile.name} has no dated watch of ${name(m)}.`);
+  const evenings = watched.filter((w) => w.profile_id === profileId && w.movie_id === movie.id && w.viewed_at != null);
+  if (!evenings.length) console.log(`\n${profile.name} has no dated watch of ${name(movie)}.`);
   for (const w of evenings) {
-    const at = w.viewed_at! - 60_000;
-    const p = picking(dataAt(profileId, at, [], m.id), at, { taste: true });
-    const fresh = arrivalTime(m) != null && w.viewed_at! - arrived(m) <= FRESH;
+    const { p, m, fresh } = eveningOf(profileId, w);
     heading(`${profile.name} watched ${name(m)} on ${day(w.viewed_at!)}${fresh ? ', a fresh arrival' : ''}:`);
     if (!p.eligible.some((x) => x.id === m.id)) console.log('  not offerable that evening (saga order, not on the media server)');
     for (const { family, c } of questions(p, m)) {
@@ -762,6 +774,8 @@ function compare(runs: Map<number, Watch[]>, savedFile: string) {
 
 console.log(`${movies.length} movies in ${file}`);
 console.log(`Library started ${day(libraryStart)}; latest activity ${day(copiedAt)}.`);
+const gone = watched.filter((w) => !movieById.has(w.movie_id)).length;
+if (gone) console.log(`${gone} watches are of movies that left the library, so they aren't replayed.`);
 
 const chosen = values.profile ? profiles.filter((p) => String(p.id) === values.profile) : profiles;
 if (values.weights) console.log(`Parts of the score weighed: ${[...weights].map(([part, w]) => `${part} × ${w}`).join(', ')}.`);
