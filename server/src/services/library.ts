@@ -4,6 +4,7 @@ import { UpstreamError } from '../http.js';
 import { assignSagas, fromRadarr, RadarrClient } from '../integrations/radarr.js';
 import { JellyfinClient } from '../integrations/jellyfin.js';
 import type { StoredMovie, Store } from '../store.js';
+import { JELLYFIN_SIGNED_OUT, signedOut } from './jellyfin.js';
 import { findByIds, indexByIds } from './matching.js';
 import { refreshProfiles } from './mediaServer.js';
 import { fetchPlexItems } from './plexLibrary.js';
@@ -98,9 +99,10 @@ export class LibrarySync {
       // Requested movies only show up once they're in the library, so read requests after it.
       await syncRequests(this.store, this.log);
     } catch (err) {
+      let message = err instanceof Error ? err.message : String(err);
+      if (signedOut(err)) message = JELLYFIN_SIGNED_OUT;
       const turnedDown = err instanceof UpstreamError && err.service === 'Plex' && err.status === 401;
-      const signedOut = turnedDown && (await ownerSignedOut(this.store));
-      const message = signedOut ? OWNER_SIGNED_OUT : err instanceof Error ? err.message : String(err);
+      if (turnedDown && (await ownerSignedOut(this.store))) message = OWNER_SIGNED_OUT;
       this.store.update('sync', { error: message });
       this.log.error({ err }, 'library sync failed');
       throw err;

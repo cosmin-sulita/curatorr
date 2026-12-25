@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Profile, RecommendationsResponse } from '@curatorr/shared';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
 import type { RadarrMovie } from '../integrations/radarr.js';
 import type { Store } from '../store.js';
@@ -168,7 +168,7 @@ function fakeJellyfin() {
       state.signIns++;
       if (state.authStatus !== 200) return jf(state.authStatus, {});
       const body = JSON.parse(await readBody(req));
-      const named = state.users.find((u) => u.name === body.Username);
+      const named = state.users.find((u) => u.name.toLowerCase() === body.Username.toLowerCase());
       // A disabled account is turned down even with the right password.
       if (named && (named.disabled || state.lockedOut.has(named.id))) return jf(403, {});
       if (!named || named.password !== body.Pw) {
@@ -204,8 +204,9 @@ function fakeJellyfin() {
       res.writeHead(204);
       return res.end();
     }
-    if (!state.users.find((u) => u.id === session.user)?.admin) return jf(403, {});
+    // Anyone signed in may list the users, as in Jellyfin; the rest here takes an administrator.
     if (url.pathname === '/Users') return jf(state.usersStatus, state.usersStatus === 200 ? state.users.map(dto) : {});
+    if (!state.users.find((u) => u.id === session.user)?.admin) return jf(403, {});
     if (url.pathname === '/Library/VirtualFolders') {
       return jf(200, [
         { Name: 'Movies', CollectionType: 'movies', ItemId: 'lib-movies' },
@@ -670,6 +671,81 @@ describe('Curatorr with Jellyfin, over the API', () => {
     const member = await post(app, '/api/jellyfin/login', { username: 'Kid', password: 'kid-pass' });
     expect(member.statusCode).toBe(403);
     expect(member.json().error).toBe("Kid isn't a Jellyfin administrator");
+  });
+
+  it('lets someone Jellyfin made an administrator sign in to settings at once', async () => {
+    await imported();
+    fake.state.users = [DAD_USER, { ...KID_USER, admin: true }];
+    const res = await post(app, '/api/jellyfin/login', { username: 'kid', password: 'kid-pass' });
+    expect(res.statusCode).toBe(200);
+    expect((await settings(cookiesOf(res))).statusCode).toBe(200);
+  });
+
+  it('takes settings away from the administrator who connected Jellyfin once they are demoted', async () => {
+    await imported();
+    fake.state.users = [{ ...DAD_USER, admin: false }, { ...KID_USER, admin: true }];
+    await importJellyfinUsers(store);
+    expect((await settings()).statusCode).toBe(403);
+  });
+
+  describe("once Jellyfin has let go of Curatorr's own sign-in", () => {
+    /** Mum took over from Dad, whose account is gone, and his sign-in with it. */
+    const replaced = async () => {
+      await synced();
+      fake.state.users = [KID_USER, { ...DAD_USER, id: MUM, name: 'Mum', password: 'mum-pass' }];
+      fake.state.tokens.clear();
+    };
+    const MUM = '4'.repeat(32);
+
+    it('lets the new administrator in, to connect Jellyfin again', async () => {
+      await replaced();
+      await library.run().catch(() => {});
+      expect(store.get('sync').error).toContain("Jellyfin no longer accepts Curatorr's sign-in");
+
+      const res = await post(app, '/api/jellyfin/login', { username: 'Mum', password: 'mum-pass' });
+      expect(res.statusCode).toBe(200);
+      const cookie = cookiesOf(res);
+      expect((await connect(app, { url: base, username: 'Mum', password: 'mum-pass' }, cookie)).statusCode).toBe(200);
+      await library.run();
+      expect(store.get('sync').error).toBeNull();
+      expect(store.profileRows().map((p) => p.name)).toEqual(['Mum', 'Kid']);
+    });
+
+    it('gives an administrator with a new account of the same name their profile back', async () => {
+      await replaced();
+      const dad = profileId('Dad');
+      const NEW_DAD = '5'.repeat(32);
+      fake.state.users = [{ ...DAD_USER, id: NEW_DAD }];
+      expect((await post(app, '/api/jellyfin/login', { username: 'Dad', password: 'dad-pass' })).statusCode).toBe(200);
+      expect(store.profileRow(dad)).toMatchObject({ jellyfin_user_id: NEW_DAD });
+    });
+
+    it('still turns down everyone who is not an administrator', async () => {
+      await replaced();
+      const res = await post(app, '/api/jellyfin/login', { username: 'Kid', password: 'kid-pass' });
+      expect([res.statusCode, res.json().error]).toEqual([403, "Kid isn't a Jellyfin administrator"]);
+      expect(res.cookies).toEqual([]);
+    });
+
+    it('passes on two wrong passwords an hour per account, and for all the names it does not know', async () => {
+      await replaced();
+      const login = (username: string, password = 'wrong') => post(app, '/api/jellyfin/login', { username, password });
+      const signIns = fake.state.signIns;
+      for (const names of [['Dad', 'Dad', 'Dad'], ['Mum', 'Nobody', 'Somebody']]) {
+        const answers = [];
+        for (const name of names) answers.push((await login(name)).statusCode);
+        expect(answers).toEqual([400, 400, 429]);
+      }
+      expect(fake.state.signIns - signIns).toBe(4);
+      expect((await login('Mum', 'mum-pass')).json().error).toBe('Too many wrong passwords. Try again in an hour.');
+
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 61 * 60 * 1000 });
+      try {
+        expect((await login('Mum', 'mum-pass')).statusCode).toBe(200);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("only asks Jellyfin about administrators' passwords, so nobody else can be locked out through Curatorr", async () => {

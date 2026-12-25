@@ -224,7 +224,10 @@ export function isAdmin(req: FastifyRequest, store: Store): boolean {
   if (!owner) return true;
   const id = adminId(req, store);
   if (!id) return false;
-  return id === owner.id || (owner.server === 'jellyfin' && store.isJellyfinAdmin(id));
+  // Any Jellyfin administrator will do, and the one who connected it only while they still are one. (While setting up,
+  // their profile isn't there yet.)
+  const profile = owner.server === 'jellyfin' ? store.jellyfinProfile(id) : undefined;
+  return profile ? Boolean(profile.is_admin) : id === owner.id;
 }
 
 export function requireAdmin(req: FastifyRequest, store: Store) {

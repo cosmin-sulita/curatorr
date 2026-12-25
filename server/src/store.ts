@@ -355,10 +355,6 @@ export class Store {
       .run(user.id, named[0]!.id);
   }
 
-  /** Whether a Jellyfin user was an administrator when Curatorr last read their profile. */
-  isJellyfinAdmin(userId: string): boolean {
-    return Boolean(this.jellyfinProfile(userId)?.is_admin);
-  }
 
   createLocalProfile(
     name: string,

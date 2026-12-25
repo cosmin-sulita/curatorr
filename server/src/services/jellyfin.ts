@@ -1,9 +1,16 @@
 import type { FastifyBaseLogger } from 'fastify';
-import { HttpError } from '../http.js';
+import { HttpError, UpstreamError } from '../http.js';
 import { JellyfinClient, jellyfinRestriction, type JellyfinUser } from '../integrations/jellyfin.js';
 import type { ProfileRow, StoredMovie, Store } from '../store.js';
 import { copiesOf, indexByIds } from './matching.js';
 import type { ServerMark, ServerSyncResult } from './mediaServer.js';
+
+export const JELLYFIN_SIGNED_OUT =
+  "Jellyfin no longer accepts Curatorr's sign-in. " +
+  'An administrator can sign in again under Settings → Connections → Jellyfin → Change.';
+
+/** Whether Jellyfin turned Curatorr's own sign-in down: ended there, or its administrator removed or disabled. */
+export const signedOut = (err: unknown) => err instanceof UpstreamError && err.service === 'Jellyfin' && err.status === 401;
 
 /** Saves a Jellyfin user's profile. Their picture comes through Curatorr: phones may not reach Jellyfin. */
 export function saveJellyfinProfile(store: Store, user: JellyfinUser): number {

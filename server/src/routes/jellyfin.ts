@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { parse, serviceUrl, type RouteModule } from '../context.js';
 import { Guesses } from '../guesses.js';
 import { HttpError, normalizeBaseUrl, UpstreamError } from '../http.js';
-import { JellyfinClient, jellyfinIdKey, supportedJellyfin, type JellyfinUser } from '../integrations/jellyfin.js';
-import { importJellyfinUsers, saveJellyfinProfile } from '../services/jellyfin.js';
+import { JellyfinClient, supportedJellyfin, type JellyfinUser } from '../integrations/jellyfin.js';
+import { importJellyfinUsers, saveJellyfinProfile, signedOut } from '../services/jellyfin.js';
 import { forgetTries, giveBackTry, takeTry } from '../services/jellyfinSignIn.js';
 import { profileFor, requireAdmin, setAdminCookie } from '../session.js';
 
@@ -127,26 +127,33 @@ export const jellyfinRoutes: RouteModule = (app, { store, library }) => {
     const jellyfin = store.get('jellyfin');
     if (!jellyfin) throw new HttpError(409, "Curatorr isn't connected to Jellyfin");
     const body = parse(z.object({ username: username.min(1), password: password.min(1) }), req.body);
-    // Only an administrator may manage Curatorr, so only their passwords go to Jellyfin: anyone else's
-    // wrong ones would only count toward Jellyfin locking their account. Someone made an administrator
-    // lately is one here after the next library sync, or a refresh of the profiles.
-    const name = body.username.toLowerCase();
-    const known = store
-      .profileRows({ includeHidden: true })
-      .find((p) => p.jellyfin_user_id != null && p.name.toLowerCase() === name);
-    if (!known?.is_admin) throw new HttpError(403, `${body.username} isn't a Jellyfin administrator`);
-    const userId = known.jellyfin_user_id!;
+    const called = <T extends { name: string }>(people: T[]) =>
+      people.find((p) => p.name.toLowerCase() === body.username.toLowerCase());
+    const profile = called(store.profileRows({ includeHidden: true }).filter((p) => p.jellyfin_user_id != null));
 
-    // How Jellyfin locks the account and when it last signed in, as Jellyfin has them now. A read that fails
-    // tells nothing, like a Jellyfin that leaves them out.
-    const account = await JellyfinClient.connected(jellyfin)
+    // The users as Jellyfin has them now: who is an administrator, how it locks their account and when they last
+    // signed in. `refused` when Jellyfin has let go of Curatorr's own sign-in, say because the administrator who
+    // connected it is gone.
+    let refused = false;
+    const users = await JellyfinClient.connected(jellyfin)
       .users()
-      .then((users) => users.find((u) => jellyfinIdKey(u.id) === jellyfinIdKey(userId)) ?? null)
-      .catch(() => null);
-    if (account?.disabled) {
-      throw new HttpError(403, `Jellyfin has disabled ${known.name}'s account. Another administrator can turn it back on in Jellyfin.`);
+      .catch((err) => {
+        refused = signedOut(err);
+        return null;
+      });
+    const account = users && called(users);
+    // Only an administrator may manage Curatorr, so only their passwords go to Jellyfin: anyone else's wrong ones
+    // would only count toward Jellyfin locking their account. While it refuses Curatorr itself, only signing in shows
+    // who is one, and turning everyone down would leave nobody who can connect it again.
+    if (!refused && !(users ? account?.admin : profile?.is_admin)) {
+      throw new HttpError(403, `${body.username} isn't a Jellyfin administrator`);
     }
-    takeTry(store, userId, known.name, account);
+    const name = account?.name ?? profile?.name ?? body.username;
+    if (account?.disabled) {
+      throw new HttpError(403, `Jellyfin has disabled ${name}'s account. Another administrator can turn it back on in Jellyfin.`);
+    }
+    const userId = account?.id ?? profile?.jellyfin_user_id ?? undefined;
+    takeTry(store, userId, name, account ?? null, { blind: refused });
 
     // The sign-in only shows who it is. It gets a device of its own, because Jellyfin keeps one token
     // per device and user, and Curatorr's own must stay; and it ends straight away.
@@ -165,7 +172,7 @@ export const jellyfinRoutes: RouteModule = (app, { store, library }) => {
       if (err.status === 403) {
         throw new HttpError(
           403,
-          `Jellyfin turned down ${known.name}'s sign-in. ` +
+          `Jellyfin turned down ${name}'s sign-in. ` +
             'If it disabled the account, another administrator can turn it back on in Jellyfin.',
         );
       }
@@ -173,7 +180,13 @@ export const jellyfinRoutes: RouteModule = (app, { store, library }) => {
     }
     forgetTries(store, userId);
     const { token, user } = signedIn;
-    await new JellyfinClient(jellyfin.url, device, token).logout().catch(() => {});
+    const session = new JellyfinClient(jellyfin.url, device, token);
+    if (user.admin && !store.jellyfinProfile(user.id)) {
+      // Under a new account of the same name, after reinstalling Jellyfin say, they get their profile back.
+      const ids = await session.users().then((all) => all.map((u) => u.id), () => null);
+      if (ids) store.adoptJellyfinProfile(user, ids);
+    }
+    await session.logout().catch(() => {});
     if (!user.admin) throw new HttpError(403, `${user.name} isn't a Jellyfin administrator`);
     // Their name and picture as Jellyfin has them now.
     saveJellyfinProfile(store, user);
