@@ -3,6 +3,7 @@ import path from 'node:path';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import Fastify, { LogController } from 'fastify';
+import { scheduleBackups } from './backups.js';
 import { compressAnswers } from './compress.js';
 import { config } from './config.js';
 import type { AppContext } from './context.js';
@@ -50,23 +51,25 @@ export async function buildApp(
     /** Told of each route as it's added: the access test checks every one is classified. */
     onRoute?: (method: string, url: string) => void;
     /**
-     * Start the background timers: library syncs and settling movies watched together (not in demo mode), and the
-     * update check. Closing the app stops them. Tests leave them off.
+     * Start the background timers: library syncs, settling movies watched together and backups (not in demo mode),
+     * and the update check. Closing the app stops them. Tests leave them off.
      */
     schedule?: boolean;
   } = {},
 ) {
   const demo = opts.demo ?? config.demo;
-  const db = openDb(opts.configDir ?? config.configDir, demo ? 'curatorr-demo.db' : 'curatorr.db');
-  const store = new Store(db, demo);
-  pruneFeedback(store);
-  if (demo) seedDemo(store);
+  const configDir = opts.configDir ?? config.configDir;
 
   const app = Fastify({
     logger: opts.logger === false ? false : { level: config.logLevel },
     logController: new LogController({ disableRequestLogging: true }),
     trustProxy: true,
   });
+  const db = openDb(configDir, demo ? 'curatorr-demo.db' : 'curatorr.db', { backups: !demo, log: app.log });
+  const store = new Store(db, demo);
+  pruneFeedback(store);
+  if (demo) seedDemo(store);
+
   const { onRoute } = opts;
   if (onRoute) {
     app.addHook('onRoute', (route) => {
@@ -160,7 +163,7 @@ export async function buildApp(
   if (opts.schedule) {
     if (!demo) {
       library.schedule();
-      stops.push(scheduleTogether(store, app.log));
+      stops.push(scheduleTogether(store, app.log), scheduleBackups(store, configDir, app.log));
     }
     // Needs nothing but GitHub, so the demo looks too.
     stops.push(scheduleUpdateChecks(store, app.log));

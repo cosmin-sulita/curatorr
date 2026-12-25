@@ -98,6 +98,8 @@ Then open http://localhost:7979. The demo library has about 95 movies and three 
 
 Run `docker compose pull && docker compose up -d`. Everything Curatorr stores is in `/config`. Phones and browsers that already have the app open switch to the new version the next time it comes back to the foreground, or straight away from the **Update** button in the header.
 
+Before an update changes the database, Curatorr copies it into the data folder's `backups`, as it does once a week. It keeps the three newest copies (see [Going back to a backup](#troubleshooting)).
+
 `latest` is always the newest release. To update on your own schedule, pin a version instead: `ghcr.io/cosmin-sulita/curatorr:1.3` gets only the fixes for 1.3, and `:1.3.0` stays exactly that release. Updates to the Node and Alpine base image come with releases too. The [releases](https://github.com/cosmin-sulita/curatorr/releases) list what changed, and so does the app, under Settings → What's new.
 
 Curatorr also tells you when a new release is out. It asks GitHub for the latest release when it starts and every 6 hours. When that's newer than the one running, the Plex server owner or a Jellyfin administrator sees a dot on the Settings button, and Settings names the new version, with a link to what changed. The request carries nothing about you or your library.
@@ -165,7 +167,8 @@ Everything is set in the web UI. A few environment variables exist for special c
 - **A PIN or a sign-in got out.** Change the PIN in Plex, or the password in Jellyfin, then use Settings → Sign out all other devices. Every other phone and browser then has to sign in to settings, and enter the PINs it had, again.
 - **"Too many wrong passwords" when signing in to Settings with Jellyfin.** Jellyfin can disable an account after a few wrong passwords, so Curatorr passes on two in a row at most (fewer if Jellyfin disables accounts after three or less), then waits until you've signed in to Jellyfin itself. Sign in once in any Jellyfin app, then try again in Curatorr. An account Jellyfin disables after one or two wrong passwords gets none passed on at all: sign in as another administrator, or allow more tries in Jellyfin.
 - **Jellyfin with single sign-on.** Curatorr signs in to Jellyfin with a username and password, so it can't connect as an administrator who only signs in through a single sign-on plugin.
-- **Starting over.** Stop the container and delete `curatorr.db` (with its `-wal` and `-shm` files) from the data folder. Setup runs again on the next start.
+- **Going back to a backup.** Stop the container. In the data folder, delete `curatorr.db` with its `-wal` and `-shm` files, copy the one you want from `backups` (named after its day) to `curatorr.db`, and start the container again. Everything is then as it was that day, and the next sync catches up with Radarr and with Plex or Jellyfin. A backup holds the same sign-ins and keys as the database, so keep it as private.
+- **Starting over.** Stop the container and delete `curatorr.db` (with its `-wal` and `-shm` files) from the data folder, and `backups` too if you don't want the old data back. Setup runs again on the next start.
 
 ## Contributing
 

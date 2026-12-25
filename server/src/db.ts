@@ -1,10 +1,13 @@
 import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { FastifyBaseLogger } from 'fastify';
+import { backUp } from './backups.js';
 
 export type DB = DatabaseSync;
 
-const migrations: string[] = [
+/** Append-only: a database is at version n once the first n have run. Exported for the tests. */
+export const migrations: string[] = [
   `
   CREATE TABLE settings (
     key TEXT PRIMARY KEY,
@@ -158,7 +161,12 @@ const migrations: string[] = [
   `,
 ];
 
-export function openDb(configDir: string, fileName = 'curatorr.db'): DB {
+/** Opens the database, updating an older one: after a copy in config/backups, with `backups`. */
+export function openDb(
+  configDir: string,
+  fileName = 'curatorr.db',
+  { backups = false, log }: { backups?: boolean; log?: FastifyBaseLogger } = {},
+): DB {
   mkdirSync(configDir, { recursive: true });
   const file = path.join(configDir, fileName);
   const db = new DatabaseSync(file);
@@ -176,12 +184,23 @@ export function openDb(configDir: string, fileName = 'curatorr.db'): DB {
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 5000;
   `);
-  migrate(db);
+  const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  if (version > migrations.length) {
+    // Going back a version is allowed: old columns stay, so that an older Curatorr still runs.
+    log?.warn(`The database is from a newer Curatorr (version ${version}, this one knows ${migrations.length})`);
+  }
+  if (backups && version && version < migrations.length) {
+    try {
+      log?.info({ file: backUp(db, configDir) }, 'backed up the database before updating it');
+    } catch (err) {
+      log?.warn({ err }, 'could not back up the database before updating it');
+    }
+  }
+  migrate(db, version);
   return db;
 }
 
-function migrate(db: DB) {
-  const { user_version: current } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+function migrate(db: DB, current: number) {
   for (let v = current; v < migrations.length; v++) {
     transaction(db, () => {
       db.exec(migrations[v]!);
@@ -205,7 +224,11 @@ export function transaction<T>(db: DB, fn: () => T): T {
       db.exec('COMMIT');
       return result;
     } catch (err) {
-      db.exec('ROLLBACK');
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // SQLite has rolled back already, as it does on a full disk: `err` says why.
+      }
       throw err;
     }
   } finally {
