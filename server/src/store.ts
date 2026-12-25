@@ -602,9 +602,9 @@ export class Store {
     const row = this.db
       .prepare(`
         INSERT INTO feedback (profile_id, movie_id, kind, created_at, tmdb_id)
-        VALUES (?1, ?2, ?3, ?4, (SELECT tmdb_id FROM movies WHERE id = ?2)) RETURNING id
+        VALUES (?, ?, ?, ?, (SELECT tmdb_id FROM movies WHERE id = ?)) RETURNING id
       `)
-      .get(profileId, movieId, kind, at) as { id: number };
+      .get(profileId, movieId, kind, at, movieId) as { id: number };
     return row.id;
   }
 
