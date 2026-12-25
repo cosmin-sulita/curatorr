@@ -11,22 +11,22 @@
     "icons": "pwa-assets-generator && pwa-assets-generator -c pwa-assets.app.config.ts && node scripts/splash.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.0",
-    "@tanstack/react-query": "^5.104.5",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@tanstack/react-query": "^5.108.8",
     "blobatar": "^2.7.0",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.61.0",
+    "lucide-react": "^1.94.0",
     "motion": "^14.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@curatorr/shared": "*",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/react": "^19.3.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vite-pwa/assets-generator": "^2.0.0",
-    "@vitejs/plugin-react": "^6.1.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.3",
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
