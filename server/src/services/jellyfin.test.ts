@@ -538,6 +538,38 @@ describe('Curatorr with Jellyfin, over the API', () => {
     await refresh();
   });
 
+  it('gives a user back their profile, with its marks and PIN, once their account is enabled again', async () => {
+    await imported();
+    const kid = profileId('Kid');
+    store.addFeedback(kid, 3, 'never');
+    store.setProfilePin(kid, 'scrambled');
+    fake.state.users = [DAD_USER, { ...KID_USER, disabled: true }];
+    await importJellyfinUsers(store);
+    expect(store.profileRow(kid)).toBeUndefined();
+    fake.state.users = [DAD_USER, KID_USER];
+    await importJellyfinUsers(store);
+    expect(store.profileRow(kid)).toMatchObject({ name: 'Kid', pin_hash: 'scrambled' });
+    expect(store.feedback(kid)).toHaveLength(1);
+  });
+
+  it('hands the profile of someone who is gone to a new user of the same name, as after reinstalling Jellyfin', async () => {
+    await imported();
+    const [dad, kid] = [profileId('Dad'), profileId('Kid')];
+    store.addFeedback(kid, 3, 'never');
+    const newKid = '5'.repeat(32);
+    fake.state.users = [DAD_USER, { ...KID_USER, id: newKid, name: 'kid' }, { ...KID_USER, id: '6'.repeat(32), name: 'Aunt' }];
+    await importJellyfinUsers(store);
+    expect(store.profileRow(kid)).toMatchObject({ name: 'kid', jellyfin_user_id: newKid });
+    expect(store.feedback(kid)).toHaveLength(1);
+    expect(profileId('Dad')).toBe(dad);
+    expect(store.feedback(profileId('Aunt'))).toEqual([]);
+
+    // Someone who's still there keeps theirs, whatever a new user is called.
+    fake.state.users = [...fake.state.users, { ...KID_USER, id: '7'.repeat(32), name: 'Dad' }];
+    await importJellyfinUsers(store);
+    expect(store.profileRow(dad)).toMatchObject({ jellyfin_user_id: DAD });
+  });
+
   it("changes nobody's profile when Jellyfin can't list its users", async () => {
     await imported();
     const before = store.profileRows({ includeHidden: true });

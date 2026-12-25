@@ -126,6 +126,8 @@ const db = new DatabaseSync(file, { readOnly: true });
 const all = <T>(sql: string) => db.prepare(sql).all() as unknown as T[];
 // Tagged by the working copy's vocabulary, as the server does at startup.
 const movies: Movie[] = readMovies(db).map((m) => ({ ...m, ...tagMovie(m) }));
+/** A copy may come from an older version: what its tables hold. */
+const columns = (table: string) => new Set(all<{ name: string }>(`PRAGMA table_info(${table})`).map((c) => c.name));
 const profiles = all<{
   id: number;
   name: string;
@@ -133,7 +135,8 @@ const profiles = all<{
   jellyfin_user_id: string | null;
   watched_synced_at: number | null;
 }>(
-  'SELECT id, name, restriction_profile, jellyfin_user_id, watched_synced_at FROM profiles WHERE hidden = 0 ORDER BY is_admin DESC, name',
+  `SELECT id, name, restriction_profile, jellyfin_user_id, watched_synced_at FROM profiles
+   WHERE hidden = 0 ${columns('profiles').has('gone_at') ? 'AND gone_at IS NULL' : ''} ORDER BY is_admin DESC, name`,
 );
 const watched = all<{ profile_id: number; movie_id: number; viewed_at: number | null }>(
   'SELECT profile_id, movie_id, viewed_at FROM watched',
@@ -144,8 +147,6 @@ const feedback = all<{ profile_id: number; movie_id: number; kind: FeedbackKind;
 const requests = all<{ profile_id: number; movie_id: number; requested_at: number | null }>(
   'SELECT profile_id, movie_id, requested_at FROM requests',
 );
-/** A copy may come from an older version: what its tables hold. */
-const columns = (table: string) => new Set(all<{ name: string }>(`PRAGMA table_info(${table})`).map((c) => c.name));
 const watchlist = all<{ profile_id: number; movie_id: number; added_at: number | null }>(
   `SELECT profile_id, movie_id, ${columns('watchlist').has('added_at') ? 'added_at' : 'NULL AS added_at'} FROM watchlist`,
 );

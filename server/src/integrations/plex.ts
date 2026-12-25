@@ -146,7 +146,11 @@ function toRestriction(user: any): RestrictionProfile {
 export async function getHomeUsers(clientId: string, token: string): Promise<PlexHomeUser[]> {
   const res = await request(SERVICE, `${PLEX_HOSTS.tv}/api/home/users`, { headers: plexHeaders(clientId, token) });
   const body = await jsonOrXml(res);
-  const users = asArray<any>(body.users ?? body.MediaContainer?.User);
+  // Anything but a list, even an empty one, would pass for everyone having left.
+  if (!Array.isArray(body?.users) && body?.MediaContainer == null) {
+    throw new UpstreamError(SERVICE, "couldn't read the Plex Home users");
+  }
+  const users = asArray<any>(body.users ?? body.MediaContainer.User);
   return users.map((u) => ({
     id: Number(u.id),
     title: u.title || u.username || 'Plex user',

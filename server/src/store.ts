@@ -69,6 +69,9 @@ export interface StoredMovie extends Movie {
   fanartPath: string | null;
 }
 
+/** How long the profile of a user the media server no longer has is kept, with its marks, in case they return. */
+const KEPT_WHEN_GONE_MS = 90 * 24 * 60 * 60 * 1000;
+
 export class Store {
   private movieCache: StoredMovie[] | null = null;
 
@@ -259,16 +262,18 @@ export class Store {
     }
   }
 
-  // ---- profiles -----------------------------------------------------------
+  // ---- profiles (never those set aside, whose user is gone: `gone_at`) ------
 
   /** The profiles shown on "Who's watching?", or every one with `includeHidden`. */
   profileRows({ includeHidden = false }: { includeHidden?: boolean } = {}): ProfileRow[] {
-    const sql = `SELECT * FROM profiles ${includeHidden ? '' : 'WHERE hidden = 0'} ORDER BY is_admin DESC, name`;
+    const shown = includeHidden ? '' : 'AND hidden = 0';
+    const sql = `SELECT * FROM profiles WHERE gone_at IS NULL ${shown} ORDER BY is_admin DESC, name`;
     return this.db.prepare(sql).all() as unknown as ProfileRow[];
   }
 
   profileRow(id: number): ProfileRow | undefined {
-    return this.db.prepare('SELECT * FROM profiles WHERE id = ?').get(id) as unknown as ProfileRow | undefined;
+    const row = this.db.prepare('SELECT * FROM profiles WHERE id = ? AND gone_at IS NULL').get(id);
+    return row as unknown as ProfileRow | undefined;
   }
 
   upsertPlexProfile(p: {
@@ -286,7 +291,7 @@ export class Store {
         ON CONFLICT (plex_user_id) DO UPDATE SET
           name = excluded.name, avatar_url = excluded.avatar_url,
           is_admin = excluded.is_admin, restriction_profile = excluded.restriction_profile,
-          pin_protected = excluded.pin_protected
+          pin_protected = excluded.pin_protected, gone_at = NULL
         RETURNING id
       `)
       .get(p.plexUserId, p.name, p.avatarUrl, p.isAdmin ? 1 : 0, p.restrictionProfile, p.pinProtected ? 1 : 0) as {
@@ -309,7 +314,7 @@ export class Store {
         VALUES (?, ?, ?, ?, ?)
         ON CONFLICT (jellyfin_user_id) DO UPDATE SET
           name = excluded.name, avatar_url = excluded.avatar_url, is_admin = excluded.is_admin,
-          restriction_profile = excluded.restriction_profile
+          restriction_profile = excluded.restriction_profile, gone_at = NULL
         RETURNING id
       `)
       .get(p.jellyfinUserId, p.name, p.avatarUrl, p.isAdmin ? 1 : 0, p.restrictionProfile) as { id: number };
@@ -317,13 +322,32 @@ export class Store {
   }
 
   jellyfinProfile(userId: string): ProfileRow | undefined {
-    const row = this.db.prepare('SELECT * FROM profiles WHERE jellyfin_user_id = ?').get(userId);
+    const row = this.db.prepare('SELECT * FROM profiles WHERE jellyfin_user_id = ? AND gone_at IS NULL').get(userId);
     return row as unknown as ProfileRow | undefined;
+  }
+
+  /**
+   * Gives a new Jellyfin user the profile of someone Jellyfin no longer has (it isn't among `userIds`), if exactly one
+   * went by their name: a user made anew, and everyone after reinstalling Jellyfin, gets another id.
+   */
+  adoptJellyfinProfile(user: { id: string; name: string }, userIds: string[]) {
+    const rows = this.db.prepare('SELECT id, name, jellyfin_user_id AS userId FROM profiles WHERE jellyfin_user_id IS NOT NULL').all() as {
+      id: number;
+      name: string;
+      userId: string;
+    }[];
+    if (rows.some((r) => r.userId === user.id)) return;
+    const named = rows.filter((r) => !userIds.includes(r.userId) && r.name.toLowerCase() === user.name.toLowerCase());
+    if (named.length !== 1) return;
+    // What they may open isn't known until their account is read.
+    this.db
+      .prepare('UPDATE profiles SET jellyfin_user_id = ?, watched_synced_at = NULL WHERE id = ?')
+      .run(user.id, named[0]!.id);
   }
 
   /** Whether a Jellyfin user was an administrator when Curatorr last read their profile. */
   isJellyfinAdmin(userId: string): boolean {
-    return Boolean(this.db.prepare('SELECT 1 FROM profiles WHERE jellyfin_user_id = ? AND is_admin = 1').get(userId));
+    return Boolean(this.jellyfinProfile(userId)?.is_admin);
   }
 
   createLocalProfile(
@@ -365,20 +389,19 @@ export class Store {
     });
   }
 
-  /** Drops every profile that isn't one of these Plex users: Jellyfin's, and users Plex Home no longer has. */
-  keepOnlyPlexProfiles(userIds: number[]) {
+  /**
+   * Keeps the profiles of these users of the media server, all it has. Those of its other users are set aside, since a
+   * user can be back tomorrow, and go for good after 90 days. The other server's profiles go at once.
+   */
+  keepOnlyProfiles(column: 'plex_user_id' | 'jellyfin_user_id', userIds: (number | string)[], now = Date.now()) {
     const placeholders = userIds.map(() => '?').join(',') || 'NULL';
-    this.db
-      .prepare(`DELETE FROM profiles WHERE plex_user_id IS NULL OR plex_user_id NOT IN (${placeholders})`)
-      .run(...userIds);
-  }
-
-  /** Drops every profile that isn't one of these Jellyfin users: Plex's, and users Jellyfin no longer has. */
-  keepOnlyJellyfinProfiles(userIds: string[]) {
-    const placeholders = userIds.map(() => '?').join(',') || 'NULL';
-    this.db
-      .prepare(`DELETE FROM profiles WHERE jellyfin_user_id IS NULL OR jellyfin_user_id NOT IN (${placeholders})`)
-      .run(...userIds);
+    transaction(this.db, () => {
+      this.db.prepare(`DELETE FROM profiles WHERE ${column} IS NULL`).run();
+      this.db
+        .prepare(`UPDATE profiles SET gone_at = ? WHERE gone_at IS NULL AND ${column} NOT IN (${placeholders})`)
+        .run(now, ...userIds);
+      this.db.prepare('DELETE FROM profiles WHERE gone_at < ?').run(now - KEPT_WHEN_GONE_MS);
+    });
   }
 
   // ---- watched ------------------------------------------------------------

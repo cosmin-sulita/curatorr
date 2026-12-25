@@ -20,6 +20,9 @@ describe('Plex Home profiles', () => {
   const original = { ...PLEX_HOSTS };
   /** What plex.tv answers for the Home user list. */
   let homeUsersStatus = 200;
+  /** Who has left Plex Home, and an answer that isn't a list of users at all. */
+  let leftHome: number[] = [];
+  let homeUsersBody: object | null = null;
   /** What plex.tv answers when asked to switch users, when it isn't answering normally. */
   let switchStatus = 200;
   /** Plex Home PINs, by user id; the Member's profile is protected. */
@@ -46,13 +49,13 @@ describe('Plex Home profiles', () => {
       // plex.tv
       if (url.pathname === '/api/home/users') {
         if (homeUsersStatus !== 200) return json(homeUsersStatus, {});
-        return json(200, {
-          users: [
-            { id: OWNER, title: 'Owner', admin: true },
-            { id: MEMBER, title: 'Member', protected: true },
-            { id: KID, title: 'Kid', ...kidInPlex },
-          ],
-        });
+        if (homeUsersBody) return json(200, homeUsersBody);
+        const users = [
+          { id: OWNER, title: 'Owner', admin: true, protected: Boolean(pins[OWNER]) },
+          { id: MEMBER, title: 'Member', protected: true },
+          { id: KID, title: 'Kid', ...kidInPlex },
+        ];
+        return json(200, { users: users.filter((u) => !leftHome.includes(u.id)) });
       }
       if (url.pathname === '/api/v2/resources') {
         const token = req.headers['x-plex-token'];
@@ -87,6 +90,8 @@ describe('Plex Home profiles', () => {
 
   afterEach(async () => {
     homeUsersStatus = 200;
+    homeUsersBody = null;
+    leftHome = [];
     switchStatus = 200;
     pins = { [MEMBER]: '1234' };
     revoked.clear();
@@ -148,6 +153,69 @@ describe('Plex Home profiles', () => {
     await expect(importHomeUsers(store, silentLog)).rejects.toThrow(/Plex: HTTP 503/);
     expect(names(store)).toEqual(['Owner', 'Kid', 'Member']);
     expect(store.feedback(member)).toHaveLength(1);
+  });
+
+  it('sets the profile of someone who left Plex Home aside, and gives it back with its marks', async () => {
+    const { app, store } = await plexInstance();
+    await importHomeUsers(store, silentLog);
+    const kid = idOf(store, 'Kid');
+    store.addFeedback(kid, 1, 'never');
+    store.setProfileHidden(idOf(store, 'Member'), true);
+    const cookie = cookiesOf(await select(app, kid));
+    const profile = async () => (await app.inject({ method: 'GET', url: '/api/status', headers: { cookie } })).json().profile;
+    expect(await profile()).toMatchObject({ name: 'Kid' });
+
+    leftHome = [KID, MEMBER];
+    await importHomeUsers(store, silentLog);
+    expect(names(store)).toEqual(['Owner']);
+    expect(await profile()).toBeNull();
+    expect((await select(app, kid)).statusCode).toBe(404);
+
+    leftHome = [];
+    await importHomeUsers(store, silentLog);
+    expect(names(store)).toEqual(['Owner', 'Kid', 'Member']);
+    expect(store.feedback(kid)).toHaveLength(1);
+    expect(await profile()).toMatchObject({ name: 'Kid' });
+    expect(store.profileRow(idOf(store, 'Member'))!.hidden).toBe(1); // as before
+  });
+
+  it('lets go of a profile 90 days after its user left', async () => {
+    const { store } = await plexInstance();
+    await importHomeUsers(store, silentLog);
+    const kid = idOf(store, 'Kid');
+    store.addFeedback(kid, 1, 'never');
+    leftHome = [KID];
+    const rows = () => (store.db.prepare('SELECT count(*) AS n FROM profiles WHERE plex_user_id = ?').get(KID) as { n: number }).n;
+    try {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+      await importHomeUsers(store, silentLog);
+      vi.setSystemTime(Date.now() + 89 * 24 * 60 * 60 * 1000);
+      await importHomeUsers(store, silentLog); // still away: this doesn't start the count again
+      expect(rows()).toBe(1);
+      vi.setSystemTime(Date.now() + 2 * 24 * 60 * 60 * 1000);
+      await importHomeUsers(store, silentLog);
+      expect(rows()).toBe(0);
+      expect(store.feedback(kid)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("changes nobody's profile when plex.tv answers with something else than its users", async () => {
+    const { store } = await plexInstance();
+    await importHomeUsers(store, silentLog);
+    homeUsersBody = { message: 'Down for maintenance' };
+    await expect(importHomeUsers(store, silentLog)).rejects.toThrow(/Plex/);
+    expect(names(store)).toEqual(['Owner', 'Kid', 'Member']);
+  });
+
+  it("keeps the owner's PIN when plex.tv leaves the owner out", async () => {
+    const { store } = await plexInstance();
+    pins[OWNER] = '9999';
+    await importHomeUsers(store, silentLog);
+    homeUsersBody = { users: [] };
+    await importHomeUsers(store, silentLog);
+    expect(store.profileRow(idOf(store, 'Owner'))!.pin_protected).toBe(1);
   });
 
   it('still sets up the owner when the first import cannot read Plex Home', async () => {

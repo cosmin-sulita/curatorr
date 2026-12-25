@@ -164,6 +164,10 @@ export const migrations: string[] = [
   ALTER TABLE feedback ADD COLUMN tmdb_id INTEGER;  -- NULL for a movie that had left the library before v12
   UPDATE feedback SET tmdb_id = (SELECT m.tmdb_id FROM movies m WHERE m.id = feedback.movie_id);
   `,
+  // v13: a profile whose user the media server no longer has is set aside for a while, with its marks.
+  `
+  ALTER TABLE profiles ADD COLUMN gone_at INTEGER;  -- when the user was first missing; NULL while they're there
+  `,
 ];
 
 /** Opens the database, updating an older one: after a copy in config/backups, with `backups`. */

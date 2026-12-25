@@ -16,16 +16,21 @@ export function saveJellyfinProfile(store: Store, user: JellyfinUser): number {
   });
 }
 
-/** Creates or updates a profile for each Jellyfin user who can sign in, and drops every other profile. */
+/** Creates or updates a profile for each Jellyfin user who can sign in, and sets the others' aside. */
 export async function importJellyfinUsers(store: Store) {
   const jellyfin = store.get('jellyfin');
   if (!jellyfin) throw new HttpError(400, 'Connect Jellyfin first');
   // A read that fails throws here, before any profile changes.
-  const users = (await JellyfinClient.connected(jellyfin).users()).filter((u) => !u.disabled);
-  for (const user of users) saveJellyfinProfile(store, user);
+  const all = await JellyfinClient.connected(jellyfin).users();
+  const ids = all.map((u) => u.id);
+  const users = all.filter((u) => !u.disabled);
+  for (const user of users) {
+    store.adoptJellyfinProfile(user, ids);
+    saveJellyfinProfile(store, user);
+  }
   const owner = users.find((u) => u.id === jellyfin.ownerId) ?? users.find((u) => u.admin);
   if (owner) store.handOverLocalProfile(store.jellyfinProfile(owner.id)!.id);
-  store.keepOnlyJellyfinProfiles(users.map((u) => u.id));
+  store.keepOnlyProfiles('jellyfin_user_id', users.map((u) => u.id));
   return store.profileRows({ includeHidden: true });
 }
 

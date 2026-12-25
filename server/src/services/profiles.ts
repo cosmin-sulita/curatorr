@@ -29,13 +29,15 @@ export async function importHomeUsers(store: Store, log: FastifyBaseLogger) {
 
   // Accounts without Plex Home only have the owner.
   if (!users.some((u) => u.admin) && plex.ownerId) {
+    const known = store.profileRows({ includeHidden: true }).find((p) => p.plex_user_id === plex.ownerId);
     users.unshift({
       id: plex.ownerId,
       title: plex.ownerName ?? 'Owner',
-      thumb: null,
+      thumb: known?.avatar_url ?? null,
       admin: true,
       guest: false,
-      protected: false,
+      // Leaving the owner out says nothing about their PIN.
+      protected: Boolean(known?.pin_protected),
       restrictionProfile: null,
     });
   }
@@ -64,7 +66,7 @@ export async function importHomeUsers(store: Store, log: FastifyBaseLogger) {
     }
   }
   if (owner != null) store.handOverLocalProfile(owner);
-  store.keepOnlyPlexProfiles(real.map((u) => u.id));
+  store.keepOnlyProfiles('plex_user_id', real.map((u) => u.id));
   return store.profileRows({ includeHidden: true });
 }
 

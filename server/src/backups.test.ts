@@ -66,7 +66,8 @@ describe('updating an older database', () => {
     const marks = [{ name: 'Alex', title: 'Heat', kind: 'never', at: 1000, viewed: 2000 }];
     expect(rows(db, MARKS)).toEqual(marks);
     expect(versionOf(db)).toBe(migrations.length);
-    expect(rows(db, 'SELECT tmdb_id FROM feedback')).toEqual([{ tmdb_id: 949 }]);
+    // From v12 on, marks are saved with it.
+    if (version < 12) expect(rows(db, 'SELECT tmdb_id FROM feedback')).toEqual([{ tmdb_id: 949 }]);
 
     const [backup, ...others] = backupFiles(dir);
     expect(others).toEqual([]);
