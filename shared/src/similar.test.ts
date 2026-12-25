@@ -178,8 +178,9 @@ describe('rankSimilar', () => {
 });
 
 describe('"Something like…" over a whole library', () => {
-  // The tagging fixtures as a library, with ratings, a saga, new arrivals and some history to rank by.
-  const library = TAGGED_MOVIES.map((t, i) =>
+  // The first tagging fixtures as a library, with ratings, a saga, new arrivals and some history to rank by. Always as
+  // many: each movie changes how rare the others' keywords are, so with a new fixture every list would move.
+  const library = TAGGED_MOVIES.slice(0, 66).map((t, i) =>
     movie({
       title: t.title,
       genres: t.genres,

@@ -60,8 +60,9 @@ export interface ThemeDef {
 export const THEMES: ThemeDef[] = [
   {
     id: 'superheroes', label: 'Superheroes', icon: 'Zap',
-    strong: ['superhero', 'superheroine', 'super power', 'superpowers', 'superhuman', 'marvel cinematic universe (mcu)', 'dc extended universe (dceu)', 'dc universe (dcu)', 'masked vigilante', 'superhero team'],
-    weak: ['based on comic', 'vigilante', 'based on graphic novel', 'mutant', 'supervillain', 'super villain', 'secret identity'],
+    strong: ['superhero', 'superheroine', 'superpowers', 'superhuman', 'marvel cinematic universe (mcu)', 'dc extended universe (dceu)', 'dc universe (dcu)', 'masked vigilante', 'superhero team'],
+    // The Force is a "super power" too, so on its own it doesn't make a superhero.
+    weak: ['super power', 'based on comic', 'vigilante', 'based on graphic novel', 'mutant', 'supervillain', 'super villain', 'secret identity'],
     overview: /\bsuper-?heroe?s?\b|\bsuper-?powers?\b|\bmutants?\b/,
   },
   {
@@ -69,7 +70,7 @@ export const THEMES: ThemeDef[] = [
     strong: ['supernatural', 'ghost', 'haunted house', 'haunting', 'demon', 'demonic possession', 'possession', 'exorcism', 'poltergeist', 'paranormal', 'occult', 'evil spirit', 'vengeful spirit', 'spirit world', 'afterlife', 'séance', 'curse', 'psychic'],
     // "Spirit" alone is as often "team spirit" or "resistance spirit".
     weak: ['devil', 'satan', 'witch', 'spirit'],
-    exclude: ['christmas spirit', 'team spirit', 'free spirit', 'ghost town', 'ghost writer', 'drug possession'],
+    exclude: ['christmas spirit', 'holiday spirit', 'team spirit', 'free spirit', 'ghost town', 'ghost train', 'ghost writer', 'drug possession'],
     overview: /\bghosts?\b|\bhaunt|\bdemon(s|ic|ically)?\b|\bpossess(ed|ion)\b|\bsupernatural\b|\bparanormal\b/,
     // Plots say "haunted by the loss", "comes into possession of" and "face her demons" of anyone.
     overviewExclude: /\bhaunted by\b|\bto haunt\b|\bhaunts (him|her|them|their)\b|\b(in|into|gain|gains|gained|take|takes|took|taking) possession\b|\b(his|her|their|own|personal|inner) demons\b|\bdemons of (his|her|their)\b/g,
@@ -143,6 +144,7 @@ export const THEMES: ThemeDef[] = [
   {
     id: 'magic', label: 'Magic & Wizards', icon: 'WandSparkles',
     strong: ['magic', 'magical', 'wizard', 'witchcraft', 'sorcery', 'sorcerer', 'sword and sorcery', 'spell', 'witch', 'wizardry', 'magic school'],
+    exclude: ['magic realism', 'magical realism'],
     overview: /\bmagic(al)?\b|\bwizards?\b|\bsorcer|\bwitch(es|craft)?\b/,
   },
   {
@@ -177,7 +179,7 @@ export const THEMES: ThemeDef[] = [
   },
   {
     id: 'assassins', label: 'Hitmen & Assassins', icon: 'Crosshair',
-    strong: ['hitman', 'assassin', 'contract killer', 'hired killer', 'professional killer', 'hired gun', 'assassination', 'mercenary', 'one man army'],
+    strong: ['hitman', 'assassin', 'contract killer', 'hired killer', 'professional killer', 'hired gun', 'assassination', 'mercenary'],
     weak: ['bodyguard'],
     overview: /\bhit-?man\b|\bassassins?\b|\bcontract killer\b/,
   },
@@ -300,9 +302,10 @@ export const THEMES: ThemeDef[] = [
   {
     id: 'historical', label: 'Historical Epics', icon: 'Landmark',
     // TMDB's History genre and "period drama" also cover 20th-century biopics (Elvis, Michael),
-    // so the genre doesn't count and "period drama" only backs up an earlier era.
-    strong: ['ancient rome', 'ancient greece', 'ancient egypt', 'roman empire', 'gladiator', 'viking', 'victorian era', 'costume drama', 'historical drama', 'historical fiction', '19th century', '18th century', '17th century', '16th century', '15th century', '14th century', '13th century', '12th century', 'middle ages'],
-    weak: ['medieval', 'empire', 'royalty', 'king', 'queen', 'historical', 'period drama'],
+    // so the genre doesn't count and "period drama" only backs up an earlier era. So does "historical fiction", which
+    // The Social Network and Spotlight carry.
+    strong: ['ancient rome', 'ancient greece', 'ancient egypt', 'ancient world', 'bronze age', 'peplum', 'roman empire', 'gladiator', 'viking', 'victorian era', 'costume drama', 'historical drama', '19th century', '18th century', '17th century', '16th century', '15th century', '14th century', '13th century', '12th century', 'middle ages'],
+    weak: ['medieval', 'empire', 'royalty', 'king', 'queen', 'historical', 'historical fiction', 'period drama'],
     overview: /\b1\d(th)? century\b|\bancient\b|\bmedieval\b/,
   },
   {
@@ -356,9 +359,9 @@ export const MOODS: MoodDef[] = [
   {
     id: 'light', label: 'Light & Fun', description: 'Easy laughs, nothing heavy', icon: 'Laugh',
     genres: { Comedy: 2, Animation: 1, Family: 1 },
-    strong: ['funny', 'silly', 'slapstick', 'parody', 'spoof', 'buddy comedy', 'romantic comedy', 'action comedy', 'adventure comedy', 'satire', 'quirky', 'comedic', 'farce', 'caper'],
-    // TMDB's tone words are noisy (Shawshank is "amused"), so they only back up a comedy lean.
-    weak: ['lighthearted', 'light-hearted', 'hilarious', 'playful', 'whimsical', 'amused', 'cheerful', 'joyful', 'witty', 'humorous', 'mischievous', 'farcical', 'absurd', 'ridiculous'],
+    strong: ['funny', 'silly', 'slapstick', 'parody', 'spoof', 'buddy comedy', 'romantic comedy', 'action comedy', 'adventure comedy', 'quirky', 'comedic', 'farce', 'caper'],
+    // TMDB's tone words are noisy (Shawshank is "amused"), so they only back up a comedy lean, like satire (Get Out).
+    weak: ['satire', 'lighthearted', 'light-hearted', 'hilarious', 'playful', 'whimsical', 'amused', 'cheerful', 'joyful', 'witty', 'humorous', 'mischievous', 'farcical', 'absurd', 'ridiculous'],
     negative: ['dark comedy', 'black comedy', 'tragedy', 'grief', 'death of a child'],
     excludeGenres: ['Horror', 'War'],
     // Easy viewing doesn't run past two and a half hours.
@@ -398,8 +401,9 @@ export const MOODS: MoodDef[] = [
   {
     id: 'mind-bending', label: 'Mind-Bending', description: 'Twisty, cerebral, makes you think', icon: 'Brain',
     genres: { 'Science Fiction': 1, Mystery: 1 },
-    strong: ['mind-bending', 'mind bending', 'mind-blowing', 'twist', 'twist ending', 'plot twist', 'surprise ending', 'nonlinear timeline', 'non-linear narrative', 'time loop', 'surreal', 'surrealism', 'cerebral', 'thought-provoking', 'philosophical', 'parallel world', 'multiverse', 'simulation', 'simulated reality', 'memory loss', 'amnesia', 'unreliable narrator', 'paradox', 'existentialism', 'alternate reality', 'reality vs fantasy', 'consciousness', 'hallucination', 'dream', 'puzzle', 'quantum mechanics', 'time warp', 'time manipulation', 'time-manipulation', 'dissociative identity disorder', 'multiple personality'],
-    weak: ['psychological', 'identity', 'time travel', 'mystery', 'baffled', 'bewildered', 'introspective', 'split personality', 'illusion', 'perspective'],
+    strong: ['mind-bending', 'mind bending', 'mind-blowing', 'twist', 'twist ending', 'plot twist', 'surprise ending', 'nonlinear timeline', 'non-linear narrative', 'time loop', 'surreal', 'surrealism', 'cerebral', 'thought-provoking', 'philosophical', 'parallel world', 'multiverse', 'simulation', 'simulated reality', 'unreliable narrator', 'paradox', 'existentialism', 'alternate reality', 'reality vs fantasy', 'consciousness', 'hallucination', 'dream', 'puzzle', 'quantum mechanics', 'time warp', 'time manipulation', 'time-manipulation', 'dissociative identity disorder', 'multiple personality'],
+    // Losing one's memory is as often a comedy's or a spy movie's setup.
+    weak: ['amnesia', 'memory loss', 'psychological', 'identity', 'time travel', 'mystery', 'baffled', 'bewildered', 'introspective', 'split personality', 'illusion', 'perspective'],
     negativeGenres: { Family: 1 },
     exclude: ['american dream', 'dream job', 'dream girl', 'secret identity', 'dual identity', 'mistaken identity', 'identity theft', 'puzzle box'],
     threshold: 2,
