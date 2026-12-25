@@ -1,6 +1,6 @@
 import type { Profile, RestrictionProfile } from '@curatorr/shared';
 import clsx from 'clsx';
-import { Check, Lock, Users } from 'lucide-react';
+import { Check, Lock, Settings, Users } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { PinPad } from '../components/PinPad';
@@ -8,7 +8,7 @@ import { BottomBar, CenteredState, Shell } from '../components/Shell';
 import { Avatar, Button, Notice, Spinner } from '../components/ui';
 import { ApiError, errorMessage, useProfiles, useSelectProfile, useSelectTogether, useStatus } from '../lib/api';
 import { listNames, serverCopy, serverName } from '../lib/format';
-import { navigate } from '../lib/router';
+import { Link, navigate } from '../lib/router';
 
 /** Who a parental limit is for, as Curatorr applies it (custom Plex limits and Jellyfin ages map to these). */
 export const RESTRICTION_LABEL: Record<NonNullable<RestrictionProfile>, string> = {
@@ -177,6 +177,16 @@ export function ProfilesScreen() {
             <div className="mt-8 max-w-md">
               <Notice>{errorMessage(failure)}</Notice>
             </div>
+          )}
+          {/* This screen has no Settings button in its header, and picking someone can depend on what's in there: the
+              owner signing in with Plex again, say. */}
+          {!picked && (
+            <Link
+              to="/settings"
+              className="press-dim mt-10 inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold text-muted transition hover:text-fg"
+            >
+              <Settings className="size-4" aria-hidden /> Settings
+            </Link>
           )}
           {/* Phones: room for the bar. */}
           {picked && <div className="h-36 md:hidden" aria-hidden />}

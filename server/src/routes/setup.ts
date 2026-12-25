@@ -12,7 +12,7 @@ import {
   getServers,
   PlexServerClient,
 } from '../integrations/plex.js';
-import { importHomeUsers } from '../services/profiles.js';
+import { importHomeUsers, relinkOwner } from '../services/profiles.js';
 import { isAdmin, plexPinsHere, profileFor, rememberPlexPin, requireAdmin, setAdminCookie } from '../session.js';
 
 const radarrBody = z.object({ url: serviceUrl, apiKey: z.string().min(1) });
@@ -67,13 +67,9 @@ export const setupRoutes: RouteModule = (app, { store, library }) => {
       if (!plex.ownerId || account.id !== plex.ownerId) {
         throw new HttpError(403, `${account.title} is not the owner of this Curatorr instance`);
       }
-      setAdminCookie(reply, store, account.id);
-      return { status: 'ok', account: { name: account.title, thumb: account.thumb } };
-    }
-
-    // The owner can always sign in again, from any device. Another account needs the owner's sign-in on
-    // this device (to switch accounts before setup is complete), or a Curatorr nobody has claimed yet.
-    if (account.id !== plex.ownerId) {
+    } else if (account.id !== plex.ownerId) {
+      // The owner can always sign in again, from any device. Another account needs the owner's sign-in on
+      // this device (to switch accounts before setup is complete), or a Curatorr nobody has claimed yet.
       guard(req);
       if (plex.ownerId && store.get('setupComplete')) {
         throw new HttpError(403, 'Sign in with the same Plex account that owns this Curatorr instance');
@@ -84,8 +80,11 @@ export const setupRoutes: RouteModule = (app, { store, library }) => {
       // Setting up with Plex after all: Curatorr uses one media server.
       store.set('jellyfin', null);
     }
+    // Also when signing in to Settings: the sign-in from before may have stopped working, which only this repairs.
     store.update('plex', { adminToken: token, ownerId: account.id, ownerName: account.title });
     setAdminCookie(reply, store, account.id);
+    await relinkOwner(store, req.log);
+    if (store.get('setupComplete') && store.get('sync').error) library.trigger();
     return { status: 'ok', account: { name: account.title, thumb: account.thumb } };
   });
 

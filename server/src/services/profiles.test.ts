@@ -31,6 +31,10 @@ describe('Plex Home profiles', () => {
   let switches = 0;
   /** Server tokens the Plex server no longer accepts. */
   const revoked = new Set<string>();
+  /** Tokens plex.tv no longer accepts, as after "Sign out of all devices", and what it hands out for a new sign-in. */
+  const expired = new Set<string>();
+  /** Goes into the server tokens plex.tv hands out: another one after the server was claimed again, say. */
+  let serverTokens = 'server';
   /** What Plex Home says about the Kid; changed in Plex after setup by some tests. */
   let kidInPlex: Record<string, unknown> = {};
   /** The movies in Radarr and in the Plex library, and the Plex guid ids on everyone's Watchlist. None by default. */
@@ -49,6 +53,10 @@ describe('Plex Home profiles', () => {
         res.end(JSON.stringify(body));
       };
       // plex.tv
+      if (url.pathname.startsWith('/api/') && expired.has(String(req.headers['x-plex-token']))) return json(401, {});
+      if (url.pathname === '/api/v2/user') return json(200, { id: OWNER, title: 'Owner' });
+      if (url.pathname === '/api/v2/pins') return json(201, { id: 1, code: 'CODE' });
+      if (url.pathname === '/api/v2/pins/1') return json(200, { id: 1, authToken: 'new-owner-token' });
       if (url.pathname === '/api/home/users') {
         if (homeUsersStatus !== 200) return json(homeUsersStatus, {});
         if (homeUsersBody) return json(200, homeUsersBody);
@@ -61,7 +69,7 @@ describe('Plex Home profiles', () => {
       }
       if (url.pathname === '/api/v2/resources') {
         const token = req.headers['x-plex-token'];
-        return json(200, [{ provides: 'server', clientIdentifier: 'machine', owned: true, accessToken: `${token}-server` }]);
+        return json(200, [{ provides: 'server', clientIdentifier: 'machine', owned: true, accessToken: `${token}-${serverTokens}` }]);
       }
       const switched = /^\/api\/home\/users\/(\d+)\/switch$/.exec(url.pathname);
       if (switched) {
@@ -81,7 +89,7 @@ describe('Plex Home profiles', () => {
       if (url.pathname === '/api/v3/collection') return json(200, []);
       if (url.pathname === '/library/sections/1/all') {
         const token = req.headers['x-plex-token'] as string;
-        const userId = Number(/^user-(\d+)-server$/.exec(token)?.[1]);
+        const userId = Number(/^user-(\d+)-/.exec(token)?.[1]);
         return revoked.has(token) ? json(401, {}) : json(200, { MediaContainer: { Metadata: sees[userId] ?? inPlex } });
       }
       json(404, {});
@@ -98,6 +106,8 @@ describe('Plex Home profiles', () => {
     switchStatus = 200;
     pins = { [MEMBER]: '1234' };
     revoked.clear();
+    expired.clear();
+    serverTokens = 'server';
     kidInPlex = {};
     inRadarr = [];
     inPlex = [];
@@ -257,6 +267,7 @@ describe('Plex Home profiles', () => {
     // before the library has movies.)
     store.replaceMovies([storedMovieMaker()({ plexRatingKey: '1' })], Date.now());
     revoked.add(store.profileRow(kid)!.server_token!);
+    expired.add(store.profileRow(kid)!.user_token!);
     await syncServerState(store, store.profileRow(kid)!, silentLog, { force: true });
     expect(store.profileRow(kid)!.server_token).toBeNull();
     expect((await status()).profile).toBeNull();
@@ -265,9 +276,81 @@ describe('Plex Home profiles', () => {
 
     // Picking it again links it anew.
     revoked.clear();
+    expired.clear();
     expect((await select(app, kid, { cookie })).statusCode).toBe(200);
     expect(store.profileRow(kid)!.server_token).not.toBeNull();
     expect((await status()).profile).toMatchObject({ name: 'Kid' });
+  });
+
+  it("keeps a profile's Plex sign-in while plex.tv still stands by it, whatever the server says", async () => {
+    const { store } = await plexInstance();
+    await importHomeUsers(store, silentLog);
+    store.replaceMovies([storedMovieMaker()({ tmdbId: 603, plexRatingKey: '1' })], Date.now());
+    inPlex = [{ ratingKey: '1', title: 'The Matrix', Guid: [{ id: 'tmdb://603' }], viewCount: 1 }];
+    const kid = idOf(store, 'Kid');
+    const read = () => syncServerState(store, store.profileRow(kid)!, silentLog, { force: true });
+
+    // A server that can't check tokens, as without internet, turns everyone down.
+    revoked.add('user-5003-server');
+    await read();
+    expect(store.profileRow(kid)!.server_token).toBe('user-5003-server');
+    expect(store.watchedIds(kid).size).toBe(0);
+
+    // One that was claimed again gives everyone another token.
+    serverTokens = 'claimed-again';
+    await read();
+    expect(store.profileRow(kid)!.server_token).toBe('user-5003-claimed-again');
+    expect(store.watchedIds(kid).size).toBe(1);
+  });
+
+  describe("once plex.tv no longer accepts the owner's sign-in", () => {
+    /** Signed out of all devices in Plex: Curatorr's token is dead, at plex.tv and at the server. */
+    async function signedOut() {
+      const instance = await plexInstance();
+      inRadarr = [{ id: 1, title: 'The Matrix', tmdbId: 603, hasFile: true, genres: ['Action'] }];
+      inPlex = [{ ratingKey: '1', title: 'The Matrix', Guid: [{ id: 'tmdb://603' }] }];
+      await instance.library.run();
+      for (const token of ['owner-token', 'user-5003']) {
+        expired.add(token);
+        revoked.add(token).add(`${token}-server`);
+      }
+      return instance;
+    }
+    /** The owner signs in under Settings. */
+    async function signIn(app: App) {
+      const started = await app.inject({ method: 'POST', url: '/api/plex/pin', payload: {} });
+      const cookie = cookiesOf(started);
+      return app.inject({ method: 'POST', url: '/api/plex/pin/1/claim', headers: { cookie }, payload: { purpose: 'login' } });
+    }
+
+    it("says so instead of calling the PIN wrong, and doesn't count the try", async () => {
+      const { app, store } = await signedOut();
+      const member = idOf(store, 'Member');
+      for (let i = 0; i < 7; i++) {
+        const res = await select(app, member, { pin: '1234' });
+        expect(res.statusCode).toBe(502);
+        expect(res.json().error).toMatch(/owner's sign-in.*Settings/);
+        expect(res.json().needPin).toBeUndefined();
+      }
+      // The owner's own profile has no PIN, but needs the same sign-in.
+      store.setProfileTokens(idOf(store, 'Owner'), null, null);
+      expect((await select(app, idOf(store, 'Owner'))).json().error).toMatch(/owner's sign-in.*Settings/);
+      expect((await signIn(app)).json()).toMatchObject({ status: 'ok' });
+      expect((await select(app, member, { pin: '1234' })).statusCode).toBe(200);
+    });
+
+    it('says so in Settings, where signing in repairs everything', async () => {
+      const { app, store, library } = await signedOut();
+      const owner = idOf(store, 'Owner');
+      await expect(library.run()).rejects.toThrow();
+      expect(store.get('sync').error).toMatch(/owner's sign-in.*Settings/);
+
+      expect((await signIn(app)).json()).toMatchObject({ status: 'ok' });
+      expect(store.get('plex').adminToken).toBe('new-owner-token');
+      expect(store.profileRow(owner)).toMatchObject({ user_token: 'new-owner-token', server_token: 'new-owner-token-server' });
+      // The sync that failed runs again by itself.
+      await vi.waitFor(() => expect(store.get('sync').error).toBeNull());
+    });
   });
 
   it('reads the history and Watchlist of a profile picked before the first library sync, once the library is in', async () => {

@@ -117,6 +117,7 @@ An npm workspace in three parts. `@curatorr/shared` is consumed as TypeScript so
     - **Epochs:** both cookies carry the `sessionEpoch` setting, '' until the first one is set, so cookies from before epochs keep working.
     - **Signing everyone out:** Settings → Sign out all other devices (`POST /api/settings/sign-out-everywhere`) sets a new epoch, so every other device's sign-in and PINs stop counting, and re-issues the caller's own cookies.
     - **Plex sign-in:** plex.tv hands the token to whoever asks with a PIN's id, so `curatorr_plex_pins` lists the PINs this browser started, and only it may claim them.
+      - **When it expires:** everything Curatorr asks Plex goes by the owner's token, so signing in to Settings stores the new one and links the owner's profile again (`relinkOwner`). Before calling a PIN wrong or forgetting a profile's token, ask plex.tv (`ownerSignedOut`, `freshToken`): it answers 401 for the owner's expired token as for a wrong PIN, and a Plex server without internet turns good tokens down.
     - **Groups:** `curatorr_together` holds the others watching with the device's profile, until the next 4 am (`togetherUntil`).
     - **`currentGroup`** returns `[device profile, ...members]`, dropping members who are gone, hidden, no longer linked or got a PIN this device hasn't entered.
     - **Who reads it:** the wizard, picks and "Something like…" use `requireGroup`; Settings stays the device profile's.

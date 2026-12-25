@@ -1,11 +1,13 @@
 import { onServer, tagMovie } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
+import { UpstreamError } from '../http.js';
 import { assignSagas, fromRadarr, RadarrClient } from '../integrations/radarr.js';
 import { JellyfinClient } from '../integrations/jellyfin.js';
 import type { StoredMovie, Store } from '../store.js';
 import { findByIds, indexByIds } from './matching.js';
 import { refreshProfiles } from './mediaServer.js';
 import { fetchPlexItems } from './plexLibrary.js';
+import { OWNER_SIGNED_OUT, ownerSignedOut } from './profiles.js';
 import { syncRequests } from './requests.js';
 
 /** Radarr reports an import before Plex or Jellyfin has scanned the file, so its webhook syncs this much later. */
@@ -96,7 +98,9 @@ export class LibrarySync {
       // Requested movies only show up once they're in the library, so read requests after it.
       await syncRequests(this.store, this.log);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const turnedDown = err instanceof UpstreamError && err.service === 'Plex' && err.status === 401;
+      const signedOut = turnedDown && (await ownerSignedOut(this.store));
+      const message = signedOut ? OWNER_SIGNED_OUT : err instanceof Error ? err.message : String(err);
       this.store.update('sync', { error: message });
       this.log.error({ err }, 'library sync failed');
       throw err;

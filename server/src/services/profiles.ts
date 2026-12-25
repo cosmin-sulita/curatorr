@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { HttpError, UpstreamError } from '../http.js';
 import {
+  getAccount,
   getHomeUsers,
   getWatchlist,
   ownAvatar,
@@ -70,6 +71,32 @@ export async function importHomeUsers(store: Store, log: FastifyBaseLogger) {
   return store.profileRows({ includeHidden: true });
 }
 
+const refused = (err: unknown) => err instanceof UpstreamError && (err.status === 401 || err.status === 403);
+
+export const OWNER_SIGNED_OUT =
+  "Plex no longer accepts the owner's sign-in. The owner can sign in with Plex again in Settings.";
+
+/**
+ * Whether plex.tv has let go of the owner's sign-in (a new password, "Sign out of all devices"), which everything
+ * Curatorr asks Plex goes by. Only plex.tv knows: a Plex server without internet turns good tokens down too.
+ */
+export async function ownerSignedOut(store: Store): Promise<boolean> {
+  const { clientId, adminToken } = store.get('plex');
+  if (!adminToken) return false;
+  return getAccount(clientId, adminToken).then(
+    () => false,
+    (err) => err instanceof UpstreamError && err.status === 401,
+  );
+}
+
+/** Gives the owner's profile the tokens of a new sign-in, since the old ones may have stopped working. */
+export async function relinkOwner(store: Store, log: FastifyBaseLogger) {
+  const { ownerId } = store.get('plex');
+  const owner = store.profileRows({ includeHidden: true }).find((p) => p.plex_user_id === ownerId);
+  if (!owner || !store.plexConfigured()) return;
+  await linkProfile(store, owner).catch((err) => log.warn({ err }, 'could not link owner'));
+}
+
 /** Switches to the profile's Plex Home user; plex.tv checks the PIN of a protected one. */
 async function switchToUser(store: Store, row: ProfileRow, pin?: string) {
   const { clientId, adminToken } = store.get('plex');
@@ -77,10 +104,10 @@ async function switchToUser(store: Store, row: ProfileRow, pin?: string) {
   try {
     return await switchHomeUser(clientId, adminToken, row.plex_user_id, pin);
   } catch (err) {
-    if (err instanceof UpstreamError && (err.status === 401 || err.status === 403)) {
-      throw new HttpError(403, pin ? 'Wrong PIN, try again' : 'PIN required', { needPin: true, profileId: row.id });
-    }
-    throw err;
+    if (!refused(err)) throw err;
+    // plex.tv answers the same when it's the owner's token it doesn't accept.
+    if (await ownerSignedOut(store)) throw new HttpError(502, OWNER_SIGNED_OUT);
+    throw new HttpError(403, pin ? 'Wrong PIN, try again' : 'PIN required', { needPin: true, profileId: row.id });
   }
 }
 
@@ -103,7 +130,10 @@ export async function linkProfile(store: Store, row: ProfileRow, pin?: string) {
     userToken = await switchToUser(store, row, pin);
   }
 
-  const serverToken = (await serverTokenFor(plex.clientId, userToken, plex.machineId)) ?? (row.is_admin ? userToken : null);
+  const ownToken = await serverTokenFor(plex.clientId, userToken, plex.machineId).catch((err) => {
+    throw row.is_admin && refused(err) ? new HttpError(502, OWNER_SIGNED_OUT) : err;
+  });
+  const serverToken = ownToken ?? (row.is_admin ? userToken : null);
   if (!serverToken) throw new HttpError(403, `${row.name} has no access to ${plex.serverName ?? 'the Plex server'}`);
   store.setProfileTokens(row.id, userToken, serverToken);
   return store.profileRow(row.id)!;
@@ -137,7 +167,7 @@ async function syncWatchlist(store: Store, row: ProfileRow, log: FastifyBaseLogg
   }
 }
 
-async function syncWatched(store: Store, row: ProfileRow, log: FastifyBaseLogger) {
+async function syncWatched(store: Store, row: ProfileRow, log: FastifyBaseLogger, retried = false): Promise<void> {
   try {
     const items = await fetchPlexItems(store, row.server_token!, { sharedOnly: true });
     const index = indexByIds(items.filter((i) => i.viewCount > 0));
@@ -152,10 +182,29 @@ async function syncWatched(store: Store, row: ProfileRow, log: FastifyBaseLogger
     store.replaceServerState(row.id, { watched: entries, available }, Date.now());
     log.info({ profile: row.name, watched: entries.length }, 'watch history synced');
   } catch (err) {
-    if (err instanceof UpstreamError && err.status === 401) {
-      // Token revoked or expired: forget it so the profile gets re-linked next time.
-      store.setProfileTokens(row.id, null, null);
-    }
     log.warn({ err, profile: row.name }, 'watch history sync failed');
+    if (!retried && err instanceof UpstreamError && err.status === 401 && (await freshToken(store, row))) {
+      await syncWatched(store, store.profileRow(row.id) ?? row, log, true);
+    }
+  }
+}
+
+/**
+ * After the Plex server turned a profile's token down, asks plex.tv, which hands them out. True with a new one (the
+ * server was claimed again, say). The sign-in is only forgotten, for the profile to be linked anew when it's next
+ * picked, once plex.tv lets go of it too: a server without internet turns everyone down for a while.
+ */
+async function freshToken(store: Store, row: ProfileRow): Promise<boolean> {
+  const { clientId, machineId } = store.get('plex');
+  if (!row.user_token || !machineId) return false;
+  try {
+    // As when linking: the owner's own token opens their server too.
+    const token = (await serverTokenFor(clientId, row.user_token, machineId)) ?? (row.is_admin ? row.user_token : null);
+    if (token === row.server_token) return false;
+    store.setProfileTokens(row.id, token && row.user_token, token);
+    return token != null;
+  } catch (err) {
+    if (err instanceof UpstreamError && err.status === 401) store.setProfileTokens(row.id, null, null);
+    return false;
   }
 }
