@@ -2,6 +2,19 @@
 
 The commits in each version of Curatorr, newest first.
 
+## 1.5.2 (2026-12-25)
+
+- chore(deps): update glob past its security fixes ([d2bd29f](https://github.com/cosmin-sulita/curatorr/commit/d2bd29f))
+- chore(deps): bump the npm group across 1 directory with 13 updates ([c7e2f10](https://github.com/cosmin-sulita/curatorr/commit/c7e2f10))
+- chore(deps-dev): bump semver from 6.3.1 to 6.3.2 ([99b6336](https://github.com/cosmin-sulita/curatorr/commit/99b6336))
+- chore(deps): bump fast-xml-parser from 5.11.2 to 5.12.1 ([7d5ed7f](https://github.com/cosmin-sulita/curatorr/commit/7d5ed7f))
+- chore(deps): bump minimatch from 11.0.4 to 11.0.10 ([8e2544a](https://github.com/cosmin-sulita/curatorr/commit/8e2544a))
+- ci(deps): bump docker/login-action ([b35b8a0](https://github.com/cosmin-sulita/curatorr/commit/b35b8a0))
+- chore(deps): bump terser from 5.51.2 to 5.51.4 ([96c02df](https://github.com/cosmin-sulita/curatorr/commit/96c02df))
+- chore(deps-dev): bump vite from 8.3.5 to 8.4.4 ([eb6d0eb](https://github.com/cosmin-sulita/curatorr/commit/eb6d0eb))
+- refactor(shared): find the changelog's commit links without backtracking ([e9eaff0](https://github.com/cosmin-sulita/curatorr/commit/e9eaff0))
+- refactor(shared): parse the changelog in linear time ([fb32957](https://github.com/cosmin-sulita/curatorr/commit/fb32957))
+
 ## 1.5.1 (2026-11-02)
 
 - chore(deps): update glob and minimatch past their security fixes ([55af5e8](https://github.com/cosmin-sulita/curatorr/commit/55af5e8))
