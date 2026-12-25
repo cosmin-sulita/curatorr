@@ -87,8 +87,7 @@ export function rememberPlexPin(req: FastifyRequest, reply: FastifyReply, id: nu
 
 /**
  * The protected profiles whose PIN was entered on this device, and until when it holds (ms): `epoch|id:until,…`.
- * A cookie from before PINs had an end lists ids only (`1,2`); they hold until the device next picks a profile,
- * which writes the new kind.
+ * Nothing else counts: Curatorr's other cookies are signed the same way, and one that lists ids mustn't pass for this.
  */
 export function unlocksHere(req: FastifyRequest, store: Store): Map<number, number> {
   const value = readSigned(req, UNLOCKED_COOKIE);
@@ -96,12 +95,7 @@ export function unlocksHere(req: FastifyRequest, store: Store): Map<number, numb
   if (!value) return unlocks;
   const now = Date.now();
   const bar = value.indexOf('|');
-  if (bar < 0) {
-    if (epochOf(store)) return unlocks;
-    for (const id of value.split(',').map(Number)) if (Number.isInteger(id)) unlocks.set(id, now + PIN_HOLDS_MS);
-    return unlocks;
-  }
-  if (value.slice(0, bar) !== epochOf(store)) return unlocks;
+  if (bar < 0 || value.slice(0, bar) !== epochOf(store)) return unlocks;
   for (const entry of value.slice(bar + 1).split(',')) {
     const [id, until] = entry.split(':').map(Number);
     if (Number.isInteger(id) && until! > now) unlocks.set(id!, until!);

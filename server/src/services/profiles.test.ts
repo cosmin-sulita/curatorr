@@ -684,20 +684,18 @@ describe('Plex Home profiles', () => {
       expect(status.json().together.map((p: { name: string }) => p.name)).toEqual(['Member', 'Kid']);
     });
 
-    it('opens a profile unlocked before this version until the device picks another one', async () => {
+    it("doesn't take another of the device's cookies for a PIN entered on it", async () => {
       const { app, store } = await plexInstance();
       await importHomeUsers(store, silentLog);
-      const [member, kid] = [idOf(store, 'Member'), idOf(store, 'Kid')];
-      // Linked on another device.
-      expect((await select(app, member, { pin: '1234' })).statusCode).toBe(200);
-
-      let tablet = `curatorr_unlocked=${encodeURIComponent(app.signCookie(String(member)))}`;
-      const first = await select(app, member, { cookie: tablet });
-      expect(first.statusCode).toBe(200);
-      tablet = cookiesOf(first, tablet);
-      expect((await select(app, member, { cookie: tablet })).statusCode).toBe(200);
-      tablet = cookiesOf(await select(app, kid, { cookie: tablet }), tablet);
-      expect((await select(app, member, { cookie: tablet })).json()).toMatchObject({ needPin: true });
+      const kid = idOf(store, 'Kid');
+      // Picked before it had a PIN: the cookie that says so is signed too, and holds the profile's id.
+      const cookie = cookiesOf(await select(app, kid));
+      kidInPlex = { protected: true };
+      pins[KID] = '4321';
+      await importHomeUsers(store, silentLog);
+      const renamed = cookie.replace('curatorr_profile=', 'curatorr_unlocked=');
+      expect(renamed).not.toBe(cookie);
+      expect((await select(app, kid, { cookie: renamed })).json()).toMatchObject({ needPin: true });
     });
 
     it('signs out every other device, which asks for PINs again, and keeps this one signed in', async () => {
