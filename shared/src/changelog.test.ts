@@ -95,8 +95,13 @@ describe('parseChangelog', () => {
   });
 
   it("parses the repo's own CHANGELOG.md", () => {
-    const real = parseChangelog(readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8'));
+    const md = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
+    const real = parseChangelog(md);
     expect(real[0]?.version).toMatch(/^\d+\.\d+\.\d+$/);
+    // A heading it can't read would drop that release from the popup and from Settings.
+    const headings = md.split('\n').filter((line) => line.startsWith('## ')).map((line) => line.slice(3).split(' ')[0]);
+    expect(real.map((r) => r.version)).toEqual(headings);
+    expect(real.filter((r) => !r.date).map((r) => r.version)).toEqual([]);
     expect(real.find((r) => r.version === '0.2.1')?.notes).toContainEqual({
       kind: 'fix',
       text: 'Open picks in the redesigned Plex apps',

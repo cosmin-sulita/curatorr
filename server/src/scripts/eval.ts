@@ -237,8 +237,6 @@ const signed = (x: number, digits = 3) => `${x >= 0 ? '+' : ''}${x.toFixed(digit
 const name = (m: Movie) => (m.year ? `${m.title} (${m.year})` : m.title);
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 const noImage = () => null;
-/** Lowercase without accents, so "amelie" finds "Amélie". */
-
 function heading(text: string) {
   console.log(`\n${text}`);
 }

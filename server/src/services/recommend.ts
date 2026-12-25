@@ -348,8 +348,6 @@ export async function similarFor(store: Store, rows: ProfileRow[], likedId: numb
   return { ...(await toResponse(store, group, ranked)), like: { id: liked.id, title: liked.title } };
 }
 
-/** Lowercase without accents, so "amelie" finds "Amélie". */
-
 /**
  * Movies to start "Something like…" from: without a query, what the profile (or anyone watching
  * together) watched on the media server or marked "Seen it", most recent first; with one, matching titles in the

@@ -148,7 +148,9 @@ describe('who can call each route, once the Plex owner has set Curatorr up', () 
   });
 
   it.each(PUBLIC_ROUTES)('%s %s is open to anyone', async (method, url) => {
-    expect([401, 403]).not.toContain((await call(app, method, url)).statusCode);
+    const { statusCode } = await call(app, method, url);
+    expect([401, 403]).not.toContain(statusCode);
+    expect(statusCode).toBeLessThan(500);
   });
 
   it('lets the owner and a picked profile through', async () => {

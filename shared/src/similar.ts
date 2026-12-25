@@ -133,14 +133,10 @@ export function libraryIndex(library: readonly Movie[]): LibraryIndex {
 }
 
 /**
- * Cosine similarity, 0 (nothing in common) to 1 (the same signature). A signature shorter than `minNorm`
- * counts as that long: a movie TMDB knows little about isn't all about the one thing it shares.
+ * Cosine similarity, 0 (nothing in common) to 1 (the same signature), given both lengths, as the library's index keeps
+ * them. A signature shorter than `minNorm` counts as that long: a movie TMDB knows little about isn't all about the one
+ * thing it shares.
  */
-function similarity(a: Signature, b: Signature, minNorm = 0): number {
-  return cosine(a, norm(a), b, norm(b), minNorm);
-}
-
-/** `similarity` with both lengths known, as the library's index keeps them. */
 export function cosine(a: Signature, aNorm: number, b: Signature, bNorm: number, minNorm: number): number {
   const [small, large] = a.size <= b.size ? [a, b] : [b, a];
   let dot = 0;

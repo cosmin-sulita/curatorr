@@ -1,4 +1,4 @@
-import { NO_PREFERENCE, STEP_ORDER, type WizardStep } from '@curatorr/shared';
+import { NO_PREFERENCE, STEP_ORDER } from '@curatorr/shared';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useReducedMotionConfig } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';

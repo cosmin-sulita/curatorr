@@ -18,7 +18,6 @@ import {
   type Profile,
   type ProfileChoice,
   type RecommendationsResponse,
-  type ServerSyncResult,
   type SettingsResponse,
   type UndoResponse,
   type WatchlistRemoval,

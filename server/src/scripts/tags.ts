@@ -77,8 +77,6 @@ const percent = (n: number) => `${Math.round((n / Math.max(rows.length, 1)) * 10
 const byQuality = (a: Row, b: Row) => qualityScore(b.movie.ratings) - qualityScore(a.movie.ratings);
 const byCount = (a: [string, number], b: [string, number]) => b[1] - a[1] || a[0].localeCompare(b[0]);
 const summary = (m: StoredMovie) => `${name(m)} · ${m.genres.join(', ') || 'no genres'} · ${m.keywords.length} keywords`;
-/** Lowercase without accents, so "amelie" finds "Amélie". */
-
 function heading(text: string) {
   console.log(`\n${text}`);
 }

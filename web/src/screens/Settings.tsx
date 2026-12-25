@@ -22,7 +22,7 @@ import {
   type SettingsResponse,
 } from '../lib/api';
 import { useDeferUpdates } from '../lib/appUpdate';
-import { plural, relativeTime, serverCopy, serverName } from '../lib/format';
+import { plural, relativeTime, serverCopy } from '../lib/format';
 import {
   importUsers,
   removeSeerr,

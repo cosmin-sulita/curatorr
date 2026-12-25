@@ -1,5 +1,4 @@
 import { createServer, type Server } from 'node:http';
-import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PLEX_HOSTS } from '../integrations/plex.js';
 import { adminCookie, cookieOf, cookiesOf, listen, tempApp } from '../testing.js';
