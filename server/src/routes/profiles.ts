@@ -24,8 +24,14 @@ import {
 } from '../session.js';
 import type { ProfileRow } from '../store.js';
 
-/** How long selecting a profile waits for its watch history before moving on. */
-const WATCHED_WAIT_MS = 8_000;
+/**
+ * How long selecting a profile waits for its watch history before moving on. With one from before, a moment: the read
+ * goes on in the background, and the app fetches the picks again if it changed something.
+ */
+const FIRST_READ_WAIT_MS = 8_000;
+const READ_AGAIN_WAIT_MS = 1_000;
+const readWait = (rows: ProfileRow[]) =>
+  rows.every((r) => r.watched_synced_at) ? READ_AGAIN_WAIT_MS : FIRST_READ_WAIT_MS;
 
 /** Checks the PIN Curatorr keeps for a Jellyfin profile, as plex.tv does for a Plex Home one. */
 function checkKeptPin(row: ProfileRow, pin?: string) {
@@ -85,7 +91,7 @@ export const profileRoutes: RouteModule = (app, { store }) => {
     setUnlocks(req, reply, store, new Map(until ? [[row.id, until]] : []));
     // One profile on its own ends watching together.
     clearTogetherCookie(reply);
-    await within(syncServerState(store, row, req.log), WATCHED_WAIT_MS);
+    await within(syncServerState(store, row, req.log), readWait([row]));
     // Read again: the sync may have found out what they can open.
     return profileFor(store, store.profileRow(row.id) ?? row);
   });
@@ -138,7 +144,7 @@ export const profileRoutes: RouteModule = (app, { store }) => {
     // Anyone else's PIN locks again, as when picking a profile.
     const held = members.filter((m) => unlocks.has(m.id) || entered.has(m.id));
     setUnlocks(req, reply, store, new Map(held.map((m) => [m.id, until(m.id)])));
-    await within(Promise.all(members.map((m) => syncServerState(store, m, req.log))), WATCHED_WAIT_MS);
+    await within(Promise.all(members.map((m) => syncServerState(store, m, req.log))), readWait(members));
     return [lead, ...others].map((r) => profileFor(store, store.profileRow(r.id) ?? r));
   });
 

@@ -43,10 +43,13 @@ describe('Plex Home profiles', () => {
   let onWatchlist: string[] = [];
   /** What one user's listing shows instead of all of `inPlex`: Plex leaves out what they may not open. */
   let sees: Record<number, object[]> = {};
+  /** What each listing asked for, and what it waits for while Plex is slow. */
+  const listings: URLSearchParams[] = [];
+  let slowPlex: Promise<void> | undefined;
   const cleanups: (() => Promise<void>)[] = [];
 
   beforeAll(async () => {
-    server = createServer((req, res) => {
+    server = createServer(async (req, res) => {
       const url = new URL(req.url!, 'http://x');
       const json = (status: number, body: unknown) => {
         res.writeHead(status, { 'content-type': 'application/json' });
@@ -88,6 +91,8 @@ describe('Plex Home profiles', () => {
       if (url.pathname === '/api/v3/movie') return json(200, inRadarr);
       if (url.pathname === '/api/v3/collection') return json(200, []);
       if (url.pathname === '/library/sections/1/all') {
+        listings.push(url.searchParams);
+        await slowPlex;
         const token = req.headers['x-plex-token'] as string;
         const userId = Number(/^user-(\d+)-/.exec(token)?.[1]);
         return revoked.has(token) ? json(401, {}) : json(200, { MediaContainer: { Metadata: sees[userId] ?? inPlex } });
@@ -455,6 +460,29 @@ describe('Plex Home profiles', () => {
       const res = await app.inject({ method: 'POST', url: '/api/profiles/together', payload: { ids: [idOf(store, 'Owner'), id] } });
       expect(await titles(cookiesOf(res))).toEqual(['Cartoon', 'Comedy']);
     });
+  });
+
+  it("opens a profile Curatorr has read before without waiting long for Plex", async () => {
+    const { app, store, library } = await plexInstance();
+    inRadarr = [{ id: 1, title: 'Heat', tmdbId: 949, hasFile: true }];
+    inPlex = [{ ratingKey: '1', title: 'Heat', guid: 'plex://movie/heat', Guid: [{ id: 'tmdb://949' }] }];
+    await library.run();
+    const kid = idOf(store, 'Kid');
+    store.db.prepare('UPDATE profiles SET watched_synced_at = 1').run();
+    let answer = () => {};
+    slowPlex = new Promise((resolve) => (answer = resolve));
+    try {
+      const started = Date.now();
+      expect((await select(app, kid)).statusCode).toBe(200);
+      expect(Date.now() - started).toBeLessThan(3_000);
+    } finally {
+      slowPlex = undefined;
+      answer();
+    }
+    await vi.waitFor(() => expect(store.profileRow(kid)!.watched_synced_at).toBeGreaterThan(1));
+    // What Curatorr doesn't use stays out of the listing, which is the whole library for each person.
+    expect(listings.at(-1)!.get('excludeElements')).toContain('Media');
+    expect(listings.at(-1)!.get('excludeElements')).not.toContain('Guid');
   });
 
   it('picks up a PIN or a restriction added in Plex at the next library sync', async () => {

@@ -283,7 +283,8 @@ export class PlexServerClient {
   }
 
   async movies(sectionKey: string): Promise<PlexItem[]> {
-    const body = await this.get<any>(`/library/sections/${sectionKey}/all?type=1&includeGuids=1`, TIMEOUT.listing);
+    const qs = new URLSearchParams({ type: '1', includeGuids: '1', ...UNUSED });
+    const body = await this.get<any>(`/library/sections/${sectionKey}/all?${qs}`, TIMEOUT.listing);
     return asArray<any>(body.MediaContainer?.Metadata).map(toPlexItem);
   }
 
@@ -310,6 +311,12 @@ export class PlexServerClient {
     return m ? toPlexItem(m) : null;
   }
 }
+
+/** What a listing leaves out: most of its size, and none of what `toPlexItem` reads. */
+const UNUSED = {
+  excludeElements: 'Media,Genre,Country,Collection,Director,Writer,Role,Producer,Rating',
+  excludeFields: 'summary,tagline',
+};
 
 const scrobbleQuery = (ratingKey: string) =>
   new URLSearchParams({ key: ratingKey, identifier: 'com.plexapp.plugins.library' }).toString();
