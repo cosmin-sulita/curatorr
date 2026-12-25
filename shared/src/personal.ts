@@ -1,6 +1,6 @@
 // What the profile did and wants: skips, picks it passed over, its watchlist and requests, new arrivals, and the
 // daily shuffle. "Something like…" adds these as they are; the wizard's picks weigh what's wanted more (ranking.ts).
-import { DAY, pickingDay } from './clock.js';
+import { DAY, dayStart, pickingDay } from './clock.js';
 import type { RankOptions } from './ranking.js';
 import { daysInLibrary } from './shelves.js';
 import type { FeedbackEvent, Movie, Reason } from './types.js';
@@ -66,6 +66,8 @@ function latestByKind(feedback: FeedbackEvent[], kind: FeedbackEvent['kind']) {
 export interface ProfileSignals {
   /** When each movie was last skipped, and how many times in the last 90 days. */
   skips: Map<number, { last: number; count: number }>;
+  /** Passed on this evening: these wait behind the other matches until 4 am, whatever their score. */
+  passed: Set<number>;
   /** On how many earlier evenings of the last month each movie was shown, and not started. */
   shownEvenings: Map<number, number>;
   wanted: Set<number>;
@@ -91,8 +93,10 @@ export function profileSignals(feedback: FeedbackEvent[], opts: RankOptions): Pr
       shownDays.set(e.movieId, days);
     }
   }
+  const evening = dayStart(opts.now);
   return {
     skips,
+    passed: new Set([...skips].flatMap(([id, skip]) => (skip.last >= evening ? [id] : []))),
     shownEvenings: new Map([...shownDays].map(([id, days]) => [id, days.size])),
     wanted: wantedIds(opts.watchlist, feedback),
     requested: opts.requested ?? new Set(),

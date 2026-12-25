@@ -184,6 +184,33 @@ describe('rankMovies', () => {
     expect(skippedOn(20, 100)).toBeCloseTo(fresh, 5);
   });
 
+  it('keeps a movie passed on tonight behind the other matches until 4 am', () => {
+    vi.stubEnv('TZ', 'UTC');
+    try {
+      // Requested and just in: worth 30 points, twice what a pass takes off.
+      const wanted = movie({ genres: ['Horror'], ratings: { rt: 90 }, arrivedAt: new Date(NOW - DAY).toISOString() });
+      const others = [70, 60].map((rt) => movie({ genres: ['Horror'], ratings: { rt } }));
+      const close = movie({ genres: ['Horror'], ratings: { rt: 99 } });
+      for (const m of [wanted, ...others]) m.moods = { dark: 4 };
+      const order = (now: number, ...feedback: FeedbackEvent[]) =>
+        rankMovies([wanted, ...others, close], { genre: 'Horror', mood: 'dark' }, feedback, {
+          now,
+          seed: 'test',
+          requested: new Set([wanted.id]),
+        }).map((r) => r.movie.id);
+      const passed: FeedbackEvent = { movieId: wanted.id, kind: 'skipped', createdAt: NOW - 60_000 };
+      expect(order(NOW)[0]).toBe(wanted.id);
+      // Last of the exact matches, ahead of the ones that don't answer everything.
+      expect(order(NOW, passed)).toEqual([...others.map((m) => m.id), wanted.id, close.id]);
+      const lateNight = Date.parse('2026-10-09T03:00:00Z');
+      expect(order(lateNight, passed).at(-2)).toBe(wanted.id);
+      // The next evening only the points count.
+      expect(order(NOW + DAY, passed)[0]).toBe(wanted.id);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('filters by genre and runtime', () => {
     const action = movie({ genres: ['Action'], runtime: 100 });
     const longAction = movie({ genres: ['Action'], runtime: 170 });
@@ -364,6 +391,20 @@ describe('Surprise me', () => {
     vi.stubEnv('TZ', 'UTC');
     expect(surprise('1', '2026-10-08T19:00:00Z')).toEqual(surprise('1', '2026-10-08T23:00:00Z'));
     expect(surprise('1', '2026-10-09T20:00:00Z')).not.toEqual(surprise('1', '2026-10-08T20:00:00Z'));
+  });
+
+  it("doesn't deal a movie passed on tonight again before the others", () => {
+    vi.stubEnv('TZ', 'UTC');
+    const few = library.slice(0, 8);
+    const deal = (seed: string, feedback: FeedbackEvent[] = []) => {
+      const opts = { now: NOW, seed };
+      return surpriseOrder(rankMovies(few, {}, feedback, opts), opts).map((r) => r.movie.id);
+    };
+    for (const seed of ['1', '2', '3']) {
+      const [first, ...rest] = deal(seed);
+      const passed: FeedbackEvent = { movieId: first!, kind: 'skipped', createdAt: NOW - 60_000 };
+      expect(deal(seed, [passed])).toEqual([...rest, first]);
+    }
   });
 
   it('only reorders the ten best', () => {

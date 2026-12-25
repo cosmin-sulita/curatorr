@@ -106,6 +106,15 @@ describe('rankSimilar', () => {
     expect(ids(many).sort()).toEqual(strong.map((m) => m.id).sort());
   });
 
+  it('keeps a movie passed on tonight behind the other close matches', () => {
+    const liked = movie({ themes: { heist: 4 }, keywords: ['heist', 'bank robbery'] });
+    const [a, b] = [95, 60].map((rt) => movie({ themes: { heist: 4 }, keywords: ['heist', 'bank robbery'], ratings: { rt } }));
+    a!.arrivedAt = new Date(NOW - DAY).toISOString();
+    const passed = (hours: number): FeedbackEvent => ({ movieId: a!.id, kind: 'skipped', createdAt: NOW - hours * (DAY / 24) });
+    expect(ids(like(liked, [a!, b!], { requested: new Set([a!.id]) }))).toEqual([a!.id, b!.id]);
+    expect(ids(like(liked, [a!, b!], { requested: new Set([a!.id]), feedback: [passed(1)] }))).toEqual([b!.id, a!.id]);
+  });
+
   it("doesn't match movies on TMDB's tone words", () => {
     // The Woman in the Yard and a Jack Ryan movie: both "absurd" and "suspense" on TMDB, and both Edge of Your Seat.
     const liked = movie({

@@ -229,6 +229,7 @@ export function rankSimilar(
       score: Math.round(score * 10) / 10,
       quality,
       tier: strong ? 0 : 1,
+      passed: signals.passed.has(m.id),
       reasons: [],
       likeness: { sim, share: sim / best, personal },
     };

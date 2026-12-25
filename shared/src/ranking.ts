@@ -41,6 +41,8 @@ export interface RankedMovie {
   quality: number;
   /** 0 = matches everything, 1 = matches theme or mood, 2 = genre/time only. */
   tier: number;
+  /** "Not tonight", this evening: last among the picks of its tier. */
+  passed: boolean;
   reasons: Reason[];
   /** Where the score came from, so `npm run eval` can weigh each part. Set by `rankMovies`. */
   parts?: ScoreParts;
@@ -111,9 +113,12 @@ function sagaTotals(parts: Movie[]) {
   return { quality, runtime };
 }
 
-/** Best first. Exact matches always lead; close ones only pad a short list. Leaves `ranked` as it was. */
+/**
+ * Best first. Exact matches always lead, those passed on this evening last; close ones only pad a short list. Leaves
+ * `ranked` as it was.
+ */
 export function topRanked(ranked: RankedMovie[], limit = MAX_RESULTS): RankedMovie[] {
-  const sorted = [...ranked].sort((a, b) => a.tier - b.tier || b.score - a.score);
+  const sorted = [...ranked].sort((a, b) => a.tier - b.tier || Number(a.passed) - Number(b.passed) || b.score - a.score);
   const exact = sorted.filter((r) => r.tier === 0);
   if (exact.length >= MIN_RESULTS) return exact.slice(0, limit);
   return sorted.slice(0, Math.max(limit, exact.length));
@@ -130,13 +135,15 @@ export function isSurprise(c: Criteria) {
 /**
  * "Surprise me": the best picks in an order drawn for the profile and the evening, each as likely as
  * the others to come first, so it isn't always the top-ranked movie. Each movie draws its own place,
- * so the order holds all evening, and the others keep theirs when one drops out of the best.
+ * so the order holds all evening, and the others keep theirs when one drops out of the best. The ones passed on this
+ * evening stay last.
  */
 export function surpriseOrder(ranked: RankedMovie[], opts: RankOptions): RankedMovie[] {
   const day = pickingDay(opts.now);
   const draw = (r: RankedMovie) => seededUnit(`${opts.seed}|${day}|surprise|${r.movie.id}`);
-  const pool = ranked.slice(0, SURPRISE_POOL).sort((a, b) => draw(b) - draw(a));
-  return [...pool, ...ranked.slice(SURPRISE_POOL)];
+  const open = ranked.filter((r) => !r.passed);
+  const pool = open.slice(0, SURPRISE_POOL).sort((a, b) => draw(b) - draw(a));
+  return [...pool, ...open.slice(SURPRISE_POOL), ...ranked.filter((r) => r.passed)];
 }
 
 /**
@@ -266,6 +273,7 @@ export function rankMovies(
       score: Math.round(score * 10) / 10,
       quality,
       tier: tierOf(m),
+      passed: signals.passed.has(m.id),
       reasons: [...personal, ...reasonsFor(m, c)],
       parts,
     };
