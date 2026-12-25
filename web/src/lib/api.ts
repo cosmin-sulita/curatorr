@@ -159,7 +159,10 @@ export function afterLibraryChange(qc: QueryClient) {
   refreshQuestions(qc);
 }
 
-/** After the device's picking has been away a while: everything it picks from, and the picks on screen too. */
+/**
+ * After the device's picking has been away a while, or the media server had news of what someone watched: everything
+ * it picks from, and the picks on screen too.
+ */
 export function refreshPicking(qc: QueryClient) {
   for (const key of [...QUESTION_KEYS, keys.recommendations]) void qc.invalidateQueries({ queryKey: key });
 }
@@ -180,7 +183,7 @@ export function useStatus() {
       rememberProfile(status);
       return status;
     },
-    refetchInterval: (q) => (q.state.data?.library.syncing ? 2_000 : false),
+    refetchInterval: (q) => (q.state.data?.library.syncing || q.state.data?.history.reading ? 2_000 : false),
     refetchOnWindowFocus: true,
     // Many components read the status; refetching on each mount would also bounce the
     // "can't reach Curatorr" screen back to the splash in a loop while offline.

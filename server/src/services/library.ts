@@ -6,7 +6,7 @@ import { JellyfinClient } from '../integrations/jellyfin.js';
 import type { StoredMovie, Store } from '../store.js';
 import { JELLYFIN_SIGNED_OUT, signedOut } from './jellyfin.js';
 import { findByIds, indexByIds } from './matching.js';
-import { refreshProfiles } from './mediaServer.js';
+import { refreshProfiles, syncEveryone } from './mediaServer.js';
 import { fetchPlexItems } from './plexLibrary.js';
 import { OWNER_SIGNED_OUT, ownerSignedOut } from './profiles.js';
 import { syncRequests } from './requests.js';
@@ -31,7 +31,7 @@ export class LibrarySync {
     private readonly log: FastifyBaseLogger,
   ) {}
 
-  /** Pulls the Radarr library, re-tags it and links each movie to its item on the media server. */
+  /** Syncs the library, then reads what everyone watched. The library is ready before that, which can take a while. */
   async run(): Promise<void> {
     if (this.syncing) {
       this.again = true;
@@ -39,7 +39,12 @@ export class LibrarySync {
     }
     const radarr = this.store.get('radarr');
     if (!radarr) return;
+    await this.syncLibrary(radarr);
+    await syncEveryone(this.store, this.log);
+  }
 
+  /** Pulls the Radarr library, re-tags it and links each movie to its item on the media server. */
+  private async syncLibrary(radarr: { url: string; apiKey: string }): Promise<void> {
     this.syncing = true;
     const startedAt = Date.now();
     try {

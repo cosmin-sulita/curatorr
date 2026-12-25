@@ -10,6 +10,7 @@ import {
   isNetworkError,
   likeSeedsQuery,
   profilesQuery,
+  refreshPicking,
   useStatus,
   wizardQuery,
 } from './lib/api';
@@ -30,6 +31,7 @@ export function App() {
   const opening = useOpening(path, status.data);
   const offline = useOffline(status);
   useLibraryRefresh(status.data?.library.lastSync);
+  useHistoryRefresh(status.data);
 
   if ((status.isLoading && !offline) || opening) return <Launch />;
 
@@ -76,6 +78,24 @@ function useLibraryRefresh(lastSync: number | null | undefined) {
     if (seen.current !== undefined && lastSync !== seen.current) afterLibraryChange(qc);
     seen.current = lastSync;
   }, [lastSync, qc]);
+}
+
+/**
+ * Opening the app reads what was watched in the background, so picks can show first that are from before it. Once a
+ * read changed something (the movie on screen got watched, say), they're fetched again.
+ */
+function useHistoryRefresh(status: AppStatus | undefined) {
+  const qc = useQueryClient();
+  const seen = useRef<{ viewers: string; changedAt: number | null } | null>(null);
+  const viewers = [status?.profile, ...(status?.together ?? [])].map((p) => p?.id).join();
+  const changedAt = status?.history.changedAt ?? null;
+  useEffect(() => {
+    if (!viewers) return;
+    const before = seen.current;
+    seen.current = { viewers, changedAt };
+    // Someone else picking has picks of their own already.
+    if (before?.viewers === viewers && changedAt != null && changedAt !== before.changedAt) refreshPicking(qc);
+  }, [viewers, changedAt, qc]);
 }
 
 /** While Curatorr can't be reached, the app tries again this often, as well as on coming back to the foreground. */

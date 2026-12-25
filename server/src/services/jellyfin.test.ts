@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Profile, RecommendationsResponse } from '@curatorr/shared';
+import type { AppStatus, Profile, RecommendationsResponse } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
 import type { RadarrMovie } from '../integrations/radarr.js';
@@ -480,6 +480,37 @@ describe('Curatorr with Jellyfin, over the API', () => {
       await syncServerState(store, store.profileRow(profileId('Dad'))!, silentLog, { force: true });
       expect([...store.watchlistIds(profileId('Dad'))]).toEqual([]);
     });
+  });
+
+  it("reads everyone's history after each library sync, whether or not they open the app", async () => {
+    await imported();
+    store.set('setupComplete', true);
+    await library.run();
+    expect([...store.watchedIds(profileId('Dad'))]).toEqual([2]);
+    expect(store.profileRow(profileId('Kid'))!.available_at).not.toBeNull();
+
+    // Read a moment ago, but a sync brings new arrivals, so it reads again.
+    fake.state.userData[DAD]!['jf-matrix']!.Played = true;
+    await library.run();
+    expect([...store.watchedIds(profileId('Dad'))].sort()).toEqual([1, 2]);
+  });
+
+  it("tells the app when a read changed what the profile picks from", async () => {
+    await synced();
+    const status = async () =>
+      ((await app.inject({ method: 'GET', url: '/api/status', headers: { cookie: profiles.Dad! } })).json() as AppStatus).history;
+    /** Opens the app after a while away, and waits for the read that starts. */
+    const reopen = async () => {
+      store.db.prepare('UPDATE profiles SET watched_synced_at = 1').run();
+      expect((await status()).reading).toBe(true);
+      await vi.waitFor(async () => expect((await status()).reading).toBe(false));
+      return (await status()).changedAt;
+    };
+    const first = (await status()).changedAt;
+    expect(first).toBeGreaterThan(0);
+    expect(await reopen()).toBe(first);
+    fake.state.userData[DAD]!['jf-matrix']!.Played = true;
+    expect(await reopen()).toBeGreaterThan(first!);
   });
 
   it("shows a person's Jellyfin favourites in Settings, as their watchlist", async () => {

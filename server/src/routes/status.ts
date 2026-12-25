@@ -1,7 +1,7 @@
 import type { AppStatus } from '@curatorr/shared';
 import { config } from '../config.js';
 import type { RouteModule } from '../context.js';
-import { syncServerState } from '../services/mediaServer.js';
+import { historyOf, syncServerState } from '../services/mediaServer.js';
 import { updateFor } from '../services/updates.js';
 import { currentGroup, isAdmin, profileFor, togetherUntil } from '../session.js';
 
@@ -11,11 +11,11 @@ export const statusRoutes: RouteModule = (app, { store, library }) => {
   app.get('/api/status', async (req): Promise<AppStatus> => {
     const sync = store.get('sync');
     // The device's profile, then anyone watching with it tonight.
-    const [profile, ...together] = currentGroup(req, store);
+    const group = currentGroup(req, store);
+    const [profile, ...together] = group;
     // The profile cookie outlives a session, so picking a profile isn't the only time to catch up
     // with the media server: refresh a stale watch history in the background whenever the app opens.
-    for (const row of [profile, ...together]) {
-      if (!row) continue;
+    for (const row of group) {
       syncServerState(store, row, req.log).catch((err) => req.log.warn({ err }, 'media server state sync failed'));
     }
     const admin = isAdmin(req, store);
@@ -32,6 +32,7 @@ export const statusRoutes: RouteModule = (app, { store, library }) => {
       profile: profile ? profileFor(store, profile) : null,
       together: together.map((r) => profileFor(store, r)),
       library: { movies: store.movies().length, lastSync: sync.at, syncing: library.syncing, lastError },
+      history: historyOf(store, group),
       turnover: togetherUntil(Date.now()),
     };
   });

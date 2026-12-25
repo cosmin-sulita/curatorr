@@ -1,4 +1,4 @@
-import type { ServerSyncResult } from '@curatorr/shared';
+import type { AppStatus, ServerSyncResult } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProfileRow, StoredMovie, Store } from '../store.js';
 import { applyToJellyfin, importJellyfinUsers, jellyfinStateReader, revertInJellyfin } from './jellyfin.js';
@@ -7,8 +7,24 @@ import { importHomeUsers, plexStateReader } from './profiles.js';
 
 /** A profile's watch history and watchlist read from the media server this recently are fresh enough. */
 const SERVER_STATE_TTL_MS = 10 * 60 * 1000;
-/** Reads under way, per store and profile, so status refetches and a profile pick share one. */
-const reading = new WeakMap<Store, Map<number, Promise<void>>>();
+/** After a library sync, this many profiles are read at a time: each is a listing of the whole library. */
+const READERS = 2;
+
+/**
+ * Per store and profile: the read under way, so status refetches and a profile pick share one, and when one last
+ * changed what the profile picks from.
+ */
+interface Reads {
+  pending: Map<number, Promise<void>>;
+  changedAt: Map<number, number>;
+}
+const allReads = new WeakMap<Store, Reads>();
+
+function readsOf(store: Store): Reads {
+  let reads = allReads.get(store);
+  if (!reads) allReads.set(store, (reads = { pending: new Map(), changedAt: new Map() }));
+  return reads;
+}
 
 /**
  * What happened on the media server after a mark:
@@ -54,14 +70,43 @@ export async function syncServerState(
   if (!read) return;
   if (!force && row.watched_synced_at && Date.now() - row.watched_synced_at < SERVER_STATE_TTL_MS) return;
 
-  let pending = reading.get(store);
-  if (!pending) reading.set(store, (pending = new Map()));
+  const { pending } = readsOf(store);
   let sync = pending.get(row.id);
   if (!sync) {
     sync = readAndFollow(store, row, log, read).finally(() => pending.delete(row.id));
     pending.set(row.id, sync);
   }
   await sync;
+}
+
+/**
+ * Reads every visible profile again, after a library sync: what arrived is only offered to those whose list has it,
+ * and what was watched on the TV is known before anyone opens the app.
+ */
+export async function syncEveryone(store: Store, log: FastifyBaseLogger) {
+  const rows = store.profileRows();
+  const reader = async () => {
+    for (let row = rows.shift(); row; row = rows.shift()) {
+      await syncServerState(store, row, log, { force: true }).catch((err) => log.warn({ err }, 'media server state sync failed'));
+    }
+  };
+  await Promise.all(Array.from({ length: READERS }, reader));
+}
+
+/** For the app, which shows picks from before a read that's still under way: when to ask for them again. */
+export function historyOf(store: Store, rows: ProfileRow[]): AppStatus['history'] {
+  const { pending, changedAt } = readsOf(store);
+  return {
+    changedAt: rows.reduce<number | null>((last, r) => Math.max(last ?? 0, changedAt.get(r.id) ?? 0) || null, null),
+    reading: rows.some((r) => pending.has(r.id)),
+  };
+}
+
+/** What a read can change of what a profile picks from, to compare before and after. */
+function pickedFrom(store: Store, id: number): string {
+  const row = store.profileRow(id);
+  const available = row && store.availableMovies(row);
+  return JSON.stringify([store.watchHistory(id), [...store.watchlistIds(id)].sort(), available && [...available]]);
 }
 
 async function readAndFollow(
@@ -72,7 +117,9 @@ async function readAndFollow(
 ) {
   // Before the server is asked: a movie Curatorr adds while the answer is on its way wasn't taken off there.
   const before = store.watchlistIds(row.id);
+  const pickedBefore = pickedFrom(store, row.id);
   const watchlist = await read();
+  if (pickedFrom(store, row.id) !== pickedBefore) readsOf(store).changedAt.set(row.id, Date.now());
   // While marks update the server, its watchlist and Curatorr's are one, so what was taken off there goes here too.
   if (!watchlist || !store.get('app').syncToServer) return;
   const removed = store.followWatchlistRemovals(row.id, before, watchlist);

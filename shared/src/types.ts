@@ -209,6 +209,11 @@ export interface AppStatus {
   together: Profile[];
   library: { movies: number; lastSync: number | null; syncing: boolean; lastError: string | null };
   /**
+   * The media server reads of who's watching: whether one is under way, and when one last changed what they pick from
+   * (watched, their watchlist, what they can open). Null when none has since Curatorr started.
+   */
+  history: { changedAt: number | null; reading: boolean };
+  /**
    * When tonight's picks end: the next 4 am turnover, by the server's clock and time zone, when picks reshuffle and
    * groups end. The app goes by this rather than the phone's own 4 am, which may be in another time zone.
    */

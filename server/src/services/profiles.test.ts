@@ -403,8 +403,11 @@ describe('Plex Home profiles', () => {
 
     it("shows a managed account without limits everything Plex does, and doesn't call it limited", async () => {
       // `restricted` only says the account is managed.
-      const { app, id, titles, label } = await synced({ restricted: true, restrictionProfile: '' });
-      expect(await label()).toBe('little_kid'); // The strictest guess, until Plex has told what the Kid can open.
+      const { app, store, id, titles, label } = await synced({ restricted: true, restrictionProfile: '' });
+      expect(await label()).toBeNull();
+      // The strictest guess, until Plex has told what the Kid can open.
+      store.db.prepare('UPDATE profiles SET watched_synced_at = NULL, available_at = NULL').run();
+      expect(await label()).toBe('little_kid');
       const picked = await select(app, id);
       expect(picked.json().restrictionProfile).toBeNull();
       const cookie = cookiesOf(picked);
