@@ -66,7 +66,7 @@ function latestByKind(feedback: FeedbackEvent[], kind: FeedbackEvent['kind']) {
 export interface ProfileSignals {
   /** When each movie was last skipped, and how many times in the last 90 days. */
   skips: Map<number, { last: number; count: number }>;
-  /** On how many earlier evenings of the last month each movie was shown. */
+  /** On how many earlier evenings of the last month each movie was shown, and not started. */
   shownEvenings: Map<number, number>;
   wanted: Set<number>;
   requested: Set<number>;
@@ -76,15 +76,18 @@ export interface ProfileSignals {
 export function profileSignals(feedback: FeedbackEvent[], opts: RankOptions): ProfileSignals {
   const skips = new Map<number, { last: number; count: number }>();
   const shownDays = new Map<number, Set<string>>();
+  const played = new Set(feedback.flatMap((e) => (e.kind === 'accepted' ? [`${e.movieId}|${pickingDay(e.createdAt)}`] : [])));
   for (const e of feedback) {
     const age = opts.now - e.createdAt;
     if (e.kind === 'skipped' && age < SKIP_MEMORY) {
       const s = skips.get(e.movieId);
       skips.set(e.movieId, { last: Math.max(s?.last ?? 0, e.createdAt), count: (s?.count ?? 0) + 1 });
     } else if (e.kind === 'shown' && age > SHOWN_GRACE && age < SHOWN_WINDOW) {
-      // Shown twice in one evening is still one evening.
+      // Shown twice in one evening is still one evening, and an evening it was started isn't one it was passed over.
+      const day = pickingDay(e.createdAt);
+      if (played.has(`${e.movieId}|${day}`)) continue;
       const days = shownDays.get(e.movieId) ?? new Set<string>();
-      days.add(pickingDay(e.createdAt));
+      days.add(day);
       shownDays.set(e.movieId, days);
     }
   }

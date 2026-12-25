@@ -149,6 +149,20 @@ describe('rankMovies', () => {
     }
   });
 
+  it("doesn't count an evening it was started as one it was passed over", () => {
+    vi.stubEnv('TZ', 'UTC');
+    try {
+      const a = movie({ ratings: { rt: 90 } });
+      const fresh = rank([a])[0]!.score;
+      const did = (kind: FeedbackEvent['kind'], daysAgo: number): FeedbackEvent => ({ movieId: a.id, kind, createdAt: NOW - daysAgo * DAY });
+      expect(rank([a], {}, [did('shown', 1), did('accepted', 1 - 1 / 24)])[0]!.score).toBeCloseTo(fresh, 5);
+      // Another evening it was only shown still counts.
+      expect(rank([a], {}, [did('shown', 1), did('accepted', 1), did('shown', 2)])[0]!.score).toBeCloseTo(fresh - 4, 5);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('lets a strong pick passed over evening after evening fall below weaker ones', () => {
     // Rated 75 and 55: twenty points apart, more than a penalty with a ceiling would ever close.
     const strong = movie({ ratings: { rt: 100 } });

@@ -76,6 +76,8 @@ export function tasteProfile(
   const since = dayStart(now);
   const vector: Signature = new Map();
   const watched: { entry: IndexEntry; weight: number }[] = [];
+  /** Each movie's own part of the vector. One started but not finished can still be picked, and so be compared. */
+  const own = new Map<number, number>();
   for (const e of events) {
     if (e.at != null && e.at >= since) continue;
     const entry = index.get(e.movieId);
@@ -84,6 +86,7 @@ export function tasteProfile(
     const weight = e.weight * 0.5 ** (ageDays / HALF_LIFE_DAYS);
     for (const [feature, w] of entry.sig) vector.set(feature, (vector.get(feature) ?? 0) + (weight * w) / entry.norm);
     watched.push({ entry, weight });
+    own.set(e.movieId, (own.get(e.movieId) ?? 0) + weight);
   }
   const size = norm(vector);
   return {
@@ -93,7 +96,14 @@ export function tasteProfile(
       // (typicalNorm) measured no better in `npm run eval -- --compare` (2026-10-29: within noise for most questions,
       // a little worse for some, e.g. MRR -0.014 on one profile's Surprise me), so taste compares plain cosines.
       const entry = index.get(m.id);
-      return entry ? cosine(entry.sig, entry.norm, vector, size, 0) : 0;
+      if (!entry) return 0;
+      const like = cosine(entry.sig, entry.norm, vector, size, 0);
+      const weight = own.get(m.id);
+      if (!weight) return like;
+      // A movie is just like itself, so one given up on would climb for having been started. Its own part comes out of
+      // the vector, which leaves its likeness to the rest (the vector's parts are unit long, times their weights).
+      const rest = size ** 2 - 2 * weight * like * size + weight ** 2;
+      return rest > 1e-9 * size ** 2 ? Math.max(0, like * size - weight) / Math.sqrt(rest) : 0;
     },
     because(m) {
       // The taste vector is a sum over watched movies, so the biggest term of the likeness is the

@@ -49,6 +49,23 @@ describe('tasteProfile', () => {
     expect(tasteProfile(seen, events, NOW + DAY).confidence).toBeGreaterThan(0);
   });
 
+  it("doesn't like a movie more for having been started, only what's like it", () => {
+    const seen = Array.from({ length: 5 }, () => zombie());
+    const [started, alike, z] = [romance(), romance(), zombie()];
+    const library = [...seen, started, alike, z];
+    const accepted = { movieId: started.id, kind: 'accepted' as const, createdAt: NOW - DAY };
+    const before = tasteProfile(library, tasteEvents(watchedAt(seen, 10), []), NOW);
+    const after = tasteProfile(library, tasteEvents(watchedAt(seen, 10), [accepted]), NOW);
+    expect(after.affinity(started)).toBeCloseTo(before.affinity(started), 10);
+    expect(after.affinity(alike)).toBeGreaterThan(before.affinity(alike));
+  });
+
+  it("finds nothing like the only movie watched in itself", () => {
+    const [only, z] = [romance(), zombie()];
+    const taste = tasteProfile([only, z], tasteEvents(watchedAt([only], 10), []), NOW);
+    expect(taste.affinity(only)).toBe(0);
+  });
+
   it('explains a pick with the watched movie it resembles most', () => {
     const night = zombie('Night of the Living Dead');
     const notebook = romance('The Notebook');
