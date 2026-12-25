@@ -32,6 +32,7 @@ import {
   signOutEverywhere,
   signOutHere,
   syncNow,
+  turnoverElsewhere,
 } from '../lib/settings';
 import { recentReleases } from '../lib/whatsNew';
 import { ENTERED, ENTRANCE_SPRING, useEntrance } from '../lib/wizard';
@@ -83,7 +84,14 @@ export function SettingsScreen() {
             {status?.profile && <ProfileLists server={status.server} />}
             {!isAdmin && <AdminSignIn server={status?.server ?? null} />}
             {isAdmin && settings.isLoading && <Spinner />}
-            {isAdmin && settings.error && <Notice>{errorMessage(settings.error)}</Notice>}
+            {isAdmin && settings.error && (
+              <div className="flex flex-col items-start gap-3">
+                <Notice>{errorMessage(settings.error)}</Notice>
+                <Button onClick={() => settings.refetch()} loading={settings.isFetching}>
+                  Try again
+                </Button>
+              </div>
+            )}
             {isAdmin && settings.data && (
               <AdminSettings data={settings.data} demo={Boolean(status?.demo)} onPin={setPinFor} />
             )}
@@ -623,9 +631,17 @@ function LibrarySection({ data, demo }: { data: SettingsResponse; demo: boolean 
 function PicksSection({ data, demo }: { data: SettingsResponse; demo: boolean }) {
   const { updateApp } = useSettingsChanges();
   const { name, copy, connected } = serverState(data);
+  const { data: status } = useStatus();
+  const elsewhere = status && turnoverElsewhere(status.turnover);
   return (
     <Section title="Picks">
       <div className="space-y-4">
+        {!demo && elsewhere && (
+          <Notice tone="info">
+            Picks change for the next evening at 4 am by the server's clock, which is {elsewhere.time} here. If that isn't on
+            purpose, set <code className="font-mono text-[13px]">TZ={elsewhere.zone}</code> for the container.
+          </Notice>
+        )}
         <div className="flex items-center justify-between gap-4">
           <span>
             <span className="block font-medium">Include movies already watched</span>

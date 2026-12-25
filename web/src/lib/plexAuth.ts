@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlexPinClaim, PlexPinStarted } from '@curatorr/shared';
-import { api, errorMessage } from './api';
+import { api, ApiError, errorMessage } from './api';
 
 const POLL_MS = 1500;
+/** Polls that may fail in a row: the phone comes back from Plex's window, or plex.tv hiccups, and the next one works. */
+const FAILED_POLLS = 10;
 const TIMEOUT_MS = 5 * 60 * 1000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -43,11 +45,18 @@ export function usePlexSignIn(purpose: 'setup' | 'login', onDone: (account: Plex
       else setManualUrl(pin.authUrl);
 
       const deadline = Date.now() + TIMEOUT_MS;
+      let failed = 0;
       while (Date.now() < deadline) {
         await sleep(POLL_MS);
         if (!current()) return;
-        const res = await api<PlexPinClaim>(`/api/plex/pin/${pin.id}/claim`, { json: { purpose } });
+        const res = await api<PlexPinClaim>(`/api/plex/pin/${pin.id}/claim`, { json: { purpose } }).catch((err) => {
+          // Curatorr's own no (not the owner, or a PIN that expired) stands.
+          if ((err instanceof ApiError && err.status < 500) || ++failed >= FAILED_POLLS) throw err;
+          return null;
+        });
         if (!current()) return;
+        if (!res) continue;
+        failed = 0;
         if (res.status === 'ok') {
           win?.close();
           setWaiting(false);

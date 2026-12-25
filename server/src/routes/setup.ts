@@ -1,4 +1,4 @@
-import type { ImportedProfile, PlexPinClaim, PlexPinStarted, PlexServerOption, ServerLibraries } from '@curatorr/shared';
+import type { ImportedProfile, PlexPinClaim, PlexPinStarted, PlexServerChosen, PlexServerOption } from '@curatorr/shared';
 import { z } from 'zod';
 import { parse, serviceUrl, type RouteModule } from '../context.js';
 import { HttpError, normalizeBaseUrl, savedKeyFor, TIMEOUT } from '../http.js';
@@ -117,24 +117,27 @@ export const setupRoutes: RouteModule = (app, { store, library }) => {
     );
   });
 
-  app.post('/api/setup/plex/server', async (req): Promise<ServerLibraries> => {
+  /** One of the servers above, or an address typed by hand, which comes without a `machineId`. */
+  app.post('/api/setup/plex/server', async (req): Promise<PlexServerChosen> => {
     guard(req);
-    const body = parse(z.object({ machineId: z.string().min(1), url: serviceUrl, name: z.string().optional() }), req.body);
+    const server = z.object({ url: serviceUrl, machineId: z.string().min(1).optional(), name: z.string().optional() });
+    const body = parse(server, req.body);
     const plex = store.get('plex');
     if (!plex.adminToken) throw new HttpError(400, 'Sign in with Plex first');
 
     const client = new PlexServerClient(body.url, plex.clientId, plex.adminToken);
-    const identity = await client.identity();
-    if (identity.machineId !== body.machineId) {
+    const { machineId } = await client.identity();
+    let name = body.name;
+    if (!body.machineId) {
+      const own = (await getServers(plex.clientId, plex.adminToken)).find((s) => s.owned && s.machineId === machineId);
+      if (!own) throw new HttpError(400, "The Plex server at that address isn't one your account owns");
+      name = own.name;
+    } else if (machineId !== body.machineId) {
       throw new HttpError(400, 'That URL points to a different Plex server');
     }
-    store.update('plex', {
-      machineId: body.machineId,
-      serverName: body.name ?? plex.serverName,
-      serverUrl: client.baseUrl,
-    });
+    store.update('plex', { machineId, serverName: name ?? plex.serverName, serverUrl: client.baseUrl });
     const libraries = await client.movieLibraries();
-    return { ok: true, libraries };
+    return { ok: true, libraries, machineId };
   });
 
   app.get('/api/setup/plex/libraries', async (req) => {

@@ -17,8 +17,11 @@ export const RESTRICTION_LABEL: Record<NonNullable<RestrictionProfile>, string> 
   teen: 'Teens',
 };
 
+/** For what went wrong, under the profiles: a household can have more of them than fit on a phone. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
 export function ProfilesScreen() {
-  const { data: profiles, isLoading, error } = useProfiles();
+  const { data: profiles, isLoading, isFetching, error, refetch } = useProfiles();
   const { data: status } = useStatus();
   const select = useSelectProfile();
   const selectTogether = useSelectTogether();
@@ -27,6 +30,13 @@ export function ProfilesScreen() {
   // Watching together: who's ticked, in the order they were. Null while picking one profile.
   const [picked, setPicked] = useState<number[] | null>(null);
   const pending = select.isPending || selectTogether.isPending;
+
+  /** The last failure goes once there's something else on: another choice, or the pad closed. */
+  const forget = () => {
+    if (pending) return;
+    select.reset();
+    selectTogether.reset();
+  };
 
   const askPin = (profile: Profile | undefined, err: ApiError, pin?: string) => {
     if (!profile) return;
@@ -75,16 +85,34 @@ export function ProfilesScreen() {
     );
   };
 
-  const toggle = (id: number) => setPicked((ids) => (ids?.includes(id) ? ids.filter((x) => x !== id) : [...(ids ?? []), id]));
+  const toggle = (id: number) => {
+    forget();
+    setPicked((ids) => (ids?.includes(id) ? ids.filter((x) => x !== id) : [...(ids ?? []), id]));
+  };
   const pickedNames = (picked ?? []).flatMap((id) => profiles?.find((p) => p.id === id)?.name ?? []);
   const startLabel = pickedNames.length >= 2 ? `Start with ${listNames(pickedNames)}` : 'Pick two or more people';
+  const tapped = profiles?.find((p) => p.id === select.variables?.id);
   const failure = [select.error, selectTogether.error].find((e) => e && !(e instanceof ApiError && e.data.needPin));
+  // What went wrong stands next to what was tapped: over Start for a group, under the profiles for one of them.
   const startButtons = (className: string) => (
     <div className={className}>
+      {failure && !pinFor && (
+        <div className="w-full max-md:mb-2">
+          <Notice>{errorMessage(failure)}</Notice>
+        </div>
+      )}
       <Button variant="primary" size="lg" className="w-full md:w-auto" disabled={pickedNames.length < 2} loading={selectTogether.isPending} onClick={() => start()}>
-        {startLabel}
+        {failure ? 'Try again' : startLabel}
       </Button>
-      <Button variant="ghost" size="lg" className="w-full md:w-auto" onClick={() => setPicked(null)}>
+      <Button
+        variant="ghost"
+        size="lg"
+        className="w-full md:w-auto"
+        onClick={() => {
+          setPicked(null);
+          forget();
+        }}
+      >
         Cancel
       </Button>
     </div>
@@ -102,9 +130,12 @@ export function ProfilesScreen() {
           </p>
 
           {isLoading && <Spinner className="mt-16 size-8" />}
-          {error && (
-            <div className="mt-10">
+          {error && !profiles && (
+            <div className="mt-10 flex flex-col items-center gap-4">
               <Notice>{errorMessage(error)}</Notice>
+              <Button onClick={() => refetch()} loading={isFetching}>
+                Try again
+              </Button>
             </div>
           )}
           {profiles && profiles.length === 0 && (
@@ -166,22 +197,27 @@ export function ProfilesScreen() {
             })}
           </ul>
 
+          {!picked && failure && !pinFor && (
+            <div ref={intoView} className="mt-8 flex max-w-md flex-col items-center gap-3">
+              <Notice>{errorMessage(failure)}</Notice>
+              {tapped && <Button onClick={() => choose(tapped)}>Try again</Button>}
+            </div>
+          )}
+
           {/* Watching together: the device's own profile starts ticked. */}
           {!picked && (profiles?.length ?? 0) >= 2 && (
             <Button
               className="mt-12"
-              onClick={() => setPicked(status?.profile && profiles?.some((p) => p.id === status.profile!.id) ? [status.profile.id] : [])}
+              onClick={() => {
+                forget();
+                setPicked(status?.profile && profiles?.some((p) => p.id === status.profile!.id) ? [status.profile.id] : []);
+              }}
             >
               <Users className="size-4" /> Watching together
             </Button>
           )}
-          {picked && startButtons('mt-12 hidden gap-3 md:flex')}
+          {picked && startButtons('mt-12 hidden flex-wrap justify-center gap-3 md:flex')}
 
-          {failure && !pinFor && (
-            <div className="mt-8 max-w-md">
-              <Notice>{errorMessage(failure)}</Notice>
-            </div>
-          )}
           {/* This screen has no Settings button in its header, and picking someone can depend on what's in there: the
               owner signing in with Plex again, say. */}
           {!picked && (
@@ -213,8 +249,7 @@ export function ProfilesScreen() {
               setPinFor(null);
               setPinError(null);
               // What the pad said goes with it.
-              select.reset();
-              selectTogether.reset();
+              forget();
             }}
             onSubmit={(pin) => (picked ? start({ id: pinFor.id, pin }) : choose(pinFor, pin))}
           />

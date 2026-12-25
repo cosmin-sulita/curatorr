@@ -4,6 +4,7 @@ import type {
   AppStatus,
   ImportedProfile,
   MediaServer,
+  PlexServerChosen,
   PlexServerOption,
   ServerLibraries,
   SettingsResponse,
@@ -24,6 +25,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const syncOverdue = (s: AppStatus | undefined, now = Date.now()) =>
   Boolean(s?.isAdmin && s.setupComplete && s.library.lastError && now - (s.library.lastSync ?? 0) > DAY_MS);
+
+/**
+ * When the evening turns over here, if it isn't at 4 am: the server's clock is set to another time zone (the sample
+ * compose file says TZ=Etc/UTC), so tonight's picks could change halfway through the evening. Null when they agree.
+ */
+export function turnoverElsewhere(turnover: number, zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone });
+  const { hour, minute, dayPeriod } = Object.fromEntries(parts.formatToParts(turnover).map((p) => [p.type, p.value]));
+  const time = `${hour}${minute === '00' ? '' : `:${minute}`} ${dayPeriod?.toLowerCase()}`;
+  return time === '4 am' ? null : { time, zone };
+}
 
 /** A new address for Radarr's webhook; the old one stops working. */
 export const renewWebhook = () => api('/api/settings/webhook', { json: {} });
@@ -54,8 +66,9 @@ export const signOutEverywhere = () => api('/api/settings/sign-out-everywhere', 
 
 /** The Plex servers the signed-in owner can use. Trying each of their addresses takes a while. */
 export const plexServers = () => api<PlexServerOption[]>('/api/setup/plex/servers', { timeout: 60_000 });
-export const choosePlexServer = (server: { machineId: string; url: string; name: string }) =>
-  api<ServerLibraries>('/api/setup/plex/server', { json: server });
+/** An address typed by hand comes on its own: Curatorr finds out which of the owner's servers it is. */
+export const choosePlexServer = (server: { url: string; machineId?: string; name?: string }) =>
+  api<PlexServerChosen>('/api/setup/plex/server', { json: server });
 export const savePlexLibraries = (sectionIds: string[]) => api('/api/setup/plex/libraries', { json: { sectionIds } });
 
 /** Connects Jellyfin as an administrator: no password keeps the sign-in made at the same address. */

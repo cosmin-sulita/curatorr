@@ -122,8 +122,24 @@ describe('setup', () => {
     expect(tokensSeen).toEqual([]);
     expect(store.get('plex').serverUrl).toBeNull();
 
-    expect((await choose('elsewhere')).json()).toEqual({ ok: true, libraries: [] });
+    expect((await choose('elsewhere')).json()).toEqual({ ok: true, libraries: [], machineId: 'elsewhere' });
     expect(tokensSeen).toEqual(['owner-token']);
+  });
+
+  it("finds out which of the owner's servers a typed address is", async () => {
+    const { app, store } = await freshInstall();
+    const cookie = cookieOf(await claim(app, 1));
+    const type = () => app.inject({ method: 'POST', url: '/api/setup/plex/server', headers: { cookie }, payload: { url: base } });
+
+    listed = 'mine';
+    const stranger = await type();
+    expect(stranger.statusCode).toBe(400);
+    expect(stranger.json().error).toBe("The Plex server at that address isn't one your account owns");
+    expect(tokensSeen).toEqual([]);
+
+    listed = 'elsewhere';
+    expect((await type()).json()).toEqual({ ok: true, libraries: [], machineId: 'elsewhere' });
+    expect(store.get('plex')).toMatchObject({ machineId: 'elsewhere', serverName: 'Home', serverUrl: base });
   });
 
   it('offers the addresses where their own server answers, without giving them the token', async () => {

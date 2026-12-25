@@ -1,7 +1,7 @@
 import type { AppStatus, SettingsProfile, SettingsResponse } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
 import { sized } from './pictures';
-import { resumeAt, syncOverdue } from './settings';
+import { resumeAt, syncOverdue, turnoverElsewhere } from './settings';
 
 const profile = (serverUser: boolean) => ({ serverUser }) as SettingsProfile;
 const settings = (over: Partial<SettingsResponse>) =>
@@ -47,6 +47,22 @@ describe('when Settings points an administrator at a failing sync', () => {
     expect(syncOverdue(status({ lastError: null }), now)).toBe(false);
     expect(syncOverdue(status({}, false), now)).toBe(false);
     expect(syncOverdue(undefined, now)).toBe(false);
+  });
+});
+
+describe('when the server keeps another time', () => {
+  // 4 am in Greenwich, as with the TZ=Etc/UTC of the sample compose file.
+  const turnover = Date.UTC(2026, 0, 15, 4);
+
+  it('says when the evening ends here', () => {
+    expect(turnoverElsewhere(turnover, 'Europe/Berlin')).toEqual({ time: '5 am', zone: 'Europe/Berlin' });
+    expect(turnoverElsewhere(turnover, 'America/Los_Angeles')?.time).toBe('8 pm');
+    expect(turnoverElsewhere(turnover, 'Asia/Kolkata')?.time).toBe('9:30 am');
+  });
+
+  it('says nothing where it is 4 am here too, whatever the zone is called', () => {
+    expect(turnoverElsewhere(turnover, 'Europe/London')).toBeNull();
+    expect(turnoverElsewhere(turnover, 'UTC')).toBeNull();
   });
 });
 

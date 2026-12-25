@@ -321,6 +321,11 @@ export interface ServerLibraries {
   libraries: ServerLibrary[];
 }
 
+/** POST /api/setup/plex/server: its libraries, and which server it is, which an address typed by hand doesn't say. */
+export interface PlexServerChosen extends ServerLibraries {
+  machineId: string;
+}
+
 /** GET /api/setup/plex/servers: a Plex server the owner can use, and how each of its addresses answered. */
 export interface PlexServerOption {
   name: string;

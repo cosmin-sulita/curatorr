@@ -112,12 +112,13 @@ function ServerPicker({
   const selected =
     choice ?? (firstOk ? { machineId: firstOk.server.machineId, url: firstOk.url, name: firstOk.server.name } : null);
 
+  const typed = manual.trim();
   const save = () => {
-    const target = manual.trim() && selected ? { ...selected, url: manual.trim() } : selected;
+    const target = typed ? { url: typed } : selected;
     if (!target) return;
     void run(async () => {
       const res = await choosePlexServer(target);
-      onPicked(res.libraries, target.machineId);
+      onPicked(res.libraries, res.machineId);
     });
   };
 
@@ -132,7 +133,14 @@ function ServerPicker({
     return (
       <div className="space-y-3">
         <Notice>{errorMessage(servers.error)}</Notice>
-        <Button onClick={onSignInAgain}>Sign in again</Button>
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={() => servers.refetch()} loading={servers.isFetching}>
+            Try again
+          </Button>
+          <Button variant="ghost" onClick={onSignInAgain}>
+            Sign in again
+          </Button>
+        </div>
       </div>
     );
   }
@@ -147,7 +155,11 @@ function ServerPicker({
 
   return (
     <div className="space-y-5">
-      <p className="text-muted">Choose the server Curatorr should read from. Addresses that answered are marked.</p>
+      <p className="text-muted">
+        {firstOk
+          ? 'Choose the server Curatorr should read from. Addresses that answered are marked.'
+          : 'None of these addresses answered Curatorr. Enter one that it can reach.'}
+      </p>
       {servers.data.map((s) => (
         // A fieldset is as wide as its longest line unless told otherwise: without min-w-0, a plex.direct address
         // pushes it past the card on a phone instead of being shortened.
@@ -199,7 +211,7 @@ function ServerPicker({
         />
       </Field>
       {error && <Notice>{error}</Notice>}
-      <Button variant="primary" size="lg" onClick={save} loading={saving} disabled={!selected}>
+      <Button variant="primary" size="lg" onClick={save} loading={saving} disabled={!selected && !typed}>
         Use this server
       </Button>
     </div>

@@ -153,7 +153,7 @@ Everything is set in the web UI. A few environment variables exist for special c
 | `HOST` | `0.0.0.0` | Address the server listens on |
 | `CONFIG_DIR` | `/config` | Where the SQLite database lives |
 | `PUID` / `PGID` | `1000` | User the app runs as |
-| `TZ` | `UTC` | Time zone |
+| `TZ` | `UTC` | Your time zone: picks change for the next evening at 4 am in it |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `CURATORR_DEMO` | unset | `1` runs a demo library with no Radarr, Plex or Jellyfin |
 
