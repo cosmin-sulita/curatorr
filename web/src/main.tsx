@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/Toast';
 import { isNetworkError, isTimeout, keys, loadFirstScreen, whenSignedOut } from './lib/api';
 import { startUpdateChecks } from './lib/appUpdate';
@@ -43,12 +44,14 @@ refreshOnReturn(queryClient);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion="user">
-        <ToastProvider>
-          <App />
-        </ToastProvider>
-      </MotionConfig>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <MotionConfig reducedMotion="user">
+          <ToastProvider>
+            <App />
+          </ToastProvider>
+        </MotionConfig>
+      </QueryClientProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

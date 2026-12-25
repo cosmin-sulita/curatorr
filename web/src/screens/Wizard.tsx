@@ -81,7 +81,8 @@ export function WizardScreen({ step, search }: { step: WizardStep; search: URLSe
   const chooseAny = () => (step === 'genre' ? go(NO_PREFERENCE, anyUrl, requestSurprise) : choose(NO_PREFERENCE));
   const genreLabel = criteria.genre && criteria.genre !== NO_PREFERENCE ? genreById.get(criteria.genre)?.label : null;
 
-  if (error) {
+  // A refresh that failed leaves the question from before it on screen.
+  if (error && !data) {
     return (
       <Shell>
         <CenteredState title="Couldn't load the questions">

@@ -90,18 +90,21 @@ export async function api<T>(
   } catch (err) {
     throw signal?.aborted ? timedOut() : err;
   }
-  let data: Record<string, unknown>;
+  let data: Record<string, unknown> | null;
   try {
     data = (await res.json()) as Record<string, unknown>;
   } catch {
-    // An answer cut off by the timeout isn't an empty one.
+    // An answer cut off by the timeout isn't somebody else's.
     if (signal?.aborted) throw timedOut();
-    data = {};
+    // Curatorr always answers in JSON: this is a proxy's own page, say. Taken for an answer, it would show an empty app.
+    data = null;
   }
   if (!res.ok) {
-    if (data.needProfile || data.needSetup) signedOut();
-    throw new ApiError(res.status, String(data.error ?? res.statusText), data);
+    if (data?.needProfile || data?.needSetup) signedOut();
+    const message = data?.error ?? `Curatorr isn't answering right now (error ${res.status}).`;
+    throw new ApiError(res.status, String(message), data ?? {});
   }
+  if (data === null) throw new ApiError(res.status, "Something else answered in Curatorr's place, like a proxy's sign-in page.");
   return data as T;
 }
 

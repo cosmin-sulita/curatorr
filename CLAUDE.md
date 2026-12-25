@@ -12,7 +12,7 @@ Requires Node 22.13+, for the built-in `node:sqlite`. Docker runs Node 26, and C
 npm install
 npm run dev:demo     # API on :7979 with a seeded demo library + Vite UI on :5173 (proxies /api)
 npm run dev          # same against real Radarr and Plex or Jellyfin; first start runs setup
-npm test             # vitest: shared/, server/, and the pure modules in web/src/lib/
+npm test             # vitest: shared/, server/, and the modules in web/src/lib/ that load without a browser
 npx vitest run shared/src/scoring.test.ts -t "penalises movies skipped"   # one file / one test
 npm run typecheck    # tsc on shared, server, web and web's Node config files in turn, then on the tests (tsconfig.test.json)
 npm run build        # web/dist (Vite + PWA) then server/dist (esbuild bundle)
@@ -27,7 +27,7 @@ npm run icons        # regenerates the committed PWA icons from web/public/logo.
 - **Built app:** run `CURATORR_DEMO=1 CONFIG_DIR=<tmp dir> PORT=7979 node --disable-warning=ExperimentalWarning server/dist/index.js`. The server serves `web/dist` and falls back to `index.html` for SPA routes.
 - **Demo mode:** seeds `curatorr-demo.db` with about 95 movies and three profiles: Alex (owner, has started Back to the Future), Sam, and Kids (older_kid). A few files arrive days before each start (Alex's two requests reached Radarr a month earlier), and seeded watches are a week apart. In demo mode everyone counts as admin and no profile has a PIN.
 - **Install scripts:** npm skips dependencies' install scripts unless `allowScripts` in the root `package.json` allows them. esbuild's is denied on purpose (it works without it). Approve a new one only after reviewing it, with `npm install-scripts approve <pkg>`.
-- **Not configured:** there's no linter, no formatter, and no tests of web's screens (only of the pure modules in `web/src/lib`: `criteria`, `format`, `marks`, `pictures`, `settings`, `url`, which must stay free of side effects at import). Match the surrounding style: 2-space indent, single quotes, lines up to about 120 characters, and sparse, explanatory comments.
+- **Not configured:** there's no linter, no formatter, and no tests of web's screens (only of the modules in `web/src/lib` that load without a browser: `api`, `criteria`, `format`, `marks`, `pictures`, `settings`, `url`, which must stay free of side effects at import). Match the surrounding style: 2-space indent, single quotes, lines up to about 120 characters, and sparse, explanatory comments.
 - **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and `develop` and on pull requests:
   - the typecheck, the tests (also in New Zealand's time zone) and the build, on Node 26 and 22.13;
   - the changelog check, and on `main` the release (see below);
@@ -137,6 +137,7 @@ An npm workspace in three parts. `@curatorr/shared` is consumed as TypeScript so
   - **Launch:** the app stays on its launch screen until the first screen has what it shows: the first question with the "Something like…" posters, or "Who's watching?" with the profiles (`useOpening` in `App.tsx`). That screen's data loads alongside `/api/status` (`loadFirstScreen` in `lib/api.ts`, going by whether this device had a profile last time), and the launch screen's spinner only comes after half a second.
     - **The logo** stays put from tapping the icon to the first screen: the iPhone startup images (`web/scripts/splash.mjs`, run by `npm run icons`), `index.html`'s own markup and `Launch` all draw it 96 points wide in the middle. The images' media queries leave out `device-height`, which iOS 27 measures wrongly (WebKit bug 326500).
     - **Unreachable:** reads give up after 15 s and the status at launch after 6 s (`api()` in `lib/api.ts`), so away from home the app says "Can't reach Curatorr" instead of loading forever, and keeps trying every 10 s and on coming back (`useOffline` in `App.tsx`).
+    - **Failed refreshes:** a question or a pick already on screen stays there when fetching it again fails; the error only shows where there's nothing else to show. An answer that isn't JSON (a proxy's own page) is an error, never an empty one (`api()`). A screen that breaks shows `ErrorBoundary`'s Reload and Start over, since an installed app has no reload button.
   - **Coming back:** `lib/resume.ts` starts over at the first question when the app returns after the 4 am turnover (the server's, which `/api/status` gives as `turnover`, not the phone's own), and fetches the questions and picks on screen again after 30 minutes away.
   - The service worker caches the app shell and pictures: TMDB's and Radarr's (`/api/image`, and the demo's `/api/demo/art`) cache-first, Plex avatars stale-while-revalidate. Every other `/api/*` request is network-only.
   - TMDB pictures load with CORS everywhere (`CROSS_ORIGIN` in `components/ui.tsx`), so the service worker keeps them at their real size in `tmdb-pictures`, enough for a whole library. A new way of loading one must do the same, or the picture downloads twice.

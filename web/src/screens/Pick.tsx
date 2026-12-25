@@ -7,6 +7,7 @@ import { ForWhom, type ForWhomKind } from '../components/ForWhom';
 import { PosterMenu, type MenuAction } from '../components/PosterMenu';
 import { PosterShuffle } from '../components/PosterShuffle';
 import { CenteredState, Shell } from '../components/Shell';
+import { useToast } from '../components/Toast';
 import { Button, Img, Notice, Spinner, warmImages } from '../components/ui';
 import {
   errorMessage,
@@ -69,6 +70,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
   const chosen = useRef<MenuAction | null>(null);
   const hold = useLongPress();
   const { go } = useAdvance();
+  const toast = useToast();
   const shown = useRef(new Set<number>());
   const [swiped, setSwiped] = useState(hasSwiped);
 
@@ -137,7 +139,8 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
     );
   }
 
-  if (error) {
+  // A refresh that failed leaves the picks from before it on screen.
+  if (error && !data) {
     return (
       <Shell>
         <CenteredState title="Couldn't find a pick">
@@ -156,7 +159,9 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
         likeTitle={data?.like?.title}
         shortcut={Boolean(shelf)}
         // Skips only demote a movie, so a fresh list brings them back, or the next best ones.
-        lookAgain={() => refetch().then((r) => queue.reset(r.data?.picks ?? []))}
+        lookAgain={() =>
+          refetch().then((r) => (r.isError ? toast({ message: errorMessage(r.error) }) : queue.reset(r.data?.picks ?? [])))
+        }
         looking={isFetching}
       />
     );
