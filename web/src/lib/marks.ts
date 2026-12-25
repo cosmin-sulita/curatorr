@@ -7,6 +7,12 @@ import { listNames, serverCopy, serverName } from './format';
 /** What a pick's buttons do with it. `later` is the Watchlist button's internal name. */
 export type Decline = 'skipped' | 'later' | 'seen' | 'never';
 
+/** The picks with `pick` back at place `at` (Undo, or a mark that failed). A fresh list may have the movie already. */
+export function putBackAt(picks: Pick[], pick: Pick, at: number): Pick[] {
+  const others = picks.filter((p) => p.movie.id !== pick.movie.id);
+  return [...others.slice(0, at), pick, ...others.slice(at)];
+}
+
 /** Toast after a mark, depending on what happened on the media server. Watching together, it names `who`. */
 export function markMessage(
   kind: Decline,

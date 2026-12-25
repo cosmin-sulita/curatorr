@@ -12,7 +12,6 @@ const ACTION_LABEL: Record<ToastAction['kind'], string> = { undo: 'Undo' };
 interface ToastInput {
   message: string;
   action?: ToastAction;
-  duration?: number;
 }
 
 interface ToastState extends ToastInput {
@@ -22,6 +21,10 @@ interface ToastState extends ToastInput {
 const ToastContext = createContext<(t: ToastInput) => void>(() => {});
 
 export const useToast = () => useContext(ToastContext);
+
+/** How long a toast stays, and a little longer with something to decide. */
+const SHOWS_MS = 5000;
+const SHOWS_ACTION_MS = 6000;
 
 /** Back from hovering or focusing a toast, it stays at least this long, so it doesn't vanish as the pointer leaves. */
 const AFTER_PAUSE_MS = 2000;
@@ -45,7 +48,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const id = ++counter.current;
       holds.current.clear();
       setToast({ ...t, id });
-      run(id, t.duration ?? 5000);
+      run(id, t.action ? SHOWS_ACTION_MS : SHOWS_MS);
     },
     [run],
   );

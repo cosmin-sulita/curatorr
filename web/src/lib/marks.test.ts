@@ -1,6 +1,6 @@
 import type { Pick, Profile } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
-import { isMarkList, markMessage, stillMarkedMessage, unwatchlistMessage, withWatchlist } from './marks';
+import { isMarkList, markMessage, putBackAt, stillMarkedMessage, unwatchlistMessage, withWatchlist } from './marks';
 
 const person = (id: number, name: string): Profile => ({
   id,
@@ -10,6 +10,22 @@ const person = (id: number, name: string): Profile => ({
   restrictionProfile: null,
   pinProtected: false,
   linked: true,
+});
+
+describe('putting a pick back', () => {
+  const pick = (id: number) => ({ movie: { id } }) as Pick;
+  const ids = (picks: Pick[]) => picks.map((p) => p.movie.id);
+
+  it('goes where it was', () => {
+    expect(ids(putBackAt([pick(2), pick(3)], pick(1), 0))).toEqual([1, 2, 3]);
+    expect(ids(putBackAt([pick(1), pick(3)], pick(2), 1))).toEqual([1, 2, 3]);
+    expect(ids(putBackAt([], pick(1), 0))).toEqual([1]);
+  });
+
+  it('never shows a movie twice, when a fresh list has it again', () => {
+    // Not tonight, then "Look again" (or a refresh) brings the movie back lower down, then Undo.
+    expect(ids(putBackAt([pick(2), pick(3), pick(1)], pick(1), 0))).toEqual([1, 2, 3]);
+  });
 });
 
 describe('what a mark says', () => {

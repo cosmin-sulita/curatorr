@@ -1,6 +1,6 @@
 import type { AppStatus, Pick } from '@curatorr/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import type { MouseEvent } from 'react';
+import { useRef, type MouseEvent } from 'react';
 import type { ForWhomKind } from '../../components/ForWhom';
 import { useToast, type ToastAction } from '../../components/Toast';
 import { errorMessage, refreshQuestions, removeFromWatchlist, sendFeedback, undoAll } from '../../lib/api';
@@ -8,6 +8,9 @@ import { fallBackIfStillHere, serverName, vibrate, type WatchLink } from '../../
 import { markMessage, stillMarkedMessage, unwatchlistMessage, withWatchlist, type Decline } from '../../lib/marks';
 import { justArrived } from '../../lib/router';
 import type { PickQueue } from './usePickQueue';
+
+/** After one of the pick's buttons, the others wait this long: the next pick is under the finger at once. */
+const DOUBLE_TAP_MS = 300;
 
 /**
  * What a pick's buttons do: each mark takes effect on screen at once, is saved, says how it went in a toast with Undo,
@@ -30,15 +33,20 @@ export function usePickActions({
   const name = serverName(status?.server);
   const server = status?.server ?? null;
 
-  // The actions ignore the second tap of a double tap that opened this screen (the bar sits where answers were).
+  // The actions ignore the second tap of a double tap, whether it opened this screen (the bar sits where answers were)
+  // or marked the pick before this one.
+  const acted = useRef(-Infinity);
+  const doubleTap = () => justArrived() || performance.now() - acted.current < DOUBLE_TAP_MS;
+
   // `target`: a pick from "Other good picks", marked from its poster's menu; otherwise the pick on screen.
   const decline = (kind: Decline, profileIds?: number[], target?: Pick) => {
     const pick = target ?? queue.current;
-    if (!pick || justArrived()) return;
+    if (!pick || doubleTap()) return;
     if (together && kind !== 'skipped' && !profileIds) {
       ask(kind, pick);
       return;
     }
+    acted.current = performance.now();
     const who = profileIds?.flatMap((id) => people.find((p) => p.id === id)?.name ?? []);
     vibrate();
     // Undo puts it back where it was.
@@ -68,7 +76,6 @@ export function usePickActions({
         refresh();
         toast({
           message: markMessage(kind, pick.movie.title, result, server, who),
-          duration: kind === 'skipped' ? 3000 : undefined,
           action: undo(ids),
         });
       })
@@ -82,11 +89,12 @@ export function usePickActions({
   // Takes the pick off the watchlist (watching together, off the watchlists the sheet names). It stays on screen.
   const unwatchlist = (profileIds?: number[], target?: Pick) => {
     const pick = target ?? queue.current;
-    if (!pick || justArrived()) return;
+    if (!pick || doubleTap()) return;
     if (together && !profileIds) {
       ask('unwatchlist', pick);
       return;
     }
+    acted.current = performance.now();
     const targets = profileIds ?? people.map((p) => p.id);
     const names = (ids: number[]) => people.filter((p) => ids.includes(p.id)).map((p) => p.name);
     vibrate();
@@ -129,7 +137,7 @@ export function usePickActions({
 
   // The tap on the link itself does the navigation; this only records it (and handles demo mode).
   const watch = (e: MouseEvent<HTMLAnchorElement>, link: WatchLink) => {
-    if (justArrived()) {
+    if (doubleTap()) {
       e.preventDefault();
       return;
     }

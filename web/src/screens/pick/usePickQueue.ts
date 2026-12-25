@@ -1,5 +1,6 @@
 import type { Pick } from '@curatorr/shared';
 import { useEffect, useRef, useState } from 'react';
+import { putBackAt } from '../../lib/marks';
 
 /**
  * The picks on screen, in order: the first is the pick, the rest "Other good picks". It's the screen's own list once
@@ -23,7 +24,7 @@ export function usePickQueue(picks: Pick[] | undefined) {
       setQueue((q) => q?.filter((p) => p.movie.id !== pick.movie.id) ?? null);
       return () => {
         if (at === 0) restored.current = true;
-        setQueue((q) => (q ? [...q.slice(0, at), pick, ...q.slice(at)] : [pick]));
+        setQueue((q) => putBackAt(q ?? [], pick, at));
       };
     },
     /** Shows `pick` in place of the one for the same movie. */
@@ -32,7 +33,7 @@ export function usePickQueue(picks: Pick[] | undefined) {
     },
     /** A pick from "Other good picks" becomes the pick, and the pick takes its place at the end. */
     bringForward(pick: Pick) {
-      setQueue((q) => (q && q[0] ? [pick, ...q.slice(1).filter((p) => p !== pick), q[0]] : q));
+      setQueue((q) => (q && q[0] ? [pick, ...q.slice(1).filter((p) => p.movie.id !== pick.movie.id), q[0]] : q));
     },
     /** A fresh list, as after "Look again". */
     reset(picks: Pick[]) {
