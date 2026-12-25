@@ -35,15 +35,52 @@ export function savedKeyFor(saved: { url: string; apiKey: string } | null, url: 
   return saved && saved.url === normalizeBaseUrl(url) ? saved.apiKey : undefined;
 }
 
+/** What the usual network errors mean; any other says its code and Node's own words. */
+const NETWORK_ERRORS: Record<string, string> = {
+  ECONNREFUSED: 'nothing answers at that address',
+  ENOTFOUND: "there's no such name on this network",
+  EAI_AGAIN: "there's no such name on this network",
+  EHOSTUNREACH: "there's no way to that address from here",
+  ENETUNREACH: "there's no way to that address from here",
+  ETIMEDOUT: "it didn't answer in time",
+  UND_ERR_CONNECT_TIMEOUT: "it didn't answer in time",
+  ECONNRESET: 'it closed the connection',
+  UND_ERR_SOCKET: 'it closed the connection',
+  DEPTH_ZERO_SELF_SIGNED_CERT: "its certificate isn't one Curatorr can trust",
+  SELF_SIGNED_CERT_IN_CHAIN: "its certificate isn't one Curatorr can trust",
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: "its certificate isn't one Curatorr can trust",
+  ERR_TLS_CERT_ALTNAME_INVALID: 'its certificate is for another name',
+  CERT_HAS_EXPIRED: 'its certificate has expired',
+  ERR_SSL_WRONG_VERSION_NUMBER: "it doesn't use https: try http://",
+  ERR_SSL_PACKET_LENGTH_TOO_LONG: "it doesn't use https: try http://",
+};
+
 function describeNetworkError(err: unknown): string {
-  if (err instanceof Error) {
-    if (err.name === 'TimeoutError' || err.name === 'AbortError') return 'timed out';
-    const cause = (err as { cause?: { code?: string; message?: string } }).cause;
-    if (cause?.code) return `${cause.code}${cause.message ? ` (${cause.message})` : ''}`;
-    return err.message;
-  }
-  return String(err);
+  if (!(err instanceof Error)) return String(err);
+  if (err.name === 'TimeoutError' || err.name === 'AbortError') return "it didn't answer in time";
+  const cause = (err as { cause?: { code?: string; message?: string } }).cause;
+  if (!cause?.code) return cause?.message ?? err.message;
+  const known = NETWORK_ERRORS[cause.code];
+  return known ? `${known} (${cause.code})` : `${cause.code}${cause.message ? ` (${cause.message})` : ''}`;
 }
+
+/** The error for an address that didn't answer, or stopped halfway, in words for Settings. */
+function unreachable(service: string, url: string, err: unknown) {
+  const { origin, hostname, protocol, port } = new URL(url);
+  const local = ['localhost', '127.0.0.1', '[::1]', '0.0.0.0'].includes(hostname);
+  const example = `${protocol}//192.168.1.10${port && `:${port}`}`;
+  const hint = local
+    ? `. In Docker, localhost is Curatorr's own container: use the computer's address, like ${example}`
+    : '';
+  return new UpstreamError(service, `could not reach ${origin}: ${describeNetworkError(err)}${hint}`);
+}
+
+/** The error for something that answers there, but isn't what Curatorr expects: another app, or a sign-in page. */
+export const notTheApp = (service: string, url: string) =>
+  new UpstreamError(
+    service,
+    `${new URL(url).origin} answered, but not as ${service}. Check the address, and whether something in front of it asks to sign in`,
+  );
 
 /** How long Curatorr waits for Radarr, Plex, plex.tv, Jellyfin or Seerr, by what it asks. */
 export const TIMEOUT = {
@@ -67,7 +104,7 @@ export async function request(
   try {
     res = await fetch(url, { ...rest, signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
-    throw new UpstreamError(service, `could not reach ${new URL(url).origin}: ${describeNetworkError(err)}`);
+    throw unreachable(service, url, err);
   }
   if (!res.ok) {
     const hint = res.status === 401 ? 'unauthorized (check the API key / token)' : `HTTP ${res.status}`;
@@ -101,5 +138,9 @@ function errorDetail(body: string): string {
 
 export async function requestJson<T>(service: string, url: string, init?: RequestInit & { timeoutMs?: number }) {
   const res = await request(service, url, init);
-  return (await res.json()) as T;
+  try {
+    return (await res.json()) as T;
+  } catch (err) {
+    throw err instanceof SyntaxError ? notTheApp(service, url) : unreachable(service, url, err);
+  }
 }

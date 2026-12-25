@@ -390,7 +390,7 @@ describe('an address that answers, but not as the server asked for', () => {
       res.end('{"ok":true}');
     });
     try {
-      await expect(new PlexServerClient(other.base, 'client', 'token').identity()).rejects.toThrow(/not as a Plex server/);
+      await expect(new PlexServerClient(other.base, 'client', 'token').identity()).rejects.toThrow(/not as Plex/);
       await expect(new JellyfinClient(other.base, 'device').authenticate('Dad', 'pass')).rejects.toThrow(/without a session/);
     } finally {
       await other.close();

@@ -120,8 +120,9 @@ export class LibrarySync {
       if (signedOut(err)) message = JELLYFIN_SIGNED_OUT;
       const turnedDown = err instanceof UpstreamError && err.service === 'Plex' && err.status === 401;
       if (turnedDown && (await ownerSignedOut(this.store))) message = OWNER_SIGNED_OUT;
-      this.store.update('sync', { error: message });
+      // The log first: saving can fail too, on a full disk say.
       this.log.error({ err }, 'library sync failed');
+      this.store.update('sync', { error: message });
       throw err;
     } finally {
       this.syncing = false;

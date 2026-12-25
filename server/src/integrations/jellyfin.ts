@@ -1,6 +1,6 @@
 import type { RestrictionProfile } from '@curatorr/shared';
 import { config } from '../config.js';
-import { normalizeBaseUrl, request, requestJson, requestOk, TIMEOUT, UpstreamError } from '../http.js';
+import { normalizeBaseUrl, notTheApp, request, requestJson, requestOk, TIMEOUT, UpstreamError } from '../http.js';
 
 const SERVICE = 'Jellyfin';
 
@@ -166,7 +166,7 @@ export class JellyfinClient {
   /** Answers without signing in, so it tells whether the address is Jellyfin, and which version. */
   async publicInfo(timeoutMs: number = TIMEOUT.quick): Promise<{ id: string; name: string; version: string }> {
     const body = await this.get<any>('/System/Info/Public', timeoutMs);
-    if (!body?.Id) throw new UpstreamError(SERVICE, 'that address answered, but not as Jellyfin');
+    if (!body?.Id) throw notTheApp(SERVICE, this.baseUrl);
     return { id: String(body.Id), name: body.ServerName || 'Jellyfin', version: String(body.Version ?? '') };
   }
 

@@ -1,7 +1,7 @@
-import type { SettingsProfile, SettingsResponse } from '@curatorr/shared';
+import type { AppStatus, SettingsProfile, SettingsResponse } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
 import { sized } from './pictures';
-import { resumeAt } from './settings';
+import { resumeAt, syncOverdue } from './settings';
 
 const profile = (serverUser: boolean) => ({ serverUser }) as SettingsProfile;
 const settings = (over: Partial<SettingsResponse>) =>
@@ -28,6 +28,25 @@ describe('where setup carries on after a reload', () => {
 
   it("finishes after the media server was skipped, which leaves a profile of Curatorr's own", () => {
     expect(resumeAt(settings({ radarr, profiles: [profile(false)] }))).toBe('finish');
+  });
+});
+
+describe('when Settings points an administrator at a failing sync', () => {
+  const HOUR = 3_600_000;
+  const now = 100 * HOUR;
+  const status = (over: Partial<AppStatus['library']>, isAdmin = true) =>
+    ({ isAdmin, setupComplete: true, library: { lastError: 'Radarr: HTTP 502', lastSync: now - 25 * HOUR, ...over } }) as AppStatus;
+
+  it('waits until nothing has synced for a day, since most failures pass by themselves', () => {
+    expect(syncOverdue(status({}), now)).toBe(true);
+    expect(syncOverdue(status({ lastSync: null }), now)).toBe(true);
+    expect(syncOverdue(status({ lastSync: now - 23 * HOUR }), now)).toBe(false);
+  });
+
+  it('says nothing without a failure, however long ago the last sync was, nor to anyone else', () => {
+    expect(syncOverdue(status({ lastError: null }), now)).toBe(false);
+    expect(syncOverdue(status({}, false), now)).toBe(false);
+    expect(syncOverdue(undefined, now)).toBe(false);
   });
 });
 

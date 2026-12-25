@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import type { RestrictionProfile } from '@curatorr/shared';
 import { config } from '../config.js';
-import { normalizeBaseUrl, request, requestJson, requestOk, TIMEOUT, UpstreamError } from '../http.js';
+import { normalizeBaseUrl, notTheApp, request, requestJson, requestOk, TIMEOUT, UpstreamError } from '../http.js';
 
 /** Plex's cloud hosts. Exported so tests can point them at a fake server. */
 export const PLEX_HOSTS = {
@@ -271,7 +271,7 @@ export class PlexServerClient {
     const body = await this.get<any>('/identity', timeoutMs);
     // Another app on that address may answer too: a helpful error, not a TypeError that reads as Curatorr's own.
     const id = body?.MediaContainer?.machineIdentifier;
-    if (!id) throw new UpstreamError(SERVICE, 'that address answered, but not as a Plex server');
+    if (!id) throw notTheApp(SERVICE, this.baseUrl);
     return { machineId: String(id), version: String(body.MediaContainer.version ?? '') };
   }
 

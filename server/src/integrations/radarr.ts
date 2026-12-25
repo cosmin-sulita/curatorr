@@ -1,5 +1,5 @@
 import { normalizeKeyword, tagMovie } from '@curatorr/shared';
-import { normalizeBaseUrl, request, requestJson, TIMEOUT } from '../http.js';
+import { normalizeBaseUrl, notTheApp, request, requestJson, TIMEOUT } from '../http.js';
 import type { StoredMovie } from '../store.js';
 
 interface RadarrRating {
@@ -71,11 +71,13 @@ export class RadarrClient {
     );
   }
 
-  movies() {
-    return requestJson<RadarrMovie[]>(SERVICE, `${this.baseUrl}/api/v3/movie`, {
+  async movies() {
+    const movies = await requestJson<RadarrMovie[]>(SERVICE, `${this.baseUrl}/api/v3/movie`, {
       headers: this.headers(),
       timeoutMs: TIMEOUT.listing,
     });
+    if (!Array.isArray(movies)) throw notTheApp(SERVICE, this.baseUrl);
+    return movies;
   }
 
   /** Collections with all their parts (Radarr 4.3+). */

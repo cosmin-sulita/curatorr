@@ -1,6 +1,13 @@
 // The changes Settings, setup and the connect screens make, one typed call each. What a change refreshes is up to the
 // screen that knows what's on it (see the refreshes in api.ts).
-import type { ImportedProfile, MediaServer, PlexServerOption, ServerLibraries, SettingsResponse } from '@curatorr/shared';
+import type {
+  AppStatus,
+  ImportedProfile,
+  MediaServer,
+  PlexServerOption,
+  ServerLibraries,
+  SettingsResponse,
+} from '@curatorr/shared';
 import { api } from './api';
 
 /** Settings → Library and Picks. */
@@ -8,6 +15,15 @@ export const saveAppSettings = (patch: Partial<SettingsResponse['app']>) =>
   api('/api/settings/app', { method: 'PUT', json: patch });
 
 export const syncNow = () => api('/api/sync', { json: {} });
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether to point an administrator at Settings, which says why the library doesn't sync: only once it has failed for
+ * over a day, since Radarr or the media server restarting is over by the next try.
+ */
+export const syncOverdue = (s: AppStatus | undefined, now = Date.now()) =>
+  Boolean(s?.isAdmin && s.setupComplete && s.library.lastError && now - (s.library.lastSync ?? 0) > DAY_MS);
 
 /** A new address for Radarr's webhook; the old one stops working. */
 export const renewWebhook = () => api('/api/settings/webhook', { json: {} });

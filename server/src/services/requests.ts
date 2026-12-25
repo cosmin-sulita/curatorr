@@ -25,7 +25,7 @@ export async function syncRequests(store: Store, log: FastifyBaseLogger) {
     log.info({ requests: requests.length, inLibrary: entries.length, profiles }, 'Seerr requests synced');
   } catch (err) {
     if (dropped()) return;
-    store.update('seerrSync', { error: err instanceof Error ? err.message : String(err) });
     log.warn({ err }, 'Seerr request sync failed');
+    store.update('seerrSync', { error: err instanceof Error ? err.message : String(err) });
   }
 }

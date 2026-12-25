@@ -6,6 +6,7 @@ import { useStatus } from '../lib/api';
 import { applyUpdate, useUpdateReady } from '../lib/appUpdate';
 import { listNames } from '../lib/format';
 import { justArrived, Link } from '../lib/router';
+import { syncOverdue } from '../lib/settings';
 import { Avatar } from './ui';
 
 function Wordmark({ className }: { className?: string }) {
@@ -31,6 +32,12 @@ export function Frame({ children, bare = false }: { children: ReactNode; bare?: 
   const updateReady = useUpdateReady();
   // A newer release on GitHub, for admins only. Not the same as updateReady, which reloads the app.
   const release = status?.update;
+  const overdue = syncOverdue(status);
+  const settingsLabel = [
+    'Settings',
+    ...(overdue ? ["The library hasn't synced for over a day"] : []),
+    ...(release ? [`Curatorr ${release.version} is out`] : []),
+  ].join('. ');
 
   return (
     // Nothing may widen the page sideways: phones zoom the whole screen out to fit it.
@@ -48,13 +55,19 @@ export function Frame({ children, bare = false }: { children: ReactNode; bare?: 
             <>
               <Link
                 to="/settings"
-                aria-label={release ? `Settings. Curatorr ${release.version} is out` : 'Settings'}
+                aria-label={settingsLabel}
                 className="press-dim relative grid size-11 place-items-center rounded-full text-muted transition hover:bg-white/5 hover:text-fg"
               >
                 <Settings className="size-5" />
-                {/* Settings says which version, and how to get it. */}
-                {release && (
-                  <span className="absolute top-2 right-2 size-2.5 rounded-full bg-indigo-400 ring-2 ring-ink" aria-hidden />
+                {/* Settings says why, or which version and how to get it. */}
+                {(overdue || release) && (
+                  <span
+                    className={clsx(
+                      'absolute top-2 right-2 size-2.5 rounded-full ring-2 ring-ink',
+                      overdue ? 'bg-amber-400' : 'bg-indigo-400',
+                    )}
+                    aria-hidden
+                  />
                 )}
               </Link>
               {profile && (
