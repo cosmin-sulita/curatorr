@@ -44,7 +44,7 @@ export async function importHomeUsers(store: Store, log: FastifyBaseLogger) {
   const real = await Promise.all(
     users.filter((u) => !u.guest).map(async (u) => ({ ...u, thumb: await ownAvatar(u.thumb) })),
   );
-  store.removeLocalProfiles();
+  let owner: number | null = null;
   for (const u of real) {
     const id = store.upsertPlexProfile({
       plexUserId: u.id,
@@ -54,6 +54,7 @@ export async function importHomeUsers(store: Store, log: FastifyBaseLogger) {
       restrictionProfile: u.admin ? null : u.restrictionProfile,
       pinProtected: u.protected,
     });
+    if (u.admin) owner = id;
     const row = store.profileRow(id)!;
     if (row.server_token) continue;
     if (u.admin) {
@@ -62,7 +63,8 @@ export async function importHomeUsers(store: Store, log: FastifyBaseLogger) {
       await linkProfile(store, row).catch((err) => log.warn({ err, user: u.title }, 'could not link profile'));
     }
   }
-  store.removeProfilesNotIn(real.map((u) => u.id));
+  if (owner != null) store.handOverLocalProfile(owner);
+  store.keepOnlyPlexProfiles(real.map((u) => u.id));
   return store.profileRows({ includeHidden: true });
 }
 

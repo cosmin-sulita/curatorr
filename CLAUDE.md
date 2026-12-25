@@ -95,7 +95,7 @@ An npm workspace in three parts. `@curatorr/shared` is consumed as TypeScript so
       - watchlists and requests are unions, with `wantedBy` naming whose for the chips;
       - each member's taste blends in `tastePoints` (half the mean plus half the lowest, without members who have no history);
       - feedback is the union, deduplicated by movie, kind and time, so a group's skip saved for each member counts once.
-  - **Media server:** Plex or Jellyfin, one at a time (`store.mediaServer()`). Setup asks which; connecting one lets the other go, and once setup is complete the other is refused (409), and so is skipping both, which would leave no owner. Settings can't switch.
+  - **Media server:** Plex or Jellyfin, one at a time (`store.mediaServer()`). Setup asks which; connecting one lets the other go, and once setup is complete the other is refused (409), and so is skipping both, which would leave no owner. Settings can't switch. Connecting one to a Curatorr set up without gives the local profile's marks to the owner's profile (`handOverLocalProfile`).
     - `services/mediaServer.ts` dispatches the profile sync (`syncServerState`) and the marks (`applyMark`/`revertMark`, behind `app.syncToServer`) to the Plex or Jellyfin version. Picks' `watchUrl`/`watchAppUrl` come from `watchLinks()` in `recommend.ts`.
     - `syncServerState` reads nobody before the first library sync has stored movies: right after setup, profiles get picked while that sync runs, and a read then would match nothing yet pass for fresh for ten minutes.
     - `services/plexSync.ts` mirrors "Seen it" to Plex watched and the Watchlist mark to the Plex Watchlist. `services/profiles.ts` is the Plex Home side: import, PIN linking, history.

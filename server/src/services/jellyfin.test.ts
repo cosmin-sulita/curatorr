@@ -8,6 +8,7 @@ import { buildApp } from '../app.js';
 import type { RadarrMovie } from '../integrations/radarr.js';
 import type { Store } from '../store.js';
 import { cookiesOf, listen, silentLog, tempApp } from '../testing.js';
+import { importJellyfinUsers } from './jellyfin.js';
 import { syncServerState } from './mediaServer.js';
 
 const PUBLIC_URL = 'https://media.example.com';
@@ -379,6 +380,26 @@ describe('Curatorr with Jellyfin, over the API', () => {
       expect.objectContaining({ name: 'Dad', isAdmin: true, restrictionProfile: null, avatarUrl: `/api/avatar/${DAD}?tag=dadtag`, linked: true }),
       expect.objectContaining({ name: 'Kid', isAdmin: false, restrictionProfile: 'older_kid', avatarUrl: null, linked: true }),
     ]);
+  });
+
+  it('gives the administrator who connected Jellyfin what was marked before it', async () => {
+    const local = store.createLocalProfile('Me', { admin: true });
+    store.addFeedback(local, 4, 'never', 1000);
+    fake.state.users = [{ ...KID_USER, id: '4'.repeat(32), name: 'Aunt', admin: true }, ...fake.state.users];
+    await imported();
+    expect(store.profileRow(local)).toBeUndefined();
+    expect(store.feedback(profileId('Dad'))).toEqual([{ movieId: 4, kind: 'never', createdAt: 1000, serverSynced: false }]);
+    expect(store.feedback(profileId('Aunt'))).toEqual([]);
+  });
+
+  it("gives it to another administrator when the one who connected Jellyfin can't sign in any more", async () => {
+    await connected();
+    const local = store.createLocalProfile('Me', { admin: true });
+    store.addFeedback(local, 4, 'never', 1000);
+    const zoe = { ...KID_USER, id: '4'.repeat(32), name: 'Zoe', admin: true };
+    fake.state.users = [{ ...DAD_USER, disabled: true }, KID_USER, zoe];
+    await importJellyfinUsers(store);
+    expect(store.feedback(profileId('Zoe'))).toHaveLength(1);
   });
 
   it("reads the library and each person's history, and only offers a kid what Jellyfin lets them open", async () => {

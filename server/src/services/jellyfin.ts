@@ -23,6 +23,8 @@ export async function importJellyfinUsers(store: Store) {
   // A read that fails throws here, before any profile changes.
   const users = (await JellyfinClient.connected(jellyfin).users()).filter((u) => !u.disabled);
   for (const user of users) saveJellyfinProfile(store, user);
+  const owner = users.find((u) => u.id === jellyfin.ownerId) ?? users.find((u) => u.admin);
+  if (owner) store.handOverLocalProfile(store.jellyfinProfile(owner.id)!.id);
   store.keepOnlyJellyfinProfiles(users.map((u) => u.id));
   return store.profileRows({ includeHidden: true });
 }

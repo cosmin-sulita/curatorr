@@ -157,6 +157,22 @@ describe('Plex Home profiles', () => {
     expect(names(store)).toEqual(['Owner']);
   });
 
+  it('gives the owner what was marked before Plex was connected', async () => {
+    const { store } = await plexInstance();
+    const local = store.createLocalProfile('Me', { admin: true });
+    store.addFeedback(local, 1, 'never', 1000);
+    store.addFeedback(local, 2, 'accepted', 2000);
+
+    await importHomeUsers(store, silentLog);
+    expect(names(store)).toEqual(['Owner', 'Kid', 'Member']);
+    expect(store.feedback(idOf(store, 'Owner'))).toEqual([
+      { movieId: 1, kind: 'never', createdAt: 1000, serverSynced: false },
+      { movieId: 2, kind: 'accepted', createdAt: 2000, serverSynced: false },
+    ]);
+    // Devices on the old profile ask who's watching.
+    expect(store.profileRow(local)).toBeUndefined();
+  });
+
   it('asks to pick a profile again once its Plex sign-in stops working', async () => {
     const { app, store } = await plexInstance();
     await importHomeUsers(store, silentLog);

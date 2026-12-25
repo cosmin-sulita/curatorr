@@ -306,24 +306,34 @@ export class Store {
     this.db.prepare('UPDATE profiles SET hidden = ? WHERE id = ?').run(hidden ? 1 : 0, id);
   }
 
-  removeProfilesNotIn(plexUserIds: number[]) {
-    const placeholders = plexUserIds.map(() => '?').join(',') || 'NULL';
-    this.db
-      .prepare(`DELETE FROM profiles WHERE plex_user_id IS NOT NULL AND plex_user_id NOT IN (${placeholders})`)
-      .run(...plexUserIds);
+  /**
+   * Ends the local profile of a Curatorr without a media server, now that there is one: what it marked goes to
+   * `ownerId`, the profile of whoever connected the server, most likely the same person.
+   */
+  handOverLocalProfile(ownerId: number) {
+    const local = 'plex_user_id IS NULL AND jellyfin_user_id IS NULL';
+    transaction(this.db, () => {
+      this.db
+        .prepare(`UPDATE feedback SET profile_id = ? WHERE profile_id IN (SELECT id FROM profiles WHERE ${local})`)
+        .run(ownerId);
+      this.db.prepare(`DELETE FROM profiles WHERE ${local}`).run();
+    });
   }
 
-  /** Drops every profile that isn't one of these Jellyfin users: local, Plex, and users Jellyfin no longer has. */
+  /** Drops every profile that isn't one of these Plex users: Jellyfin's, and users Plex Home no longer has. */
+  keepOnlyPlexProfiles(userIds: number[]) {
+    const placeholders = userIds.map(() => '?').join(',') || 'NULL';
+    this.db
+      .prepare(`DELETE FROM profiles WHERE plex_user_id IS NULL OR plex_user_id NOT IN (${placeholders})`)
+      .run(...userIds);
+  }
+
+  /** Drops every profile that isn't one of these Jellyfin users: Plex's, and users Jellyfin no longer has. */
   keepOnlyJellyfinProfiles(userIds: string[]) {
     const placeholders = userIds.map(() => '?').join(',') || 'NULL';
     this.db
       .prepare(`DELETE FROM profiles WHERE jellyfin_user_id IS NULL OR jellyfin_user_id NOT IN (${placeholders})`)
       .run(...userIds);
-  }
-
-  /** Drops profiles that are not backed by Plex: local ones, and Jellyfin's (used when Plex gets connected). */
-  removeLocalProfiles() {
-    this.db.prepare('DELETE FROM profiles WHERE plex_user_id IS NULL').run();
   }
 
   // ---- watched ------------------------------------------------------------
