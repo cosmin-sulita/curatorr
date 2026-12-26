@@ -2,6 +2,7 @@ import {
   Anchor,
   BookOpen,
   Biohazard,
+  Bookmark,
   Bot,
   Brain,
   Briefcase,
@@ -66,7 +67,7 @@ import {
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
-  Anchor, BookOpen, Biohazard, Bot, Brain, Briefcase, Bug, Camera, Car, Castle, Clock, CloudMoon, Compass,
+  Anchor, BookOpen, Biohazard, Bookmark, Bot, Brain, Briefcase, Bug, Camera, Car, Castle, Clock, CloudMoon, Compass,
   Crosshair, Crown, Drama, Eye, Fingerprint, Flame, Gavel, Gem, Ghost, Glasses, GraduationCap, Heart, HeartCrack,
   HeartPulse, Hourglass, HouseHeart, Infinity: InfinityIcon, Landmark, Library, Laugh, LockKeyhole, Map, Moon,
   Mountain, Music, Newspaper, Orbit, Palette, PawPrint, Pill, Radiation, Rewind, Rocket, Search, Shield, Siren, Skull,

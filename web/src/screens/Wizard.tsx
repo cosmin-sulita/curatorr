@@ -217,7 +217,10 @@ type OptionsProps = {
   onTouch: (id: string) => void;
 };
 
-/** The genres, led by the shortcuts (Just arrived, the season's movies, Watch again), which go straight to a pick. */
+/**
+ * The genres, led by the shortcuts (Just arrived, the season's movies, the Watchlist, Watch again), which go straight to
+ * a pick.
+ */
 function GenreGrid({
   shelves,
   options,

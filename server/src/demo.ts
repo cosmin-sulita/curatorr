@@ -216,6 +216,11 @@ export function seedDemo(store: Store) {
       [...history(['Paddington 2', 'Toy Story']), ...longAgo(['Elf', 'Raiders of the Lost Ark', 'Jurassic Park', 'Up'])],
       now,
     );
+    // Saved with Watchlist these past days, for its shortcut. Both want Parasite, which leads theirs together.
+    const save = (profileId: number, titles: string[]) =>
+      titles.forEach((t, i) => store.addFeedback(profileId, demoId(t), 'later', now - (i + 3) * DAY));
+    save(alex, ['The Grand Budapest Hotel', 'Parasite', 'Whiplash', 'Spirited Away']);
+    save(sam, ['Parasite', 'Gladiator', 'Hidden Figures']);
   }
   // What each profile asked for in Seerr. Rebuilt every start, so older demo databases get them too.
   const profileIds = new Map(store.profileRows({ includeHidden: true }).map((p) => [p.name, p.id]));

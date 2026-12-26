@@ -494,10 +494,13 @@ export const SEASONS: SeasonDef[] = [
   },
 ];
 
+/** The movies someone picking has on their watchlist. */
+export const WATCHLIST: ShelfDef = { id: 'watchlist', label: 'Watchlist', icon: 'Bookmark', color: '#0369a1' };
+
 /** Movies everyone picking has seen, once long enough ago to watch again. */
 export const WATCH_AGAIN: ShelfDef = { id: 'again', label: 'Watch again', icon: 'Rewind', color: '#9d174d' };
 
-export const SHELVES: ShelfDef[] = [JUST_ARRIVED, ...SEASONS, WATCH_AGAIN];
+export const SHELVES: ShelfDef[] = [JUST_ARRIVED, ...SEASONS, WATCHLIST, WATCH_AGAIN];
 
 /** Certifications allowed per Plex Home restriction profile (US, UK and DE ratings). */
 export const RESTRICTION_CERTS: Record<'little_kid' | 'older_kid' | 'teen', string[]> = {

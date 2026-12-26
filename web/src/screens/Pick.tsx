@@ -1,4 +1,4 @@
-import { JUST_ARRIVED, WATCH_AGAIN, shelfById, type Pick } from '@curatorr/shared';
+import { JUST_ARRIVED, WATCHLIST, WATCH_AGAIN, shelfById, type Pick } from '@curatorr/shared';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
 import { Ban, BookmarkCheck, BookmarkMinus, BookmarkPlus, Clapperboard, Eye, Heart, SkipForward } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotionConfig, type PanInfo } from 'motion/react';
@@ -33,10 +33,14 @@ import { usePickActions } from './pick/usePickActions';
 import { usePickQueue } from './pick/usePickQueue';
 
 /** How the screen names the picks of a shortcut from the first question. */
-function shelfCopy(shelf: string | null | undefined): { pick: string; more: string } | null {
+function shelfCopy(shelf: string | null | undefined, together: boolean): { pick: string; more: string } | null {
   const def = shelf ? shelfById.get(shelf) : undefined;
   if (!def) return null;
   if (def.id === JUST_ARRIVED.id) return { pick: 'Just arrived', more: 'More new arrivals' };
+  if (def.id === WATCHLIST.id) {
+    const lists = together ? 'your watchlists' : 'your watchlist';
+    return { pick: `From ${lists}`, more: `More from ${lists}` };
+  }
   if (def.id === WATCH_AGAIN.id) return { pick: def.label, more: 'More to watch again' };
   return { pick: `${def.label} pick`, more: `More for ${def.label}` };
 }
@@ -52,9 +56,9 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
   const criteria = criteriaFrom(search);
   // "Something like…": picks resemble this movie instead of matching answers.
   const like = search.get('like');
-  const shelf = shelfCopy(criteria.shelf);
   const { data, isLoading, isFetching, error, refetch } = useRecommendations(criteria, like);
   const { data: status } = useStatus();
+  const shelf = shelfCopy(criteria.shelf, Boolean(status?.together.length));
   const name = serverName(status?.server);
   const qc = useQueryClient();
   const queue = usePickQueue(data?.picks);

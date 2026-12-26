@@ -412,6 +412,49 @@ describe('picking for a whole screen of answers', () => {
   });
 });
 
+describe('the Watchlist shortcut', () => {
+  /** Alex, with three movies saved in Curatorr and one on Plex's watchlist, and Kids with one the owner saved too. */
+  function savers() {
+    const store = tempStore();
+    const films = Array.from({ length: 7 }, (_, i) => movie({ title: `Film ${i + 1}`, certification: i < 2 ? 'PG' : 'R' }));
+    store.replaceMovies(films, Date.now());
+    const alex = store.profileRow(store.createLocalProfile('Alex', { admin: true }))!;
+    const kids = store.profileRow(store.createLocalProfile('Kids', { restriction: 'older_kid' }))!;
+    for (const i of [1, 2, 3]) store.addFeedback(alex.id, films[i]!.id, 'later');
+    store.replaceWatchlist(alex.id, [films[4]!.id]);
+    for (const i of [0, 1]) store.addFeedback(kids.id, films[i]!.id, 'later');
+    const picks = async (rows: ProfileRow[]) => (await recommendFor(store, rows, { shelf: 'watchlist' })).picks;
+    const titles = async (rows: ProfileRow[]) => (await picks(rows)).map((p) => p.movie.title).sort();
+    const tile = (rows: ProfileRow[]) =>
+      optionsFor(store, rows, 'genre', {}).shelves!.find((s) => s.id === 'watchlist')?.count;
+    return { store, films, alex, kids, picks, titles, tile };
+  }
+
+  it('offers what is on their watchlist, wherever it was saved, and follows their marks', async () => {
+    const { store, films, alex, picks, titles, tile } = savers();
+    expect(await titles([alex])).toEqual(['Film 2', 'Film 3', 'Film 4', 'Film 5']);
+    expect((await picks([alex])).every((p) => p.onWatchlistOf.includes(alex.id))).toBe(true);
+    expect(tile([alex])).toBe(4);
+    store.addFeedback(alex.id, films[1]!.id, 'seen');
+    store.replaceWatchlist(alex.id, []);
+    expect(await titles([alex])).toEqual(['Film 3', 'Film 4']);
+    expect(tile([alex])).toBeUndefined();
+  });
+
+  it("puts everyone's watchlists together, keeps to their limits, and leads with what they all saved", async () => {
+    const { store, alex, kids, picks, titles, tile } = savers();
+    // Kids may only see two of the movies, and both are on theirs.
+    expect(await titles([alex, kids])).toEqual(['Film 1', 'Film 2']);
+    expect(tile([alex, kids])).toBeUndefined();
+    const [first, second] = await picks([alex, kids]);
+    expect(first!.reasons[0]!.label).toBe("On Alex's and Kids's watchlists");
+    expect(second!.reasons[0]!.label).toBe("On Kids's watchlist");
+    const sam = store.profileRow(store.createLocalProfile('Sam'))!;
+    expect(await titles([sam])).toEqual([]);
+    expect(tile([sam, alex])).toBe(4);
+  });
+});
+
 describe('watching again', () => {
   /** Six movies Alex saw over a year ago, one of them with a Never, and one that's new. */
   function rewatcher() {
