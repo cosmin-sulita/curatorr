@@ -1,7 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDb } from '../db.ts';
 import { PLEX_HOSTS } from '../integrations/plex.ts';
@@ -13,7 +10,7 @@ import { syncServerState } from './mediaServer.ts';
 import { ensurePlexIds } from './plexLibrary.ts';
 import { toDTO } from './recommend.ts';
 import { syncRequests } from './requests.ts';
-import { listen, oldDatabase, silentLog, tempStore } from '../testing.ts';
+import { listen, oldDatabase, silentLog, tempDir, tempStore } from '../testing.ts';
 
 const RADARR_KEY = 'radarr-key';
 const OWNER_TOKEN = 'owner-token';
@@ -174,7 +171,7 @@ describe('library sync against fake Radarr and Plex servers', () => {
 
   // Each test starts from a store set up with Radarr and Plex but never synced, so it runs the same on its own.
   beforeEach(() => {
-    ({ store, close: closeStore } = tempStore('sync'));
+    ({ store, close: closeStore } = tempStore('sync', { demo: false }));
     store.set('radarr', { url: base, apiKey: RADARR_KEY });
     store.update('plex', { adminToken: OWNER_TOKEN, machineId: 'machine', serverUrl: base, sectionIds: ['1'] });
     store.set('setupComplete', true);
@@ -491,8 +488,8 @@ describe('tagging a movie from Radarr', () => {
 
 describe('re-tagging the stored library', () => {
   it('applies the current vocabulary at startup, without waiting for a sync', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'curatorr-retag-'));
-    const store = new Store(openDb(dir));
+    using temp = tempStore('retag', { demo: false });
+    const { store } = temp;
     // Heat, as tagged by a vocabulary that matched "cat" inside "cat and mouse".
     store.replaceMovies([{ ...fromRadarr(radarrMovies[1]!), themes: { animals: 2, heist: 4 } }], Date.now());
 
@@ -500,46 +497,38 @@ describe('re-tagging the stored library', () => {
     expect(library.retag()).toBe(1);
     expect(store.movie(2)!.themes).toEqual({ heist: 4 });
     expect(library.retag()).toBe(0);
-
-    store.db.close();
-    rmSync(dir, { recursive: true, force: true });
   });
 });
 
 describe('a database from an older version', () => {
-
   it('gains arrival dates and reads the library again on the next start', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'curatorr-migrate-'));
+    using folder = tempDir('migrate');
     // As version 5 left it: no arrival dates, and a recent sync that wouldn't be repeated for hours.
-    oldDatabase(dir, 5, (old) => new Store(old).set('sync', { at: Date.now(), movies: 1, matched: 0, error: null }));
+    oldDatabase(folder.dir, 5, (old) => new Store(old).set('sync', { at: Date.now(), movies: 1, matched: 0, error: null }));
 
-    const store = new Store(openDb(dir));
+    using db = openDb(folder.dir);
+    const store = new Store(db);
     expect(store.get('sync').at).toBeNull();
     store.replaceMovies([fromRadarr({ ...radarrMovies[1]!, movieFile: { dateAdded: '2026-04-20T08:00:00Z' } })], Date.now());
     expect(store.movie(2)!.arrivedAt).toBe('2026-04-20T08:00:00.000Z');
-
-    store.db.close();
-    rmSync(dir, { recursive: true, force: true });
   });
 
   it("keeps the owner's settings that were named after Plex, under names that cover any media server", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'curatorr-migrate-'));
+    using folder = tempDir('migrate');
     // As version 6 saved them, with syncing to Plex turned off.
-    oldDatabase(dir, 6, (old) => {
+    oldDatabase(folder.dir, 6, (old) => {
       const save = old.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
       save.run('app', JSON.stringify({ includeWatched: false, syncIntervalHours: 6, syncToPlex: false, boostRequests: true }));
       save.run('sync', JSON.stringify({ at: 1, movies: 20, matchedInPlex: 12, error: null }));
     });
 
-    const store = new Store(openDb(dir));
+    using db = openDb(folder.dir);
+    const store = new Store(db);
     expect(store.get('app')).toEqual({ includeWatched: false, syncIntervalHours: 6, syncToServer: false, boostRequests: true });
     expect(store.get('sync')).toEqual({ at: 1, movies: 20, matched: 12, error: null });
     // And it has room for Jellyfin.
     store.replaceMovies([{ ...fromRadarr(radarrMovies[1]!), jellyfinId: 'item-2' }], Date.now());
     expect(store.movie(2)!.jellyfinId).toBe('item-2');
-
-    store.db.close();
-    rmSync(dir, { recursive: true, force: true });
   });
 });
 
@@ -550,12 +539,8 @@ describe("the scheduler's check", () => {
 
   /** Just synced, with The Matrix on Plex and Heat, whose file arrived `ago` ms before, there or not. */
   function justSynced({ ago, heatOnPlex, matrixOnPlex = true }: { ago: number; heatOnPlex: boolean; matrixOnPlex?: boolean }) {
-    const dir = mkdtempSync(path.join(tmpdir(), 'curatorr-due-'));
-    const store = new Store(openDb(dir));
-    cleanups.push(() => {
-      store.db.close();
-      rmSync(dir, { recursive: true, force: true });
-    });
+    const { store, close } = tempStore('due', { demo: false });
+    cleanups.push(close);
     store.update('plex', { adminToken: OWNER_TOKEN, machineId: 'machine', serverUrl: 'http://127.0.0.1:9', sectionIds: ['1'] });
     store.set('setupComplete', true);
     const now = Date.now();
@@ -649,8 +634,7 @@ describe('sync requests while a sync is under way', () => {
 
   function slowSync() {
     reads.length = 0;
-    const dir = mkdtempSync(path.join(tmpdir(), 'curatorr-sync-'));
-    const store = new Store(openDb(dir));
+    const { store, close } = tempStore('sync', { demo: false });
     store.set('radarr', { url: `${base}/old`, apiKey: 'k' });
     store.set('setupComplete', true);
     const library = new LibrarySync(store, silentLog);
@@ -658,8 +642,7 @@ describe('sync requests while a sync is under way', () => {
     const done = async () => {
       await vi.waitFor(() => expect(library.syncing).toBe(false));
       library.stop();
-      store.db.close();
-      rmSync(dir, { recursive: true, force: true });
+      close();
     };
     return { store, library, first, done };
   }

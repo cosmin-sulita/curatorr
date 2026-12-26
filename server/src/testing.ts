@@ -1,4 +1,5 @@
-// Helpers for the server's tests: temporary apps and stores, fake upstream servers, and cookies.
+// Helpers for the server's tests: temporary apps and stores, fake upstream servers, and cookies. What has to be closed
+// or removed goes by itself at the end of a test that takes it with `using` (`await using` for apps and servers).
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -31,7 +32,8 @@ export const silentLog: FastifyBaseLogger = {
 /** A new temporary folder, and how to remove it. */
 export function tempDir(name: string) {
   const dir = mkdtempSync(path.join(tmpdir(), `curatorr-${name}-`));
-  return { dir, remove: () => rmSync(dir, { recursive: true, force: true }) };
+  const remove = () => rmSync(dir, { recursive: true, force: true });
+  return { dir, remove, [Symbol.dispose]: remove };
 }
 
 /** Creates `curatorr.db` in `dir` as the first `version` migrations leave it, closed again after `fill`. */
@@ -47,29 +49,22 @@ export function oldDatabase(dir: string, version: number, fill: (db: DatabaseSyn
 export async function tempApp(name: string, opts: { demo?: boolean; onRoute?: (method: string, url: string) => void } = {}) {
   const { dir, remove } = tempDir(name);
   const built = await buildApp({ configDir: dir, demo: opts.demo ?? true, logger: false, onRoute: opts.onRoute });
-  return {
-    ...built,
-    dir,
-    close: async () => {
-      await built.app.close();
-      remove();
-    },
+  const close = async () => {
+    await built.app.close();
+    remove();
   };
+  return { ...built, dir, close, [Symbol.asyncDispose]: close };
 }
 
 /** A store on a temporary folder, outside any app. `close` closes it and removes the folder. */
 export function tempStore(name: string, opts: { demo?: boolean } = {}) {
   const { dir, remove } = tempDir(name);
   const db = openDb(dir, 'curatorr.db');
-  return {
-    store: new Store(db, opts.demo ?? false),
-    db,
-    dir,
-    close: () => {
-      db.close();
-      remove();
-    },
+  const close = () => {
+    db.close();
+    remove();
   };
+  return { store: new Store(db, opts.demo ?? false), db, dir, close, [Symbol.dispose]: close };
 }
 
 /** Starts `server` on a free local port, and returns its address. */
@@ -82,7 +77,8 @@ export async function listen(server: Server) {
 export async function fakeServer(handler: RequestListener) {
   const server = createServer(handler);
   const base = await listen(server);
-  return { server, base, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+  const close = () => new Promise<void>((resolve) => server.close(() => resolve()));
+  return { server, base, close, [Symbol.asyncDispose]: close };
 }
 
 /** The first cookie a response set, as a Cookie header. */

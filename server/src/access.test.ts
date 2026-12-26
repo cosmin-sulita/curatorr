@@ -121,8 +121,8 @@ describe('who can call each route, once the Plex owner has set Curatorr up', () 
     const listed = [...ADMIN_ROUTES, ...PROFILE_ROUTES, ...PUBLIC_ROUTES, ...OTHER_ROUTES];
     const pattern = (route: string) => {
       const [method, url] = route.split(' ') as [string, string];
-      const path = url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:\w+/g, '[^/]+');
-      return (m: string, u: string) => m === method && new RegExp(`^${path}$`).test(u.split('?')[0]!);
+      const path = new URLPattern({ pathname: url });
+      return (m: string, u: string) => m === method && path.test({ pathname: u.split('?')[0]! });
     };
     expect(registered.length).toBeGreaterThan(30);
     for (const route of registered) {

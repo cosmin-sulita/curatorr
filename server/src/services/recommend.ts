@@ -128,8 +128,7 @@ const wantedOf = (d: { watchlist: Set<number>; feedback: FeedbackEvent[] }) => w
 /** What every non-null set holds; null when none limits anything. */
 function intersection<T>(sets: (Set<T> | null)[]): Set<T> | null {
   const limits = sets.filter((s): s is Set<T> => s != null);
-  if (!limits.length) return null;
-  return new Set([...limits[0]!].filter((x) => limits.every((s) => s.has(x))));
+  return limits.length ? limits.reduce((all, s) => all.intersection(s)) : null;
 }
 
 /** Members' marks of the same moment (a group's skip is saved for each of them) count once. */
@@ -160,7 +159,7 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
     // For sagas, "watched" also covers "Seen it".
     const seen = new Set([...watched, ...m.feedback.filter((e) => e.kind === 'seen').map((e) => e.movieId)]);
     // Only requests still waiting to be watched get the boost and the label.
-    const requested = new Set(d.boostRequests ? [...m.requested].filter((id) => !seen.has(id)) : []);
+    const requested = d.boostRequests ? m.requested.difference(seen) : new Set<number>();
     return { m, watched, seen, requested, wanted: wantedOf(m) };
   });
   const watched = union(views.map((v) => v.watched));

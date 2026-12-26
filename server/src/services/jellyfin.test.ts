@@ -1,13 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import type { AppStatus, Profile, RecommendationsResponse } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.ts';
 import type { RadarrMovie } from '../integrations/radarr.ts';
 import type { Store } from '../store.ts';
-import { cookiesOf, listen, silentLog, tempApp } from '../testing.ts';
+import { cookiesOf, listen, silentLog, tempApp, tempDir } from '../testing.ts';
 import { importJellyfinUsers } from './jellyfin.ts';
 import { syncServerState } from './mediaServer.ts';
 
@@ -865,7 +862,7 @@ describe("Settings sign-in and Jellyfin's lockout", () => {
   });
 
   it('remembers the wrong passwords after a restart', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'curatorr-jellyfin-'));
+    const { dir, remove } = tempDir('jellyfin');
     const first = await buildApp({ configDir: dir, demo: false, logger: false });
     await connectAsDad(first.app);
     for (let i = 0; i < 2; i++) expect((await login(first.app, 'wrong')).statusCode).toBe(400);
@@ -874,7 +871,7 @@ describe("Settings sign-in and Jellyfin's lockout", () => {
     const second = await buildApp({ configDir: dir, demo: false, logger: false });
     cleanups.push(async () => {
       await second.app.close();
-      rmSync(dir, { recursive: true, force: true });
+      remove();
     });
     const signIns = fake.state.signIns;
     expect((await login(second.app, 'dad-pass')).json().error).toBe(STOPPED);

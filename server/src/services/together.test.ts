@@ -1,14 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { openDb } from '../db.ts';
 import { fromRadarr } from '../integrations/radarr.ts';
 import { PLEX_HOSTS } from '../integrations/plex.ts';
-import { Store } from '../store.ts';
 import { settleTogether, startedTogether } from './together.ts';
-import { listen, silentLog } from '../testing.ts';
+import { listen, silentLog, tempStore } from '../testing.ts';
 
 const HOUR = 60 * 60 * 1000;
 describe('marking a movie watched for everyone who watched it together', () => {
@@ -72,12 +67,8 @@ describe('marking a movie watched for everyone who watched it together', () => {
 
   /** Alex and Sam, on Plex, who picked The Matrix together `ago` before `now`. */
   function pickedTogether() {
-    const dir = mkdtempSync(path.join(tmpdir(), 'curatorr-together-'));
-    const store = new Store(openDb(dir));
-    cleanups.push(() => {
-      store.db.close();
-      rmSync(dir, { recursive: true, force: true });
-    });
+    const { store, close } = tempStore('together', { demo: false });
+    cleanups.push(close);
     store.update('plex', { adminToken: 'owner-token', machineId: 'machine', serverUrl: base, sectionIds: ['1'] });
     const matrix = {
       ...fromRadarr({ id: 1, title: 'The Matrix', tmdbId: 603, hasFile: true, runtime: 136 }),

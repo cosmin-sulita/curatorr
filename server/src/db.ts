@@ -187,7 +187,8 @@ export function openDb(
 ): DB {
   mkdirSync(configDir, { recursive: true });
   const file = path.join(configDir, fileName);
-  const db = new DatabaseSync(file);
+  // Waits for another process that has it locked, also while switching to WAL, rather than failing at once.
+  const db = new DatabaseSync(file, { timeout: 5000 });
   // It holds the media server's tokens and the API keys, so only Curatorr's user may read it, also outside
   // Docker (where the entrypoint sees to it). SQLite gives the -wal and -shm files it makes the database's mode.
   for (const f of [file, `${file}-wal`, `${file}-shm`]) {
@@ -200,7 +201,6 @@ export function openDb(
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
-    PRAGMA busy_timeout = 5000;
   `);
   const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
   if (version > migrations.length) {
@@ -227,29 +227,17 @@ function migrate(db: DB, current: number) {
   }
 }
 
-/** How deep each database is in `transaction` calls: only the outermost begins and ends one. */
-const transactionDepth = new WeakMap<DB, number>();
-
 /** Runs `fn` in one transaction. Called inside another, it joins that one, which commits or rolls back for both. */
 export function transaction<T>(db: DB, fn: () => T): T {
-  const depth = transactionDepth.get(db) ?? 0;
-  transactionDepth.set(db, depth + 1);
+  if (db.isTransaction) return fn();
+  db.exec('BEGIN');
   try {
-    if (depth) return fn();
-    db.exec('BEGIN');
-    try {
-      const result = fn();
-      db.exec('COMMIT');
-      return result;
-    } catch (err) {
-      try {
-        db.exec('ROLLBACK');
-      } catch {
-        // SQLite has rolled back already, as it does on a full disk: `err` says why.
-      }
-      throw err;
-    }
-  } finally {
-    transactionDepth.set(db, depth);
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    // SQLite may have rolled back already, as it does on a full disk.
+    if (db.isTransaction) db.exec('ROLLBACK');
+    throw err;
   }
 }

@@ -385,23 +385,19 @@ describe('matchRequests', () => {
 
 describe('an address that answers, but not as the server asked for', () => {
   it('says so, instead of failing on what it sent', async () => {
-    const other = await fakeServer((_req, res) => {
+    await using other = await fakeServer((_req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end('{"ok":true}');
     });
-    try {
-      await expect(new PlexServerClient(other.base, 'client', 'token').identity()).rejects.toThrow(/not as Plex/);
-      await expect(new JellyfinClient(other.base, 'device').authenticate('Dad', 'pass')).rejects.toThrow(/without a session/);
-    } finally {
-      await other.close();
-    }
+    await expect(new PlexServerClient(other.base, 'client', 'token').identity()).rejects.toThrow(/not as Plex/);
+    await expect(new JellyfinClient(other.base, 'device').authenticate('Dad', 'pass')).rejects.toThrow(/without a session/);
   });
 });
 
 describe('reading a Plex Watchlist', () => {
   it("fails rather than stopping short of the end, which would look like movies taken off it", async () => {
     let reads = 0;
-    const discover = await fakeServer((_req, res) => {
+    await using discover = await fakeServer((_req, res) => {
       reads++;
       const Metadata = Array.from({ length: 100 }, (_, i) => ({ guid: `plex://movie/${reads}-${i}` }));
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -414,7 +410,6 @@ describe('reading a Plex Watchlist', () => {
       expect(reads).toBe(100);
     } finally {
       PLEX_HOSTS.discover = before;
-      await discover.close();
     }
   });
 });

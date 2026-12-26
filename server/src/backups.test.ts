@@ -30,12 +30,8 @@ const rows = <T>(db: DB, sql: string) => db.prepare(sql).all().map((row) => ({ .
 const versionOf = (db: DB) => rows<{ v: number }>(db, VERSION)[0]!.v;
 /** Reads a backup, or any database file, and closes it. */
 const read = <T>(file: string, sql: string) => {
-  const db = new DatabaseSync(file, { readOnly: true });
-  try {
-    return rows<T>(db, sql);
-  } finally {
-    db.close();
-  }
+  using db = new DatabaseSync(file, { readOnly: true });
+  return rows<T>(db, sql);
 };
 const warnings = () => {
   const warn = vi.fn();

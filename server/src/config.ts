@@ -1,10 +1,8 @@
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 // Both src/ (dev) and dist/ (prod) sit one level below server/, so these
 // relative paths resolve the same way in either mode.
-const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, '../..');
+const repoRoot = path.resolve(import.meta.dirname, '../..');
 
 const truthy = (v: string | undefined) => v === '1' || v?.toLowerCase() === 'true';
 
