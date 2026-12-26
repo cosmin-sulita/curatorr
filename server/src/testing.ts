@@ -10,9 +10,14 @@ import { movieMaker, type MovieFields } from '@curatorr/shared/testing';
 import type { FastifyBaseLogger, LightMyRequestResponse } from 'fastify';
 import { buildApp } from './app.ts';
 import { migrations, openDb } from './db.ts';
+import { PLEX_HOSTS } from './integrations/plex.ts';
 import { Store, type StoredMovie } from './store.ts';
 
 export type App = Awaited<ReturnType<typeof buildApp>>['app'];
+
+// Nothing answers there. A test that needs plex.tv points these at a fake server: waiting for the real one would leave
+// it to Plex whether the tests finish in time.
+Object.assign(PLEX_HOSTS, { tv: 'http://127.0.0.1:9', discover: 'http://127.0.0.1:9' });
 
 const noop = () => {};
 
