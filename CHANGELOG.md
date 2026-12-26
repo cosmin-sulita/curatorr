@@ -2,6 +2,27 @@
 
 The commits in each version of Curatorr, newest first.
 
+## 1.8.0 (2026-12-26)
+
+- fix(settings): show the same switches on every device ([7b679fa](https://github.com/cosmin-sulita/curatorr/commit/7b679fa))
+- fix(settings): offer Seerr only once Plex or Jellyfin is connected ([0b7d8e4](https://github.com/cosmin-sulita/curatorr/commit/0b7d8e4))
+- fix(settings): say more plainly what each setting does, and for whom ([faa9f7e](https://github.com/cosmin-sulita/curatorr/commit/faa9f7e))
+- fix(settings): keep keyboard focus in place after Cancel, and read out what each switch does ([22a284f](https://github.com/cosmin-sulita/curatorr/commit/22a284f))
+- fix(settings): group your picks and your year apart from your lists ([33f73f3](https://github.com/cosmin-sulita/curatorr/commit/33f73f3))
+- fix(settings): say how many movies are never offered since Plex or Jellyfin lacks them ([75c5f33](https://github.com/cosmin-sulita/curatorr/commit/75c5f33))
+- fix(settings): say when the last sync was in plain words, also after one that failed ([35370cc](https://github.com/cosmin-sulita/curatorr/commit/35370cc))
+- feat(picks): decide on a movie together, each on your own phone ([ac66683](https://github.com/cosmin-sulita/curatorr/commit/ac66683))
+- fix(picks): leave out movies watched in the last ten months when watched ones are included ([6df0898](https://github.com/cosmin-sulita/curatorr/commit/6df0898))
+- feat(year): look back at the year, with your movies, top moods and who you watched with ([40daa11](https://github.com/cosmin-sulita/curatorr/commit/40daa11))
+- build(docker): use the Dockerfile syntax Docker comes with ([3f1be15](https://github.com/cosmin-sulita/curatorr/commit/3f1be15))
+- build(docker): keep the database and its backups out of builds from source ([4698657](https://github.com/cosmin-sulita/curatorr/commit/4698657))
+- ci(deps): use Dependabot's settings for its security fixes too ([c935004](https://github.com/cosmin-sulita/curatorr/commit/c935004))
+- ci: fail when the image ships a package with a known vulnerability ([abeb57e](https://github.com/cosmin-sulita/curatorr/commit/abeb57e))
+- ci: sign the image of every release ([0e47746](https://github.com/cosmin-sulita/curatorr/commit/0e47746))
+- ci: move latest only once the pushed image has been tried and released ([aa5d66a](https://github.com/cosmin-sulita/curatorr/commit/aa5d66a))
+- test(server): keep every test off the real plex.tv ([0c1624a](https://github.com/cosmin-sulita/curatorr/commit/0c1624a))
+- docs: use 1.7.0 in the version examples ([3ec71c9](https://github.com/cosmin-sulita/curatorr/commit/3ec71c9))
+
 ## 1.7.0 (2026-12-26)
 
 - feat(picks): say what's wrong with the picks, like too long or too old, and get others ([29a17fb](https://github.com/cosmin-sulita/curatorr/commit/29a17fb))
