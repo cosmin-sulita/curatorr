@@ -632,14 +632,17 @@ function LibrarySection({ data, demo }: { data: SettingsResponse; demo: boolean 
       </dl>
       {sync.error && (
         <div className="mt-4">
-          <Notice>Last sync failed: {sync.error}</Notice>
+          <Notice>The latest sync failed: {sync.error}</Notice>
         </div>
       )}
       <div className="mt-5 space-y-4">
         <div className="flex items-center justify-between gap-4">
           <span>
-            <span className="block font-medium">Last sync</span>
-            <span className="block text-sm text-muted">{sync.syncing ? 'Syncing now…' : relativeTime(sync.at)}</span>
+            {/* A sync that fails leaves the time of the last one that didn't. */}
+            <span className="block font-medium">{sync.error ? 'Last successful sync' : 'Last sync'}</span>
+            <span className="block text-sm text-muted first-letter:uppercase">
+              {sync.syncing ? 'Syncing now…' : relativeTime(sync.at)}
+            </span>
           </span>
           {!demo && (
             <Button onClick={() => run(syncNow)} loading={sync.syncing}>
