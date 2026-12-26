@@ -24,7 +24,7 @@ body:
     attributes:
       label: Curatorr version
       description: It's at the bottom of Settings.
-      placeholder: 1.6.1
+      placeholder: 1.7.0
     validations:
       required: true
   - type: dropdown

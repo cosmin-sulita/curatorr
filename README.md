@@ -108,7 +108,7 @@ Run `docker compose pull && docker compose up -d`. Everything Curatorr stores is
 
 Before an update changes the database, Curatorr copies it into the data folder's `backups`, as it does once a week. It keeps the three newest copies (see [Going back to a backup](#troubleshooting)).
 
-`latest` is always the newest release. To update on your own schedule, pin a version instead: `ghcr.io/cosmin-sulita/curatorr:1.6` gets only the fixes for 1.6, and `:1.6.1` stays exactly that release. Updates to the Node and Alpine base image come with releases too. The [releases](https://github.com/cosmin-sulita/curatorr/releases) list what changed, and so does the app, under Settings → What's new.
+`latest` is always the newest release. To update on your own schedule, pin a version instead: `ghcr.io/cosmin-sulita/curatorr:1.7` gets only the fixes for 1.7, and `:1.7.0` stays exactly that release. Updates to the Node and Alpine base image come with releases too. The [releases](https://github.com/cosmin-sulita/curatorr/releases) list what changed, and so does the app, under Settings → What's new.
 
 Curatorr also tells you when a new release is out. It asks GitHub for the latest release when it starts and every 6 hours. When that's newer than the one running, the Plex server owner or a Jellyfin administrator sees a dot on the Settings button, and Settings names the new version, with a link to what changed. The request carries nothing about you or your library.
 
