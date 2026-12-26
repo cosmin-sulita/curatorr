@@ -2,6 +2,28 @@
 
 The commits in each version of Curatorr, newest first.
 
+## 1.7.0 (2026-12-26)
+
+- feat(picks): say what's wrong with the picks, like too long or too old, and get others ([29a17fb](https://github.com/cosmin-sulita/curatorr/commit/29a17fb))
+- feat(picks): tick the movies you've already seen, so they don't fill your first evenings ([23dddf3](https://github.com/cosmin-sulita/curatorr/commit/23dddf3))
+- feat(settings): find out why a movie isn't offered, and to whom ([4432811](https://github.com/cosmin-sulita/curatorr/commit/4432811))
+- feat(picks): switch off genres you never want to be offered, like horror ([63bbf05](https://github.com/cosmin-sulita/curatorr/commit/63bbf05))
+- feat(picks): get something like the pick itself, with a tap under its plot ([658bfce](https://github.com/cosmin-sulita/curatorr/commit/658bfce))
+- fix(picks): stay where Back took you while another pick was still loading ([64b2955](https://github.com/cosmin-sulita/curatorr/commit/64b2955))
+- feat(picks): go straight to a pick from your watchlist, with a tile on the first question ([293adf9](https://github.com/cosmin-sulita/curatorr/commit/293adf9))
+- feat(settings): turn watching again, or when a movie would end, on or off ([3cc39c7](https://github.com/cosmin-sulita/curatorr/commit/3cc39c7))
+- feat(picks): see when a movie would end if you started it now ([0403b6a](https://github.com/cosmin-sulita/curatorr/commit/0403b6a))
+- feat(picks): movies you saw long ago come back, on a Watch again tile, in season and when watching together ([597ab9e](https://github.com/cosmin-sulita/curatorr/commit/597ab9e))
+- feat(settings): change or take back your "How was it?" answers ([984698a](https://github.com/cosmin-sulita/curatorr/commit/984698a))
+- fix(settings): keep a double tap from restoring the next movie too ([e0300c2](https://github.com/cosmin-sulita/curatorr/commit/e0300c2))
+- feat(picks): tell Curatorr how a movie was, and picks lean toward what you loved ([a4bdbb8](https://github.com/cosmin-sulita/curatorr/commit/a4bdbb8))
+- fix(app): keep What's new closed once you've closed it ([8a656e6](https://github.com/cosmin-sulita/curatorr/commit/8a656e6))
+- docs: add a roadmap ([e1f2add](https://github.com/cosmin-sulita/curatorr/commit/e1f2add))
+- docs: split CLAUDE.md by package and fill in CONTRIBUTING.md ([324fcac](https://github.com/cosmin-sulita/curatorr/commit/324fcac))
+- docs(readme): correct a few outdated steps and answer more questions ([2018f37](https://github.com/cosmin-sulita/curatorr/commit/2018f37))
+- fix(settings): give names more room beside the PIN button on phones ([b405c5e](https://github.com/cosmin-sulita/curatorr/commit/b405c5e))
+- fix(picks): keep the swipe hint and the Settings button readable over bright artwork ([2f3b28a](https://github.com/cosmin-sulita/curatorr/commit/2f3b28a))
+
 ## 1.6.1 (2026-12-26)
 
 - chore(deps): update to the latest packages ([78176e7](https://github.com/cosmin-sulita/curatorr/commit/78176e7))
