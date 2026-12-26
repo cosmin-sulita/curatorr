@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DAY, dayStart, daysBefore, pickingDay } from './clock.ts';
+import { DAY, dayStart, daysBefore, eveningsBefore, pickingDay } from './clock.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 const at = (iso: string) => Date.parse(iso);
@@ -23,6 +23,20 @@ describe('the evening clock', () => {
       expect(dayStart(four), day).toBe(four);
       expect(dayStart(four - 60_000), day).toBeLessThan(four - DAY / 2);
     }
+  });
+
+  it('counts evenings apart, with a movie that ended after midnight on the one before', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    const evening = at('2026-06-10T20:00:00-04:00');
+    expect(eveningsBefore(at('2026-06-10T18:00:00-04:00'), evening)).toBe(0);
+    expect(eveningsBefore(at('2026-06-10T01:00:00-04:00'), evening)).toBe(1);
+    expect(eveningsBefore(at('2026-06-09T22:00:00-04:00'), evening)).toBe(1);
+    // Still the same evening after midnight, and a server's clock may run ahead.
+    expect(eveningsBefore(at('2026-06-10T23:00:00-04:00'), at('2026-06-11T00:30:00-04:00'))).toBe(0);
+    expect(eveningsBefore(at('2026-06-11T09:00:00-04:00'), evening)).toBe(0);
+    // Across the nights the clocks change.
+    expect(eveningsBefore(at('2026-03-07T21:00:00-05:00'), at('2026-03-08T20:00:00-04:00'))).toBe(1);
+    expect(eveningsBefore(at('2026-10-31T21:00:00-04:00'), at('2026-11-01T20:00:00-05:00'))).toBe(1);
   });
 
   it('counts the days before an evening by the calendar, not in lots of 24 hours', () => {

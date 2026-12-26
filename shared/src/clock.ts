@@ -27,8 +27,19 @@ export function dayStart(now: number) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), DAY_TURNS_AT_HOUR).getTime();
 }
 
+/**
+ * How many evenings before the one `now` belongs to `at` was: 0 the same one, 1 the one before, also when that was
+ * after midnight.
+ */
+export function eveningsBefore(at: number, now: number) {
+  return Math.max(0, Math.round((dayStart(now) - dayStart(at)) / DAY));
+}
+
 /** How many days before the evening `now` belongs to `at` was, by the calendar: 0 today, 1 yesterday. */
 export function daysBefore(at: number, now: number) {
   const day = new Date(at).setHours(0, 0, 0, 0);
   return Math.max(0, Math.round((eveningOf(now).getTime() - day) / DAY));
 }
+
+/** A number of days back as people say it: today, yesterday, 3 days ago. */
+export const daysAgoLabel = (days: number) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);

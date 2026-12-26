@@ -158,6 +158,39 @@ describe('API (demo data)', () => {
     expect(unknown.statusCode).toBe(404);
   });
 
+  it('asks how the movie they watched last was, and goes by what they say from the next pick on', async () => {
+    const asked = async () => (await get<WizardOptionsResponse>('/api/wizard/genre')).body.howWasIt!;
+    const say = async (movieId: number, kind: string) =>
+      app
+        .inject({ method: 'POST', url: '/api/feedback', headers: { cookie }, payload: { movieId, kind } })
+        .then((res) => res.json() as { id: number });
+    const tasteChips = async () =>
+      (await get<RecommendationsResponse>('/api/recommendations?genre=Action')).body.picks.flatMap((p) =>
+        p.reasons.flatMap((r) => (r.kind === 'taste' ? [r.label] : [])),
+      );
+
+    const me = (await get<AppStatus>('/api/status')).body.profile!.id;
+    const [question] = await asked(); // Alex watched it a week ago
+    const { id: movieId, title, year, posterUrl } = ctx.store.movies().find((m) => m.title === 'The Dark Knight')!;
+    const movie = { id: movieId, title, year, posterUrl };
+    expect(question).toEqual({ profileId: me, movie, daysAgo: expect.any(Number) });
+    expect(await tasteChips()).toContain('Because you watched The Dark Knight');
+
+    const { id } = await say(movieId, 'loved');
+    expect((await asked()).map((q) => q.movie.title)).not.toContain(title);
+    expect(await tasteChips()).toContain('Because you loved The Dark Knight');
+    // Said again, it takes the first one's place.
+    expect((await say(movieId, 'disliked')).id).toBe(id);
+    expect((await tasteChips()).join()).not.toContain(title);
+
+    await app.inject({ method: 'DELETE', url: `/api/feedback/${id}`, headers: { cookie } });
+    expect((await asked())[0]).toEqual(question);
+    expect(await tasteChips()).toContain('Because you watched The Dark Knight');
+    await say(movieId, 'dismissed');
+    expect((await asked()).map((q) => q.movie.title)).not.toContain(title);
+    expect(await tasteChips()).toContain('Because you watched The Dark Knight');
+  });
+
   const cookieFor = async (name: string) => {
     const { body: profiles } = await get<Profile[]>('/api/profiles');
     const res = await app.inject({ method: 'POST', url: `/api/profiles/${profiles.find((p) => p.name === name)!.id}/select` });

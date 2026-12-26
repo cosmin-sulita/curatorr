@@ -2,6 +2,8 @@ import { createServer, type Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fromRadarr } from '../integrations/radarr.ts';
 import { PLEX_HOSTS } from '../integrations/plex.ts';
+import { syncServerState } from './mediaServer.ts';
+import { optionsFor } from './recommend.ts';
 import { settleTogether, startedTogether } from './together.ts';
 import { listen, silentLog, tempStore } from '../testing.ts';
 
@@ -95,6 +97,23 @@ describe('marking a movie watched for everyone who watched it together', () => {
     expect(seenBy(sam)).toEqual([1]);
     expect(scrobbled).toEqual(['sam-token']);
     expect(store.pendingTogether()).toEqual([]);
+  });
+
+  it('asks each of them how it was after that, also whoever watched along', async () => {
+    const { store, alex, sam, startedAt } = pickedTogether();
+    for (const id of [alex, sam]) store.addFeedback(id, 1, 'accepted', startedAt);
+    const both = [alex, sam].map((id) => store.profileRow(id)!);
+    const asked = () => optionsFor(store, both, 'genre', {}).howWasIt!.map((q) => [q.profileId, q.movie.title]);
+    expect(asked()).toEqual([]);
+    viewedAt = { 'alex-token': plexSeconds(startedAt + 2 * HOUR) };
+    await settleTogether(store, silentLog);
+    expect(asked()).toEqual([[alex, 'The Matrix'], [sam, 'The Matrix']]);
+    // Plex says Sam watched it too by now, which is only the mark's own copy.
+    viewedAt['sam-token'] = plexSeconds(Date.now());
+    await syncServerState(store, store.profileRow(sam)!, silentLog, { force: true });
+    expect(asked()).toEqual([[alex, 'The Matrix'], [sam, 'The Matrix']]);
+    store.saveReply(sam, 1, 'loved');
+    expect(asked()).toEqual([[alex, 'The Matrix']]);
   });
 
   it("doesn't count a watch from before the pick", async () => {

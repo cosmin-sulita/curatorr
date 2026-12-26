@@ -1,6 +1,6 @@
-import { APP_HEADER } from '@curatorr/shared';
+import { APP_HEADER, type WizardOption } from '@curatorr/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, errorMessage, ProxySignInError } from './api';
+import { api, ApiError, errorMessage, firstPictures, ProxySignInError } from './api';
 
 describe('api', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -51,4 +51,17 @@ describe('api', () => {
     await api('/api/status');
     expect(fetch.mock.calls.map(([, init]) => new Headers(init.headers).get(APP_HEADER))).toEqual(['1', null]);
   });
+});
+
+it("loads the first question's pictures ahead at the sizes it shows, the one it asks about first", () => {
+  const tmdb = (path: string) => `https://image.tmdb.org/t/p/${path}`;
+  const option = (id: string) => ({ id, images: [tmdb(`w1280/${id}.jpg`)] }) as WizardOption;
+  const heat = { id: 1, title: 'Heat', year: 1995, posterUrl: tmdb('w500/heat.jpg') };
+  const question = { step: 'genre' as const, total: 40, skip: false, options: [option('drama')], shelves: [option('new')] };
+  expect(firstPictures({ ...question, howWasIt: [{ profileId: 1, movie: heat, daysAgo: 1 }] })).toEqual([
+    tmdb('w185/heat.jpg'),
+    tmdb('w780/new.jpg'),
+    tmdb('w780/drama.jpg'),
+  ]);
+  expect(firstPictures(question)).toEqual([tmdb('w780/new.jpg'), tmdb('w780/drama.jpg')]);
 });

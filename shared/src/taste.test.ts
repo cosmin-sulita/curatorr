@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rankMovies } from './scoring.ts';
 import { tasteEvents, tasteProfile } from './taste.ts';
-import type { Movie } from './types.ts';
+import type { FeedbackEvent, Movie, VerdictKind } from './types.ts';
 import { DAY, movieMaker, noRatings } from './testing.ts';
 
 const movie = movieMaker({ genres: ['Horror'], posterUrl: null, fanartUrl: null });
@@ -71,7 +71,7 @@ describe('tasteProfile', () => {
     const notebook = romance('The Notebook');
     const pick = zombie();
     const taste = tasteProfile([night, notebook, pick], tasteEvents(watchedAt([night, notebook], 10), []), NOW);
-    expect(taste.because(pick)?.title).toBe('Night of the Living Dead');
+    expect(taste.because(pick)).toEqual({ movie: night, loved: false });
   });
 
   it("explains a pick only with a watched movie it may name, such as one everyone picking may see", () => {
@@ -80,16 +80,105 @@ describe('tasteProfile', () => {
     const pick = zombie();
     const library = [dawn, shaun, pick];
     const events = tasteEvents(watchedAt([dawn, shaun], 10), []);
-    expect(tasteProfile(library, events, NOW).because(pick)?.title).toBe('Dawn of the Dead');
+    expect(tasteProfile(library, events, NOW).because(pick)?.movie.title).toBe('Dawn of the Dead');
     const notR = (m: Movie) => m.certification !== 'R';
     const taste = tasteProfile(library, events, NOW, notR);
-    expect(taste.because(pick)?.title).toBe('Shaun of the Dead');
+    expect(taste.because(pick)?.movie.title).toBe('Shaun of the Dead');
     // What it likes stays the same.
     expect(taste.affinity(pick)).toBe(tasteProfile(library, events, NOW).affinity(pick));
   });
 });
 
+describe('what they said of a movie', () => {
+  const said = (m: Movie, kind: VerdictKind, daysAgo = 1): FeedbackEvent => ({
+    movieId: m.id,
+    kind,
+    createdAt: NOW - daysAgo * DAY,
+  });
+
+  it('makes more of a movie they loved, and less of one that was fine, than of one they said nothing of', () => {
+    const [seenZombie, seenRomance, z, r] = [zombie(), romance(), zombie(), romance()];
+    const library = [seenZombie, seenRomance, z, r];
+    const watched = watchedAt([seenZombie, seenRomance], 10);
+    /** How much more it likes another zombie movie than another romance. */
+    const lean = (...feedback: FeedbackEvent[]) => {
+      const taste = tasteProfile(library, tasteEvents(watched, feedback), NOW);
+      return taste.affinity(z) - taste.affinity(r);
+    };
+    expect(lean()).toBeCloseTo(0, 10);
+    expect(lean(said(seenZombie, 'loved'))).toBeGreaterThan(0.1);
+    expect(lean(said(seenZombie, 'fine'))).toBeLessThan(-0.1);
+    expect(lean(said(seenZombie, 'disliked'))).toBeLessThan(lean(said(seenZombie, 'fine')));
+  });
+
+  it('likes fewer movies like one that wasn\'t for them, though one bad horror movie doesn\'t rule out horror', () => {
+    const [good, bad, z, r] = [zombie(), zombie(), zombie(), romance()];
+    const library = [good, bad, z, r];
+    const only = tasteProfile(library, tasteEvents(watchedAt([bad], 10), [said(bad, 'disliked')]), NOW);
+    expect(only.affinity(z)).toBeLessThan(-0.9);
+    expect(only.affinity(z)).toBeLessThan(only.affinity(r));
+    const both = tasteProfile(library, tasteEvents(watchedAt([good, bad], 10), [said(bad, 'disliked')]), NOW);
+    expect(both.affinity(z)).toBeGreaterThan(both.affinity(r));
+  });
+
+  it('compares a movie that may come up again with the rest of the taste, below 0 when it is unlike it', () => {
+    const [disliked, started] = [zombie(), zombie()];
+    const accepted: FeedbackEvent = { movieId: started.id, kind: 'accepted', createdAt: NOW - DAY };
+    const events = tasteEvents(watchedAt([disliked], 10), [said(disliked, 'disliked'), accepted]);
+    expect(tasteProfile([disliked, started], events, NOW).affinity(started)).toBeLessThan(-0.9);
+  });
+
+  it('names a movie they loved as one they loved, and never one that wasn\'t for them', () => {
+    const [night, dawn, pick] = [zombie('Night of the Living Dead'), zombie('Dawn of the Dead'), zombie()];
+    const library = [night, dawn, pick];
+    const watched = watchedAt([night, dawn], 10);
+    const because = (...feedback: FeedbackEvent[]) =>
+      tasteProfile(library, tasteEvents(watched, feedback), NOW).because(pick);
+    expect(because(said(dawn, 'loved'))).toEqual({ movie: dawn, loved: true });
+    expect(because(said(night, 'disliked'))).toEqual({ movie: dawn, loved: false });
+    expect(because(said(night, 'disliked'), said(dawn, 'disliked'))).toBeNull();
+  });
+
+  it("counts at once for last night's movie, and from tomorrow for tonight's", () => {
+    const [lastNight, tonight, z] = [zombie(), zombie(), zombie()];
+    const library = [lastNight, tonight, z];
+    const watched = [...watchedAt([lastNight], 1), ...watchedAt([tonight], 1 / 24)];
+    const justNow = (m: Movie) => said(m, 'loved', 0);
+    const taste = tasteProfile(library, tasteEvents(watched, [justNow(lastNight), justNow(tonight)]), NOW);
+    expect(taste.confidence).toBeCloseTo(1 / 11, 10);
+    expect(taste.because(z)?.movie).toBe(lastNight);
+  });
+});
+
 describe('tasteEvents', () => {
+  it('weighs a movie by what they said of it, dated by the watch', () => {
+    const [loved, fine, disliked] = [movie(), movie(), movie()];
+    const [closed, marked, undated] = [movie(), movie(), movie()];
+    const watch = (m: Movie, viewedAt: number | null = NOW - 2 * DAY) => ({ movieId: m.id, viewedAt });
+    const reply = (m: Movie, kind: FeedbackEvent['kind']) => ({ movieId: m.id, kind, createdAt: NOW });
+    const events = tasteEvents(
+      [watch(loved), watch(fine), watch(disliked), watch(closed), watch(undated, null)],
+      [
+        reply(loved, 'loved'),
+        reply(fine, 'fine'),
+        reply(disliked, 'disliked'),
+        reply(closed, 'dismissed'),
+        // Watched along on another account: only the mark says so, and what they said.
+        { movieId: marked.id, kind: 'seen', createdAt: NOW - DAY },
+        reply(marked, 'loved'),
+        reply(undated, 'loved'),
+      ],
+    );
+    expect(events).toEqual([
+      { movieId: loved.id, at: NOW - 2 * DAY, weight: 2, loved: true },
+      { movieId: fine.id, at: NOW - 2 * DAY, weight: 0.5 },
+      { movieId: disliked.id, at: NOW - 2 * DAY, weight: -0.5 },
+      { movieId: closed.id, at: NOW - 2 * DAY, weight: 1 },
+      { movieId: undated.id, at: NOW, weight: 2, loved: true },
+      { movieId: marked.id, at: NOW - DAY, weight: 2, loved: true },
+    ]);
+  });
+
   it('counts a movie once, by its strongest sign', () => {
     const [a, b] = [movie(), movie()];
     const events = tasteEvents(

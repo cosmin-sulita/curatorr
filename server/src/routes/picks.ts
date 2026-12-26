@@ -6,6 +6,7 @@ import {
   dayStart,
   genreById,
   isMark,
+  isReply,
   moodById,
   shelfById,
   themeById,
@@ -13,7 +14,6 @@ import {
   type Criteria,
   type FeedbackResponse,
   type HiddenMovie,
-  type ListedMovie,
   type UndoResponse,
   type WatchlistRemoval,
 } from '@curatorr/shared';
@@ -28,6 +28,7 @@ import {
   optionsFor,
   recommendFor,
   similarFor,
+  toListed,
 } from '../services/recommend.ts';
 import { startedTogether } from '../services/together.ts';
 import { requireGroup, requireProfile } from '../session.ts';
@@ -56,7 +57,10 @@ const criteriaSchema = z.object({
   shelf,
 });
 
-/** Whom a personal mark is for: those `profileIds` names among the people watching, or the device's profile. */
+/**
+ * Whom a mark is for, or who said how a movie was: those `profileIds` names among the people watching, or the device's
+ * profile.
+ */
 function markedFor(group: ProfileRow[], profileIds?: number[]): ProfileRow[] {
   const wanted = [...new Set(profileIds ?? [group[0]!.id])];
   const targets = wanted.flatMap((id) => group.find((r) => r.id === id) ?? []);
@@ -108,9 +112,9 @@ export const pickRoutes: RouteModule = (app, { store }) => {
   });
 
   /**
-   * Shown, skipped and played picks count for everyone watching; Seen it, Never and Watchlist for whoever
-   * `profileIds` names among them (the device's profile when it's on its own). Every row is saved at the
-   * same moment, so ranking for the group counts a shared one once.
+   * Shown, skipped and played picks count for everyone watching; Seen it, Never and Watchlist, and what "How was it?"
+   * gets back, for whoever `profileIds` names among them (the device's profile when it's on its own). Every row is
+   * saved at the same moment, so ranking for the group counts a shared one once.
    */
   app.post('/api/feedback', async (req): Promise<FeedbackResponse> => {
     const group = requireGroup(req, store);
@@ -124,7 +128,7 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     );
     const movie = store.movie(body.movieId);
     if (!movie) throw new HttpError(404, 'Movie not found');
-    const personal = isMark(body.kind);
+    const personal = isMark(body.kind) || isReply(body.kind);
     const targets = personal ? markedFor(group, body.profileIds) : group;
     allowedForEach(store, movie, targets);
     const at = Date.now();
@@ -186,9 +190,7 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     return newestFirst.flatMap(({ movieId, ...entry }): HiddenMovie[] => {
       const movie = store.movie(movieId);
       if (!movie || !allowedFor(movie, limits)) return [];
-      // Only what the lists show: a long watchlist is hundreds of movies.
-      const listed: ListedMovie = { id: movie.id, title: movie.title, year: movie.year, posterUrl: movie.posterUrl };
-      return [{ ...entry, movie: listed }];
+      return [{ ...entry, movie: toListed(movie) }];
     });
   });
 };

@@ -6,7 +6,6 @@ Want to build one of these, or have another idea? [Open an issue](https://github
 
 ## Next
 
-- **"How was it?"** After someone watches a movie, Curatorr asks them: Loved it, Fine or Not for me. Right now every finished watch counts as one they liked, so even a movie they hated brings more like it.
 - **"Ends at 23:40".** Beside the length, the pick says when the movie would be over if you started it now.
 - **A Watchlist tile.** A shortcut on the first question, like Just arrived, to a pick from your watchlist, or from everyone's when you're watching together. Right now the Watchlist only ranks a movie higher.
 - **"Something like this" on the pick itself.** Right now it's only in the menu of the posters under "Other good picks".

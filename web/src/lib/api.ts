@@ -257,12 +257,14 @@ export const wizardQuery = (step: WizardStep, criteria: Criteria) =>
 export const questionPicture = <T extends string | undefined>(step: WizardStep, url: T): T =>
   step === 'genre' ? sized(url, PICTURE.tile) : step === 'theme' ? sized(url, PICTURE.fan) : url;
 
-/** The pictures a question shows first: the first question's shortcuts, then the answers'. */
-export const firstPictures = (d: WizardOptionsResponse) =>
-  [...(d.shelves ?? []), ...d.options]
+/** The pictures a question shows first: the posters "How was it?" asks about, the shortcuts', then the answers'. */
+export const firstPictures = (d: WizardOptionsResponse) => [
+  ...(d.howWasIt ?? []).map((q) => sized(q.movie.posterUrl, PICTURE.fan)),
+  ...[...(d.shelves ?? []), ...d.options]
     .flatMap((o) => o.images)
     .slice(0, FIRST_PICTURES)
-    .map((url) => questionPicture(d.step, url));
+    .map((url) => questionPicture(d.step, url)),
+];
 
 export function useWizardOptions(step: WizardStep, criteria: Criteria) {
   return useQuery(wizardQuery(step, criteria));
@@ -303,8 +305,8 @@ export function useLikeSeeds(q: string, enabled = true) {
 
 /**
  * `keepalive` lets the request finish while the page is being left (e.g. opening the media server).
- * Watching together, `profileIds` says who Seen it, Never or Watchlist is for; other marks are for everyone.
- * `ids` are the rows saved, one per person.
+ * Watching together, `profileIds` says who Seen it, Never or Watchlist is for, and who said how a movie was; the rest
+ * is for everyone. `ids` are the rows saved, one per person.
  */
 export function sendFeedback(movieId: number, kind: FeedbackKind, opts: { keepalive?: boolean; profileIds?: number[] } = {}) {
   return api<FeedbackResponse>('/api/feedback', {

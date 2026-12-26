@@ -27,7 +27,8 @@ export type Direction = 'forward' | 'back' | 'none';
 const placeOf = (state: unknown) => (state as { idx?: number } | null)?.idx ?? 0;
 let place = placeOf(window.history.state);
 let direction: Direction = 'forward';
-// When the screen last changed: the second tap of a double tap mustn't act on the screen the first one opened.
+// When the screen, or something on it, last changed: the second tap of a double tap mustn't act on what the first one
+// opened.
 let arrivedAt = 0;
 let moves = 0;
 
@@ -46,6 +47,11 @@ window.addEventListener('popstate', (e) => {
 
 /** True for a moment after moving to another screen (Back included), so the taps that matter can wait it out. */
 export const justArrived = (ms = 300) => performance.now() - arrivedAt < ms;
+
+/** Something came or went on the screen itself, so what's under the finger changed: taps wait as after a move. */
+export function holdTaps() {
+  arrivedAt = performance.now();
+}
 
 /** How many times the app has moved to another screen since it opened (see Title). */
 export const arrivals = () => moves;

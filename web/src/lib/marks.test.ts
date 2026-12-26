@@ -1,6 +1,15 @@
 import type { Pick, Profile } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
-import { isMarkList, markMessage, putBackAt, stillMarkedMessage, unwatchlistMessage, withWatchlist } from './marks';
+import {
+  howWas,
+  isMarkList,
+  markMessage,
+  putBackAt,
+  replyMessage,
+  stillMarkedMessage,
+  unwatchlistMessage,
+  withWatchlist,
+} from './marks';
 
 const person = (id: number, name: string): Profile => ({
   id,
@@ -65,6 +74,27 @@ describe('what a mark says', () => {
     expect(unwatchlistMessage('Heat', 'synced', 'plex', { off: ['A'], kept: ['B'], together: true })).toBe(
       "Removed Heat from A's watchlist, but it's still on B's watchlist",
     );
+  });
+});
+
+describe('"How was it?"', () => {
+  it('asks about the movie, by name when several watch together', () => {
+    expect(howWas('Heat')).toBe('How was Heat?');
+    expect(howWas('Heat', 'A')).toBe('A, how was Heat?');
+    expect(howWas('O Brother, Where Art Thou?')).toBe('How was O Brother, Where Art Thou?');
+  });
+
+  it('says what an answer does', () => {
+    expect(replyMessage('loved', 'Heat')).toBe("You'll get more movies like Heat");
+    expect(replyMessage('fine', 'Heat')).toBe('Noted: Heat was fine');
+    expect(replyMessage('disliked', 'Heat')).toBe("You'll get fewer movies like Heat");
+    expect(replyMessage('dismissed', 'Heat')).toBe("Won't ask about Heat again");
+  });
+
+  it('names who said it, when several watch together', () => {
+    expect(replyMessage('loved', 'Heat', 'A')).toBe('A will get more movies like Heat');
+    expect(replyMessage('fine', 'Heat', 'A')).toBe('Noted: Heat was fine for A');
+    expect(replyMessage('dismissed', 'Heat', 'A')).toBe("Won't ask A about Heat again");
   });
 });
 

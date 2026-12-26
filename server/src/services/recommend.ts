@@ -5,6 +5,7 @@ import {
   eligibleMovies,
   excludedIds,
   isSurprise,
+  isVerdict,
   onServer,
   qualityScore,
   rankMovies,
@@ -13,11 +14,13 @@ import {
   surpriseOrder,
   tasteEvents,
   tasteProfile,
+  toAsk,
   wantedIds,
   wizardOptions,
   type Criteria,
   type FeedbackEvent,
   type LikeSeed,
+  type ListedMovie,
   type MediaServer,
   type Movie,
   type MovieDTO,
@@ -141,11 +144,11 @@ function dedupe(events: FeedbackEvent[]): FeedbackEvent[] {
 }
 
 /**
- * The context and options for ranking at `now`, for one profile or several watching together.
- * Together, a movie is out if anyone watched it or marked it Seen it or Never; everyone's limits apply;
- * a saga goes on from where everyone has got to, past the parts only some have seen; anyone's watchlist and requests count; and tastes blend
- * (see `tastePoints`). One profile is a group of one. `taste` also works out tastes, which only ranking
- * the picks needs.
+ * The context and options for ranking at `now`, for one profile or several watching together. Together, a movie is out
+ * if anyone watched it, marked it Seen it or Never, or said it wasn't for them; everyone's limits apply; a saga goes on
+ * from where everyone has got to, past the parts only some have seen; anyone's watchlist and requests count; and tastes
+ * blend (see `tastePoints`). One profile is a group of one. `taste` also works out tastes, which only ranking the picks
+ * needs.
  */
 export function picking(group: ProfileData | ProfileData[], now: number, { taste = false } = {}): Picking {
   const members = Array.isArray(group) ? group : [group];
@@ -156,6 +159,8 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
   const requireServer = server && d.movies.some((m) => onServer(m, server)) ? server : null;
   const views = members.map((m) => {
     const watched = new Set(m.watched.map((w) => w.movieId));
+    // Without a media server, only what they said of a movie ("How was it?") tells that they watched it.
+    if (!server) for (const e of m.feedback) if (isVerdict(e.kind)) watched.add(e.movieId);
     // For sagas, "watched" also covers "Seen it".
     const seen = new Set([...watched, ...m.feedback.filter((e) => e.kind === 'seen').map((e) => e.movieId)]);
     // Only requests still waiting to be watched get the boost and the label.
@@ -179,11 +184,12 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
   );
   const requested = union(views.map((v) => v.requested));
   const watchlist = union(members.map((m) => m.watchlist));
+  const disliked = new Set(feedback.flatMap((e) => (e.kind === 'disliked' ? [e.movieId] : [])));
   const ctx: ProfileContext = {
     watched,
     feedback,
     ...limits,
-    sagas: sagaState(playable, seenByAll),
+    sagas: sagaState(playable, seenByAll, disliked),
     requireServer,
     includeWatched: d.includeWatched,
   };
@@ -267,6 +273,9 @@ export function toDTO(store: Store, m: StoredMovie, profileId?: number): MovieDT
   };
 }
 
+/** What Settings' lists and "How was it?" show of a movie, and no more: a long watchlist is hundreds of them. */
+export const toListed = (m: Movie): ListedMovie => ({ id: m.id, title: m.title, year: m.year, posterUrl: m.posterUrl });
+
 /** The profiles picking: one, or several watching together. */
 const groupData = (store: Store, rows: ProfileRow[]) => rows.map((row) => profileData(store, row));
 
@@ -308,12 +317,17 @@ export function pickingFor(store: Store, rows: ProfileRow[], now: number, { tast
 
 export function optionsFor(store: Store, rows: ProfileRow[], step: WizardStep, criteria: Criteria): WizardOptionsResponse {
   const now = Date.now();
-  const { ctx, eligible } = pickingFor(store, rows, now).picking;
-  return wizardOptions(eligible, step, criteria, {
+  const { group, picking: { ctx, eligible } } = pickingFor(store, rows, now);
+  const options = wizardOptions(eligible, step, criteria, {
     image: (m, kind) => (kind === 'fanart' ? (m.fanartUrl ?? m.posterUrl) : (m.posterUrl ?? m.fanartUrl)),
     sagaStarters: ctx.sagas?.starters,
     now,
   });
+  // The first question also asks how the movies they just watched were.
+  if (step !== 'genre') return options;
+  const allowed = store.movies().filter((m) => allowedFor(m, ctx));
+  const asks = toAsk(group, allowed, { now, server: group[0]!.server });
+  return { ...options, howWasIt: asks.map((ask) => ({ ...ask, movie: toListed(ask.movie) })) };
 }
 
 async function toResponse(store: Store, group: ProfileData[], ranked: RankedMovie[]): Promise<RecommendationsResponse> {
@@ -349,8 +363,8 @@ export async function similarFor(store: Store, rows: ProfileRow[], likedId: numb
 
 /**
  * Movies to start "Something like…" from: without a query, what the profile (or anyone watching
- * together) watched on the media server or marked "Seen it", most recent first; with one, matching titles in the
- * library, watched first. Only movies everyone may see.
+ * together) watched on the media server, marked "Seen it" or said how it was, most recent first, without those that
+ * weren't for one of them; with one, matching titles in the library, watched first. Only movies everyone may see.
  */
 export function likeSeeds(store: Store, rows: ProfileRow[], q = ''): LikeSeed[] {
   const { group, picking: { ctx } } = pickingFor(store, rows, Date.now());
@@ -360,6 +374,9 @@ export function likeSeeds(store: Store, rows: ProfileRow[], q = ''): LikeSeed[] 
     for (const w of d.watched) latest(w.movieId, w.viewedAt ?? 0);
     for (const e of d.feedback) if (e.kind === 'seen') latest(e.movieId, e.createdAt);
   }
+  const verdicts = group.flatMap((d) => d.feedback.filter((e) => isVerdict(e.kind)));
+  for (const e of verdicts) if (!watchedAt.has(e.movieId)) latest(e.movieId, e.createdAt);
+  const disliked = new Set(verdicts.flatMap((e) => (e.kind === 'disliked' ? [e.movieId] : [])));
   const movies = store.movies().filter((m) => allowedFor(m, ctx));
   const toSeed = (m: StoredMovie): LikeSeed => ({
     id: m.id,
@@ -372,7 +389,7 @@ export function likeSeeds(store: Store, rows: ProfileRow[], q = ''): LikeSeed[] 
   const query = fold(q.trim());
   if (!query) {
     return movies
-      .filter((m) => watchedAt.has(m.id))
+      .filter((m) => watchedAt.has(m.id) && !disliked.has(m.id))
       .sort((a, b) => watchedAt.get(b.id)! - watchedAt.get(a.id)! || a.title.localeCompare(b.title))
       .slice(0, LIKE_RECENT)
       .map(toSeed);

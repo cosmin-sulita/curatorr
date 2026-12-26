@@ -1,4 +1,4 @@
-import type { AppStatus, Profile, RecommendationsResponse } from '@curatorr/shared';
+import type { AppStatus, Profile, RecommendationsResponse, WizardOptionsResponse } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.ts';
 import { togetherUntil } from '../session.ts';
@@ -117,6 +117,32 @@ describe('watching together (demo data)', () => {
     const { ids: rows } = res.json() as { ids: number[] };
     await undo(cookie, rows[0]!);
     expect(kinds('Sam', up)).toEqual([]);
+  });
+
+  it('asks each of them how a movie they both watched was, and saves what each says for them alone', async () => {
+    const cookie = cookiesOf(await together(['Alex', 'Sam']));
+    const paddington = movieId('Paddington 2'); // Sam watched it a week ago
+    const asked = async () =>
+      (await get<WizardOptionsResponse>('/api/wizard/genre', cookie)).howWasIt!.map((q) => [q.profileId, q.movie.title]);
+    const say = (kind: string, who?: number) => feedback(cookie, { movieId: paddington, kind, profileIds: [who] });
+    expect(await asked()).toEqual([]);
+    ctx.store.addWatched(ids.Alex!, paddington, Date.now() - 24 * 60 * 60 * 1000);
+    try {
+      expect(await asked()).toEqual([[ids.Alex, 'Paddington 2'], [ids.Sam, 'Paddington 2']]);
+      const res = await say('loved', ids.Alex);
+      expect(res.json()).toEqual({ id: expect.any(Number), ids: [expect.any(Number)] });
+      expect([kinds('Alex', paddington), kinds('Sam', paddington)]).toEqual([['loved'], []]);
+      expect(await asked()).toEqual([[ids.Sam, 'Paddington 2']]);
+      expect((await say('fine', ids.Kids)).statusCode).toBe(400);
+
+      const sams = (await say('dismissed', ids.Sam)).json() as { id: number };
+      expect(await asked()).toEqual([]);
+      expect((await undo(cookie, sams.id)).statusCode).toBe(200);
+      expect(await asked()).toEqual([[ids.Sam, 'Paddington 2']]);
+      await undo(cookie, (res.json() as { id: number }).id);
+    } finally {
+      ctx.store.removeWatched(ids.Alex!, paddington);
+    }
   });
 
   it('refuses marks for someone outside the group, and Undo of their marks', async () => {

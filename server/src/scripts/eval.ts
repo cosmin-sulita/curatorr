@@ -45,6 +45,7 @@ import {
   fold,
   genreById,
   isSurprise,
+  isVerdict,
   libraryIndex,
   matchesShelf,
   moodById,
@@ -577,14 +578,17 @@ function tonight(profileId: number) {
 // "Something like…": what its lists hold, and why
 // ---------------------------------------------------------------------------
 
-/** The movies a profile starts "Something like…" from, as the app lists them: watched or marked "Seen it". */
+/**
+ * The movies a profile starts "Something like…" from, as the app lists them: watched, marked "Seen it" or said how it
+ * was, except "Not for me".
+ */
 function likeSeeds(profileId: number, at: number): Movie[] {
+  const marks = feedback.filter((f) => f.profile_id === profileId && f.created_at < at);
   const ids = new Set([
     ...watched.filter((w) => w.profile_id === profileId && (w.viewed_at ?? 0) < at).map((w) => w.movie_id),
-    ...feedback
-      .filter((f) => f.profile_id === profileId && f.kind === 'seen' && f.created_at < at)
-      .map((f) => f.movie_id),
+    ...marks.filter((f) => f.kind === 'seen' || isVerdict(f.kind)).map((f) => f.movie_id),
   ]);
+  for (const f of marks) if (f.kind === 'disliked') ids.delete(f.movie_id);
   return [...ids].flatMap((id) => movieById.get(id) ?? []);
 }
 

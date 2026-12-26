@@ -58,8 +58,18 @@ export interface Saga {
   parts: number;
 }
 
-/** What the profile did with a pick. `later` is the Watchlist button's internal name. */
-export const FEEDBACK_KINDS = ['shown', 'skipped', 'seen', 'never', 'accepted', 'later'] as const;
+/** The answers to "How was it?" about a movie someone watched: Loved it, Fine and Not for me. */
+export const VERDICT_KINDS = ['loved', 'fine', 'disliked'] as const;
+export type VerdictKind = (typeof VERDICT_KINDS)[number];
+export const isVerdict = (kind: FeedbackKind): kind is VerdictKind => (VERDICT_KINDS as readonly string[]).includes(kind);
+
+/** What it gets back: an answer, or its ✕ (`dismissed`), which only says not to ask again. One per person and movie. */
+export const REPLY_KINDS = [...VERDICT_KINDS, 'dismissed'] as const;
+export type ReplyKind = (typeof REPLY_KINDS)[number];
+export const isReply = (kind: FeedbackKind): kind is ReplyKind => (REPLY_KINDS as readonly string[]).includes(kind);
+
+/** What the profile did with a pick, and what it said of a movie. `later` is the Watchlist button's internal name. */
+export const FEEDBACK_KINDS = ['shown', 'skipped', 'seen', 'never', 'accepted', 'later', ...REPLY_KINDS] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 
 /** The marks: kept until undone, listed in Settings, and saved for whoever the "For whom?" sheet names. */
@@ -124,6 +134,16 @@ export interface WizardOptionsResponse {
   skip: boolean;
   /** The first question's shortcuts, which go straight to a pick. */
   shelves?: WizardOption[];
+  /** On the first question, whom to ask about which movie they just watched, in the order to ask. */
+  howWasIt?: HowWasIt[];
+}
+
+/** "How was Heat?", for one of those picking. */
+export interface HowWasIt {
+  profileId: number;
+  movie: ListedMovie;
+  /** How many evenings ago they watched it: 0 today, 1 last night. */
+  daysAgo: number;
 }
 
 export interface Reason {
@@ -190,7 +210,7 @@ export interface MovieDTO {
   tmdbId: number | null;
 }
 
-/** A movie on one of the profile's lists in Settings, with all they show of it. */
+/** A movie on one of the profile's lists in Settings, or in "How was it?", with all they show of it. */
 export interface ListedMovie {
   id: number;
   title: string;

@@ -1,5 +1,5 @@
 // What a pick's buttons save, and how each is undone: one place for the rules the routes and watching together share.
-import { isMark, type FeedbackKind, type ServerSyncResult } from '@curatorr/shared';
+import { isMark, isReply, type FeedbackKind, type ServerSyncResult } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import { transaction } from '../db.ts';
 import type { ProfileRow, StoredMovie, Store } from '../store.ts';
@@ -8,7 +8,10 @@ import { applyMark, isServerMark, revertMark } from './mediaServer.ts';
 /** How long shown picks and skips count. */
 const FEEDBACK_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
-/** Shows and skips only matter for a while. Plays started from Curatorr are kept: they're part of a profile's taste. */
+/**
+ * Shows and skips only matter for a while. Plays started from Curatorr are kept, and so is what people said of a movie:
+ * they're part of a profile's taste.
+ */
 export function pruneFeedback(store: Store, now = Date.now()) {
   store.pruneFeedback(now - FEEDBACK_RETENTION_MS);
 }
@@ -20,9 +23,10 @@ export function overall(results: ServerSyncResult[]): ServerSyncResult {
 }
 
 /**
- * Saves `kind` for each of `rows`, together and at one moment, so ranking for a group counts a shared row once. Seen it
- * and Watchlist then go to each one's media server account, remembering where Curatorr changed it so Undo changes it
- * back. Answers the rows' ids, in the order of `rows`, and what the media server did, for the kinds it hears of.
+ * Saves `kind` for each of `rows`, together and at one moment, so ranking for a group counts a shared row once. What
+ * "How was it?" gets back takes the place of what they said of the movie before. Seen it and Watchlist then go to each
+ * one's media server account, remembering where Curatorr changed it so Undo changes it back. Answers the rows' ids, in
+ * the order of `rows`, and what the media server did, for the kinds it hears of.
  */
 export async function saveFeedback(
   store: Store,
@@ -32,7 +36,9 @@ export async function saveFeedback(
   log: FastifyBaseLogger,
   at = Date.now(),
 ): Promise<{ ids: number[]; server?: ServerSyncResult }> {
-  const ids = transaction(store.db, () => rows.map((row) => store.addFeedback(row.id, movie.id, kind, at)));
+  const save = (row: ProfileRow) =>
+    isReply(kind) ? store.saveReply(row.id, movie.id, kind, at) : store.addFeedback(row.id, movie.id, kind, at);
+  const ids = transaction(store.db, () => rows.map(save));
   if (!isServerMark(kind)) return { ids };
   const results = await Promise.all(
     rows.map(async (row, i) => {
@@ -45,9 +51,10 @@ export async function saveFeedback(
 }
 
 /**
- * Undoes one row of `row`'s feedback. A shown, skipped or played pick just goes. A mark goes with every mark of its kind
- * for the movie, and the media server is changed back only where Curatorr changed it: answers what it did then. When
- * that failed the marks stay, since the server still has it, and so does the way to undo it later.
+ * Undoes one row of `row`'s feedback. A shown, skipped or played pick just goes, and so does what they said of a movie,
+ * so "How was it?" may ask again. A mark goes with every mark of its kind for the movie, and the media server is
+ * changed back only where Curatorr changed it: answers what it did then. When that failed the marks stay, since the
+ * server still has it, and so does the way to undo it later.
  */
 export async function undoFeedback(
   store: Store,

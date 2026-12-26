@@ -25,11 +25,12 @@ Fastify 5, with Node's built-in SQLite. Paths start from `server/src/` or the re
 - `services/recommend.ts`: `profileData` reads what ranking needs from the store, and `picking` turns it into the context and `RankOptions`. `npm run eval` calls `picking` for earlier moments, so every ranking input must go through it.
   - **Kept for a screen's look-ahead:** requests go through `pickingFor`, which keeps `groupData` + `picking` for the last four groups (each in its order, and with taste per evening, `dayStart`) until the next write to the database: `Store.version()` is SQLite's `total_changes()`, which every insert, update and delete moves. Only `opts.now` is the request's own, so ranking must read nothing but the store and `now`, or the memo would serve it stale.
   - **Watching together:** `picking` takes one profile or several; a profile on its own is a group of one, and `npm run eval -- --compare` must stay at +0.000 when this changes. Together:
-    - a movie is out if anyone watched it or marked it Seen it or Never;
+    - a movie is out if anyone watched it, marked it Seen it or Never, or said it wasn't for them;
     - limits (`limitsOf`) are intersections, and sagas use what everyone has seen, but a part only some of them have seen doesn't hold back the next (decided with the maintainer);
     - watchlists and requests are unions, with `wantedBy` naming whose for the chips;
     - each member's taste blends in `tastePoints` (half the mean plus half the lowest, without members who have no history);
     - feedback is the union, deduplicated by movie, kind and time, so a group's skip saved for each member counts once.
+  - **"How was it?":** `optionsFor` adds whom to ask about which movie (`howWasIt`) to the first question, from what `pickingFor` already holds, so there's no request of its own.
 
 ## Plex and Jellyfin
 

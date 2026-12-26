@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Link } from '../lib/router';
 import { Img, PICTURE, sized } from './ui';
 
@@ -36,6 +36,7 @@ export function PosterFan({ images }: { images: string[] }) {
  */
 export function FanCard({
   to,
+  onClick,
   icon,
   title,
   subtitle,
@@ -43,6 +44,8 @@ export function FanCard({
   className,
 }: {
   to?: string;
+  /** Before the list opens; `preventDefault` keeps it closed. */
+  onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
   icon: ReactNode;
   title: string;
   subtitle: ReactNode;
@@ -61,7 +64,7 @@ export function FanCard({
   );
   const card = 'flex items-center gap-4 rounded-2xl bg-surface py-3 pr-5 pl-4 ring-1 ring-line';
   return to ? (
-    <Link to={to} className={clsx(className, card, 'press-row transition hover:bg-raised')}>
+    <Link to={to} onClick={onClick} className={clsx(className, card, 'press-row transition hover:bg-raised')}>
       {content}
     </Link>
   ) : (

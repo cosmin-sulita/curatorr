@@ -1,6 +1,6 @@
 // What the profile did and wants: skips, picks it passed over, its watchlist and requests, new arrivals, and the
 // daily shuffle. "Something like…" adds these as they are; the wizard's picks weigh what's wanted more (ranking.ts).
-import { DAY, dayStart, pickingDay } from './clock.ts';
+import { DAY, dayStart, daysAgoLabel, pickingDay } from './clock.ts';
 import type { RankOptions } from './ranking.ts';
 import { arrivedDaysAgo, daysInLibrary } from './shelves.ts';
 import type { FeedbackEvent, Movie, Reason } from './types.ts';
@@ -151,7 +151,5 @@ export function wantedReasons(adj: { onWatchlist: boolean; requested: boolean },
 /** The chip for a movie that just arrived in the library. */
 export function addedReasons(adj: { addedDaysAgo: number | null }): Reason[] {
   const days = adj.addedDaysAgo;
-  if (days == null) return [];
-  const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
-  return [{ kind: 'added', label: `Added ${when}` }];
+  return days == null ? [] : [{ kind: 'added', label: `Added ${daysAgoLabel(days)}` }];
 }
