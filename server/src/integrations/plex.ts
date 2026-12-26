@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import type { RestrictionProfile } from '@curatorr/shared';
-import { config } from '../config.js';
-import { normalizeBaseUrl, notTheApp, request, requestJson, requestOk, TIMEOUT, UpstreamError } from '../http.js';
+import { config } from '../config.ts';
+import { normalizeBaseUrl, notTheApp, request, requestJson, requestOk, TIMEOUT, UpstreamError } from '../http.ts';
 
 /** Plex's cloud hosts. Exported so tests can point them at a fake server. */
 export const PLEX_HOSTS = {
@@ -251,13 +251,13 @@ export interface PlexItem {
 
 export class PlexServerClient {
   readonly baseUrl: string;
+  private readonly clientId: string;
+  private readonly token: string;
 
-  constructor(
-    url: string,
-    private readonly clientId: string,
-    private readonly token: string,
-  ) {
+  constructor(url: string, clientId: string, token: string) {
     this.baseUrl = normalizeBaseUrl(url);
+    this.clientId = clientId;
+    this.token = token;
   }
 
   private get<T>(path: string, timeoutMs: number = TIMEOUT.read) {

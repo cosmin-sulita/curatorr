@@ -1,8 +1,8 @@
 import type { AppStatus, Profile, RecommendationsResponse } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../app.js';
-import { togetherUntil } from '../session.js';
-import { cookiesOf, tempApp } from '../testing.js';
+import { buildApp } from '../app.ts';
+import { togetherUntil } from '../session.ts';
+import { cookiesOf, tempApp } from '../testing.ts';
 
 describe('watching together (demo data)', () => {
   let close: () => Promise<void>;

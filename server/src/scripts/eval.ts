@@ -68,11 +68,11 @@ import {
   type ScoreParts,
   type Signature,
 } from '@curatorr/shared';
-import { config } from '../config.js';
-import { picking, type Picking, type ProfileData } from '../services/recommend.js';
-import { idKeys, readMovies } from '../store.js';
-import { feedbackBefore, libraryBefore } from './evalReplay.js';
-import { beats, bootstrapMeans, margin, mean, quantile, resultOf, sd, type Result } from './evalStats.js';
+import { config } from '../config.ts';
+import { picking, type Picking, type ProfileData } from '../services/recommend.ts';
+import { idKeys, readMovies } from '../store.ts';
+import { feedbackBefore, libraryBefore } from './evalReplay.ts';
+import { beats, bootstrapMeans, margin, mean, quantile, resultOf, sd, type Result } from './evalStats.ts';
 
 const { values } = parseArgs({
   options: {

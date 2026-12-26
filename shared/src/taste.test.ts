@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { rankMovies } from './scoring.js';
-import { tasteEvents, tasteProfile } from './taste.js';
-import type { Movie } from './types.js';
-import { DAY, movieMaker, noRatings } from './testing.js';
+import { rankMovies } from './scoring.ts';
+import { tasteEvents, tasteProfile } from './taste.ts';
+import type { Movie } from './types.ts';
+import { DAY, movieMaker, noRatings } from './testing.ts';
 
 const movie = movieMaker({ genres: ['Horror'], posterUrl: null, fanartUrl: null });
 

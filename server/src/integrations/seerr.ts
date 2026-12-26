@@ -1,7 +1,7 @@
 import type { Movie } from '@curatorr/shared';
-import { normalizeBaseUrl, requestJson } from '../http.js';
-import type { ProfileRow } from '../store.js';
-import { jellyfinIdKey } from './jellyfin.js';
+import { normalizeBaseUrl, requestJson } from '../http.ts';
+import type { ProfileRow } from '../store.ts';
+import { jellyfinIdKey } from './jellyfin.ts';
 
 /** The account a Seerr user signs in with: a plex.tv account, or a Jellyfin user. */
 interface SeerrAccount {
@@ -39,12 +39,11 @@ const DECLINED = 3;
 
 export class SeerrClient {
   readonly baseUrl: string;
+  private readonly apiKey: string;
 
-  constructor(
-    url: string,
-    private readonly apiKey: string,
-  ) {
+  constructor(url: string, apiKey: string) {
     this.baseUrl = normalizeBaseUrl(url);
+    this.apiKey = apiKey;
   }
 
   private headers() {

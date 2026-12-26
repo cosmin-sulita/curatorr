@@ -1,10 +1,10 @@
 import { SYNC_INTERVAL_HOURS, type SettingsResponse } from '@curatorr/shared';
 import { z } from 'zod';
-import { parse, serviceUrl, type RouteModule } from '../context.js';
-import { transaction } from '../db.js';
-import { HttpError, normalizeBaseUrl, savedKeyFor } from '../http.js';
-import { SeerrClient } from '../integrations/seerr.js';
-import { syncRequests } from '../services/requests.js';
+import { parse, serviceUrl, type RouteModule } from '../context.ts';
+import { transaction } from '../db.ts';
+import { HttpError, normalizeBaseUrl, savedKeyFor } from '../http.ts';
+import { SeerrClient } from '../integrations/seerr.ts';
+import { syncRequests } from '../services/requests.ts';
 import {
   adminId,
   clearAdminCookie,
@@ -14,7 +14,7 @@ import {
   setAdminCookie,
   setUnlocks,
   unlocksHere,
-} from '../session.js';
+} from '../session.ts';
 
 export const settingsRoutes: RouteModule = (app, { store, library }) => {
   app.get('/api/settings', async (req): Promise<SettingsResponse> => {

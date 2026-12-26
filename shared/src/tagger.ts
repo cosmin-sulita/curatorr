@@ -1,6 +1,6 @@
-import { normalizeKeyword } from './text.js';
-import { MOODS, THEMES, type MoodDef, type ThemeDef } from './taxonomy.js';
-import type { TagScores } from './types.js';
+import { normalizeKeyword } from './text.ts';
+import { MOODS, THEMES, type MoodDef, type ThemeDef } from './taxonomy.ts';
+import type { TagScores } from './types.ts';
 
 export interface TaggableMovie {
   genres: string[];

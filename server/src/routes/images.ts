@@ -1,13 +1,13 @@
 import { allowedFor } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import { z } from 'zod';
-import { parse, type RouteModule } from '../context.js';
-import { HttpError, UpstreamError } from '../http.js';
-import { demoArt } from '../demo.js';
-import { JellyfinClient } from '../integrations/jellyfin.js';
-import { RadarrClient } from '../integrations/radarr.js';
-import { limitsFor } from '../services/recommend.js';
-import { requireProfile } from '../session.js';
+import { parse, type RouteModule } from '../context.ts';
+import { HttpError, UpstreamError } from '../http.ts';
+import { demoArt } from '../demo.ts';
+import { JellyfinClient } from '../integrations/jellyfin.ts';
+import { RadarrClient } from '../integrations/radarr.ts';
+import { limitsFor } from '../services/recommend.ts';
+import { requireProfile } from '../session.ts';
 
 const WEEK_S = 7 * 24 * 60 * 60;
 

@@ -5,12 +5,12 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --clear-screen=false src/index.ts",
-    "dev:demo": "tsx watch --clear-screen=false src/index.ts --demo",
+    "dev": "node --watch --watch-preserve-output src/index.ts",
+    "dev:demo": "node --watch --watch-preserve-output src/index.ts --demo",
     "build": "node build.mjs",
     "start": "node dist/index.js",
-    "tags": "tsx src/scripts/tags.ts",
-    "eval": "tsx src/scripts/eval.ts"
+    "tags": "node src/scripts/tags.ts",
+    "eval": "node src/scripts/eval.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
@@ -21,7 +21,6 @@
   },
   "devDependencies": {
     "@curatorr/shared": "*",
-    "esbuild": "^0.28.2",
-    "tsx": "^4.23.16"
+    "esbuild": "^0.28.2"
   }
 }

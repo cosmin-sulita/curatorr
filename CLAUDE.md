@@ -8,6 +8,8 @@ Curatorr is a self-hosted PWA that answers "what should we watch tonight?" from 
 
 Requires Node 26, which Docker and CI run too. `engines`, `@types/node`, esbuild's `node26` target, CI, the Dockerfile and the docs move to a new major together. The server is typechecked against ES2025, `shared/` and `web/` against ES2023, since phones run them: a newer built-in, like `Set.prototype.union`, can only go in `server/`.
 
+Node runs the server's TypeScript as it is, by leaving the types out, with no loader or build step in dev. So relative imports in `server/` and `shared/` name the `.ts` file, and syntax that isn't only types is out (enums, namespaces, `private readonly` constructor parameters): the typecheck refuses it (`erasableSyntaxOnly`).
+
 ```sh
 npm install
 npm run dev:demo     # API on :7979 with a seeded demo library + Vite UI on :5173 (proxies /api)
@@ -228,6 +230,6 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
 - **Safe areas:** headless browsers report zero safe-area insets. To see real iPhone spacing, override `.pt-safe` and `.pb-safe` with about 59px top and 34px bottom.
 - **Scrollbars:** Playwright's headless Chromium hides scrollbars (`--hide-scrollbars`), so a layout shift caused by a desktop scrollbar doesn't show. Launch with `ignoreDefaultArgs: ['--hide-scrollbars']` to see it.
 - **Stubbing requests:** once the service worker controls the page, `page.route` no longer sees `/api` requests. Use `context.route`, or create the context with `serviceWorkers: 'block'`.
-- **Update available:** the built server's version is fixed at build time, but a run from source reads `CURATORR_VERSION`. `CURATORR_VERSION=0.1.0 CURATORR_DEMO=1 CONFIG_DIR=<tmp dir> PORT=7979 npx tsx server/src/index.ts` serves `web/dist` and finds the latest GitHub release newer.
+- **Update available:** the built server's version is fixed at build time, but a run from source reads `CURATORR_VERSION`. `CURATORR_VERSION=0.1.0 CURATORR_DEMO=1 CONFIG_DIR=<tmp dir> PORT=7979 node server/src/index.ts` serves `web/dist` and finds the latest GitHub release newer.
 - **Installed app:** headless browsers run as a browser tab. An init script that defines `navigator.standalone` as true makes the page act as the installed app (no install tip). Dispatch a synthetic `beforeinstallprompt` to see the Android tip.
 - **README screenshots:** `docs/screenshots/*.webp` show the demo as the installed app (Alex) at 390×844, device scale 2, converted with `sharp`. Retake them when those screens change. The pick's two show it as with Plex: `/api/status` stubbed with `server: 'plex'`, and the picks with a `watchUrl`.

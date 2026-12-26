@@ -1,10 +1,10 @@
 // The wizard's questions: which answers to offer, how many movies each keeps, their pictures, and when to skip one.
-import { matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.js';
-import { qualityScore } from './quality.js';
-import { MAX_RESULTS } from './ranking.js';
-import { arrivedLately, inSeason, seasonFor } from './shelves.js';
-import { GENRES, JUST_ARRIVED, MIN_OPTION_COUNT, MOODS, SAGA_TIME, THEMES, TIME_OPTIONS, type ShelfDef } from './taxonomy.js';
-import type { Criteria, Movie, WizardOption, WizardOptionsResponse, WizardStep } from './types.js';
+import { matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.ts';
+import { qualityScore } from './quality.ts';
+import { MAX_RESULTS } from './ranking.ts';
+import { arrivedLately, inSeason, seasonFor } from './shelves.ts';
+import { GENRES, JUST_ARRIVED, MIN_OPTION_COUNT, MOODS, SAGA_TIME, THEMES, TIME_OPTIONS, type ShelfDef } from './taxonomy.ts';
+import type { Criteria, Movie, WizardOption, WizardOptionsResponse, WizardStep } from './types.ts';
 
 export interface FacetOptions {
   /** Picks the best image for a movie (fanart for wide cards, poster for tiles). */

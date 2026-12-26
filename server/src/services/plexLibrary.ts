@@ -1,6 +1,6 @@
-import { UpstreamError } from '../http.js';
-import { PlexServerClient, type PlexItem } from '../integrations/plex.js';
-import type { StoredMovie, Store } from '../store.js';
+import { UpstreamError } from '../http.ts';
+import { PlexServerClient, type PlexItem } from '../integrations/plex.ts';
+import type { StoredMovie, Store } from '../store.ts';
 
 /** Id lookups happen while the picks load, so keep them short. */
 const ID_LOOKUP_MS = 2_500;

@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { FastifyBaseLogger } from 'fastify';
-import { backUp } from './backups.js';
+import { backUp } from './backups.ts';
 
 export type DB = DatabaseSync;
 

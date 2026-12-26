@@ -1,7 +1,7 @@
 import { APP_HEADER } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { config } from './config.js';
-import { adminCookie, tempApp } from './testing.js';
+import { config } from './config.ts';
+import { adminCookie, tempApp } from './testing.ts';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const OWNER = 5001;

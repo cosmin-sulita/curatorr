@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { HttpError, normalizeBaseUrl } from './http.js';
-import type { LibrarySync } from './services/library.js';
-import type { Store } from './store.js';
+import { HttpError, normalizeBaseUrl } from './http.ts';
+import type { LibrarySync } from './services/library.ts';
+import type { Store } from './store.ts';
 
 export interface AppContext {
   store: Store;

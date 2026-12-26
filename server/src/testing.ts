@@ -7,9 +7,9 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { movieMaker, type MovieFields } from '@curatorr/shared/testing';
 import type { FastifyBaseLogger, LightMyRequestResponse } from 'fastify';
-import { buildApp } from './app.js';
-import { migrations, openDb } from './db.js';
-import { Store, type StoredMovie } from './store.js';
+import { buildApp } from './app.ts';
+import { migrations, openDb } from './db.ts';
+import { Store, type StoredMovie } from './store.ts';
 
 export type App = Awaited<ReturnType<typeof buildApp>>['app'];
 

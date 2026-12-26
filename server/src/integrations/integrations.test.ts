@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { config } from '../config.js';
+import { config } from '../config.ts';
 import {
   JellyfinClient,
   jellyfinAuthorization,
@@ -8,7 +8,7 @@ import {
   supportedJellyfin,
   toJellyfinItem,
   toJellyfinUser,
-} from './jellyfin.js';
+} from './jellyfin.ts';
 import {
   PLEX_HOSTS,
   PlexServerClient,
@@ -18,10 +18,10 @@ import {
   plexDefaultAvatar,
   plexLinks,
   toPlexItem,
-} from './plex.js';
-import { assignSagas, fromRadarr, sagaTitle, tmdbSized } from './radarr.js';
-import { matchRequests, type SeerrRequest } from './seerr.js';
-import { fakeServer } from '../testing.js';
+} from './plex.ts';
+import { assignSagas, fromRadarr, sagaTitle, tmdbSized } from './radarr.ts';
+import { matchRequests, type SeerrRequest } from './seerr.ts';
+import { fakeServer } from '../testing.ts';
 
 describe('parseGuids', () => {
   it('reads the modern Plex agent', () => {

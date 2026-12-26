@@ -1,9 +1,9 @@
 import type { FastifyBaseLogger } from 'fastify';
-import { HttpError, UpstreamError } from '../http.js';
-import { JellyfinClient, jellyfinRestriction, type JellyfinUser } from '../integrations/jellyfin.js';
-import type { ProfileRow, StoredMovie, Store } from '../store.js';
-import { copiesOf, indexByIds } from './matching.js';
-import type { ServerMark, ServerSyncResult } from './mediaServer.js';
+import { HttpError, UpstreamError } from '../http.ts';
+import { JellyfinClient, jellyfinRestriction, type JellyfinUser } from '../integrations/jellyfin.ts';
+import type { ProfileRow, StoredMovie, Store } from '../store.ts';
+import { copiesOf, indexByIds } from './matching.ts';
+import type { ServerMark, ServerSyncResult } from './mediaServer.ts';
 
 export const JELLYFIN_SIGNED_OUT =
   "Jellyfin no longer accepts Curatorr's sign-in. " +

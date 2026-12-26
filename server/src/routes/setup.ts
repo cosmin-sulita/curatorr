@@ -1,8 +1,8 @@
 import type { ImportedProfile, PlexPinClaim, PlexPinStarted, PlexServerChosen, PlexServerOption } from '@curatorr/shared';
 import { z } from 'zod';
-import { parse, serviceUrl, type RouteModule } from '../context.js';
-import { HttpError, normalizeBaseUrl, savedKeyFor, TIMEOUT } from '../http.js';
-import { RadarrClient } from '../integrations/radarr.js';
+import { parse, serviceUrl, type RouteModule } from '../context.ts';
+import { HttpError, normalizeBaseUrl, savedKeyFor, TIMEOUT } from '../http.ts';
+import { RadarrClient } from '../integrations/radarr.ts';
 import {
   authUrl,
   checkPin,
@@ -11,9 +11,9 @@ import {
   getAccount,
   getServers,
   PlexServerClient,
-} from '../integrations/plex.js';
-import { importHomeUsers, relinkOwner } from '../services/profiles.js';
-import { isAdmin, plexPinsHere, profileFor, rememberPlexPin, requireAdmin, setAdminCookie } from '../session.js';
+} from '../integrations/plex.ts';
+import { importHomeUsers, relinkOwner } from '../services/profiles.ts';
+import { isAdmin, plexPinsHere, profileFor, rememberPlexPin, requireAdmin, setAdminCookie } from '../session.ts';
 
 const radarrBody = z.object({ url: serviceUrl, apiKey: z.string().min(1) });
 

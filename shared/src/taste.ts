@@ -1,7 +1,7 @@
-import { DAY, dayStart } from './clock.js';
-import type { TasteProfile } from './tastePoints.js';
-import { cosine, libraryIndex, norm, type IndexEntry, type Signature } from './similar.js';
-import type { FeedbackEvent, Movie } from './types.js';
+import { DAY, dayStart } from './clock.ts';
+import type { TasteProfile } from './tastePoints.ts';
+import { cosine, libraryIndex, norm, type IndexEntry, type Signature } from './similar.ts';
+import type { FeedbackEvent, Movie } from './types.ts';
 
 /**
  * A profile's taste: what the movies it watched have in common, compared the way "Something like…"

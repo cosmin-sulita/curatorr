@@ -1,9 +1,9 @@
 import type { AppStatus, ServerSyncResult } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProfileRow, StoredMovie, Store } from '../store.js';
-import { applyToJellyfin, importJellyfinUsers, jellyfinStateReader, revertInJellyfin } from './jellyfin.js';
-import { applyToPlex, revertInPlex } from './plexSync.js';
-import { importHomeUsers, plexStateReader } from './profiles.js';
+import type { ProfileRow, StoredMovie, Store } from '../store.ts';
+import { applyToJellyfin, importJellyfinUsers, jellyfinStateReader, revertInJellyfin } from './jellyfin.ts';
+import { applyToPlex, revertInPlex } from './plexSync.ts';
+import { importHomeUsers, plexStateReader } from './profiles.ts';
 
 /** A profile's watch history and watchlist read from the media server this recently are fresh enough. */
 const SERVER_STATE_TTL_MS = 10 * 60 * 1000;

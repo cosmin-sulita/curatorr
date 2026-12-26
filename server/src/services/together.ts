@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
-import type { Store } from '../store.js';
-import { saveFeedback } from './marks.js';
-import { syncServerState } from './mediaServer.js';
+import type { Store } from '../store.ts';
+import { saveFeedback } from './marks.ts';
+import { syncServerState } from './mediaServer.ts';
 
 /** A movie played together counts as watched by everyone once one account shows it within this long. */
 const SETTLE_WINDOW_MS = 12 * 60 * 60 * 1000;

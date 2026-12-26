@@ -18,9 +18,9 @@ import {
   type WatchlistRemoval,
 } from '@curatorr/shared';
 import { z } from 'zod';
-import { parse, type RouteModule } from '../context.js';
-import { HttpError } from '../http.js';
-import { overall, saveFeedback, takeOffWatchlist, undoFeedback } from '../services/marks.js';
+import { parse, type RouteModule } from '../context.ts';
+import { HttpError } from '../http.ts';
+import { overall, saveFeedback, takeOffWatchlist, undoFeedback } from '../services/marks.ts';
 import {
   likeSeeds,
   limitsFor,
@@ -28,10 +28,10 @@ import {
   optionsFor,
   recommendFor,
   similarFor,
-} from '../services/recommend.js';
-import { startedTogether } from '../services/together.js';
-import { requireGroup, requireProfile } from '../session.js';
-import type { ProfileRow, StoredMovie, Store } from '../store.js';
+} from '../services/recommend.ts';
+import { startedTogether } from '../services/together.ts';
+import { requireGroup, requireProfile } from '../session.ts';
+import type { ProfileRow, StoredMovie, Store } from '../store.ts';
 
 /** An answer to one question: one Curatorr offers, or none. "No preference" counts as none. */
 const answer = (known: ReadonlyMap<string, unknown>, what: string) =>

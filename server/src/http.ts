@@ -2,23 +2,25 @@ import type { ErrorFlags } from '@curatorr/shared';
 
 /** An error that maps directly to an HTTP response, with flags the app acts on. */
 export class HttpError extends Error {
-  constructor(
-    readonly statusCode: number,
-    message: string,
-    readonly details?: ErrorFlags,
-  ) {
+  readonly statusCode: number;
+  readonly details?: ErrorFlags;
+
+  constructor(statusCode: number, message: string, details?: ErrorFlags) {
     super(message);
+    this.statusCode = statusCode;
+    this.details = details;
   }
 }
 
 /** A failure talking to Radarr, Plex, plex.tv, Jellyfin or Seerr. */
 export class UpstreamError extends Error {
-  constructor(
-    readonly service: string,
-    message: string,
-    readonly status?: number,
-  ) {
+  readonly service: string;
+  readonly status?: number;
+
+  constructor(service: string, message: string, status?: number) {
     super(`${service}: ${message}`);
+    this.service = service;
+    this.status = status;
   }
 }
 

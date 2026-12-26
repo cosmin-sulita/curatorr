@@ -2,10 +2,10 @@ import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'nod
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backUp, backUpIfDue, backupFiles } from './backups.js';
-import { migrations, openDb, transaction, type DB } from './db.js';
-import { Store } from './store.js';
-import { oldDatabase, silentLog, tempDir } from './testing.js';
+import { backUp, backUpIfDue, backupFiles } from './backups.ts';
+import { migrations, openDb, transaction, type DB } from './db.ts';
+import { Store } from './store.ts';
+import { oldDatabase, silentLog, tempDir } from './testing.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Noon on a day of October 2026, local time. */

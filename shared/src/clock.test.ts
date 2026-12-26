@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DAY, dayStart, daysBefore, pickingDay } from './clock.js';
+import { DAY, dayStart, daysBefore, pickingDay } from './clock.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 const at = (iso: string) => Date.parse(iso);

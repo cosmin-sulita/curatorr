@@ -1,4 +1,4 @@
-import type { TaggableMovie } from './tagger.js';
+import type { TaggableMovie } from './tagger.ts';
 
 /** A real movie with the tags it clearly should, and clearly shouldn't, get. */
 export interface TaggedMovie extends TaggableMovie {

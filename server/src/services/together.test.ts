@@ -3,12 +3,12 @@ import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { openDb } from '../db.js';
-import { fromRadarr } from '../integrations/radarr.js';
-import { PLEX_HOSTS } from '../integrations/plex.js';
-import { Store } from '../store.js';
-import { settleTogether, startedTogether } from './together.js';
-import { listen, silentLog } from '../testing.js';
+import { openDb } from '../db.ts';
+import { fromRadarr } from '../integrations/radarr.ts';
+import { PLEX_HOSTS } from '../integrations/plex.ts';
+import { Store } from '../store.ts';
+import { settleTogether, startedTogether } from './together.ts';
+import { listen, silentLog } from '../testing.ts';
 
 const HOUR = 60 * 60 * 1000;
 describe('marking a movie watched for everyone who watched it together', () => {

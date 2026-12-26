@@ -1,6 +1,6 @@
 import type { RestrictionProfile } from '@curatorr/shared';
-import { config } from '../config.js';
-import { normalizeBaseUrl, notTheApp, request, requestJson, requestOk, TIMEOUT, UpstreamError } from '../http.js';
+import { config } from '../config.ts';
+import { normalizeBaseUrl, notTheApp, request, requestJson, requestOk, TIMEOUT, UpstreamError } from '../http.ts';
 
 const SERVICE = 'Jellyfin';
 
@@ -133,13 +133,13 @@ export interface JellyfinLibrary {
 
 export class JellyfinClient {
   readonly baseUrl: string;
+  private readonly deviceId: string;
+  private readonly token: string | null;
 
-  constructor(
-    url: string,
-    private readonly deviceId: string,
-    private readonly token: string | null = null,
-  ) {
+  constructor(url: string, deviceId: string, token: string | null = null) {
     this.baseUrl = normalizeBaseUrl(url);
+    this.deviceId = deviceId;
+    this.token = token;
   }
 
   /** Signed in as Curatorr, from the saved connection. */

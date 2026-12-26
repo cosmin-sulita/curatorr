@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { JellyfinUser } from '../integrations/jellyfin.js';
-import type { Store } from '../store.js';
-import { tempStore } from '../testing.js';
-import { forgetTries, giveBackTry, passwordTries, SIGN_IN_TRIES, takeTry } from './jellyfinSignIn.js';
+import type { JellyfinUser } from '../integrations/jellyfin.ts';
+import type { Store } from '../store.ts';
+import { tempStore } from '../testing.ts';
+import { forgetTries, giveBackTry, passwordTries, SIGN_IN_TRIES, takeTry } from './jellyfinSignIn.ts';
 
 const DAD = 'dad-id';
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { sagaState } from './sagas.js';
-import type { RankOptions } from './scoring.js';
-import { libraryIndex, rankSimilar } from './similar.js';
-import { tagMovie } from './tagger.js';
-import { TAGGED_MOVIES } from './tagger.fixtures.js';
-import type { FeedbackEvent, Movie } from './types.js';
-import { DAY, movieMaker } from './testing.js';
+import { sagaState } from './sagas.ts';
+import type { RankOptions } from './scoring.ts';
+import { libraryIndex, rankSimilar } from './similar.ts';
+import { tagMovie } from './tagger.ts';
+import { TAGGED_MOVIES } from './tagger.fixtures.ts';
+import type { FeedbackEvent, Movie } from './types.ts';
+import { DAY, movieMaker } from './testing.ts';
 
 const movie = movieMaker();
 

@@ -1,15 +1,15 @@
 import { onServer, tagMovie } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
-import { UpstreamError } from '../http.js';
-import { assignSagas, fromRadarr, RadarrClient } from '../integrations/radarr.js';
-import { JellyfinClient } from '../integrations/jellyfin.js';
-import type { StoredMovie, Store } from '../store.js';
-import { JELLYFIN_SIGNED_OUT, signedOut } from './jellyfin.js';
-import { findByIds, indexByIds } from './matching.js';
-import { refreshProfiles, syncEveryone } from './mediaServer.js';
-import { fetchPlexItems } from './plexLibrary.js';
-import { OWNER_SIGNED_OUT, ownerSignedOut } from './profiles.js';
-import { syncRequests } from './requests.js';
+import { UpstreamError } from '../http.ts';
+import { assignSagas, fromRadarr, RadarrClient } from '../integrations/radarr.ts';
+import { JellyfinClient } from '../integrations/jellyfin.ts';
+import type { StoredMovie, Store } from '../store.ts';
+import { JELLYFIN_SIGNED_OUT, signedOut } from './jellyfin.ts';
+import { findByIds, indexByIds } from './matching.ts';
+import { refreshProfiles, syncEveryone } from './mediaServer.ts';
+import { fetchPlexItems } from './plexLibrary.ts';
+import { OWNER_SIGNED_OUT, ownerSignedOut } from './profiles.ts';
+import { syncRequests } from './requests.ts';
 
 /** Radarr reports an import before Plex or Jellyfin has scanned the file, so its webhook syncs this much later. */
 const WEBHOOK_SYNC_DELAY_MS = 2 * 60 * 1000;
@@ -19,6 +19,8 @@ const AWAIT_SERVER_MS = 60 * 60 * 1000;
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 
 export class LibrarySync {
+  private readonly store: Store;
+  private readonly log: FastifyBaseLogger;
   syncing = false;
   /** Asked to sync during a sync: settings may have changed under it, so it runs once more. */
   private again = false;
@@ -28,10 +30,10 @@ export class LibrarySync {
   /** Syncs that failed in a row, and when the last of them began. */
   private failed = { times: 0, at: 0 };
 
-  constructor(
-    private readonly store: Store,
-    private readonly log: FastifyBaseLogger,
-  ) {}
+  constructor(store: Store, log: FastifyBaseLogger) {
+    this.store = store;
+    this.log = log;
+  }
 
   /** Syncs the library, then reads what everyone watched. The library is ready before that, which can take a while. */
   async run(): Promise<void> {

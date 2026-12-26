@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { compareVersions, hasHeadlineNews, parseChangelog, releasesSince, type Release } from './changelog.js';
+import { compareVersions, hasHeadlineNews, parseChangelog, releasesSince, type Release } from './changelog.ts';
 
 const sample = `# Changelog
 

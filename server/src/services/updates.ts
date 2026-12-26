@@ -1,8 +1,8 @@
 import { compareVersions, isVersion, type AppStatus } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
-import { config } from '../config.js';
-import { requestJson } from '../http.js';
-import type { Store } from '../store.js';
+import { config } from '../config.ts';
+import { requestJson } from '../http.ts';
+import type { Store } from '../store.ts';
 
 const REPO = 'cosmin-sulita/curatorr';
 /**

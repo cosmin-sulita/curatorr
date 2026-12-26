@@ -1,6 +1,6 @@
-import { HttpError } from '../http.js';
-import type { JellyfinUser } from '../integrations/jellyfin.js';
-import type { Store } from '../store.js';
+import { HttpError } from '../http.ts';
+import type { JellyfinUser } from '../integrations/jellyfin.ts';
+import type { Store } from '../store.ts';
 
 /**
  * How Settings sign-in keeps Curatorr from locking a Jellyfin administrator out. Jellyfin can disable an account after

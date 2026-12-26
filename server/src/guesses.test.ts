@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Guesses } from './guesses.js';
+import { Guesses } from './guesses.ts';
 
 const MINUTE = 60 * 1000;
 

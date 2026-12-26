@@ -1,11 +1,11 @@
-import { emptySagaState } from './sagas.js';
-import { addedReasons, personalAdjustment, profileSignals, wantedReasons } from './personal.js';
-import { qualityScore } from './quality.js';
-import { NEXT_PART_BONUS, tagStrength, topRanked, type RankOptions, type RankedMovie } from './ranking.js';
-import { keywordPhrases } from './tagger.js';
-import { normalizeKeyword } from './text.js';
-import { moodById, themeById, type MoodDef, type ThemeDef } from './taxonomy.js';
-import type { FeedbackEvent, Movie, Reason } from './types.js';
+import { emptySagaState } from './sagas.ts';
+import { addedReasons, personalAdjustment, profileSignals, wantedReasons } from './personal.ts';
+import { qualityScore } from './quality.ts';
+import { NEXT_PART_BONUS, tagStrength, topRanked, type RankOptions, type RankedMovie } from './ranking.ts';
+import { keywordPhrases } from './tagger.ts';
+import { normalizeKeyword } from './text.ts';
+import { moodById, themeById, type MoodDef, type ThemeDef } from './taxonomy.ts';
+import type { FeedbackEvent, Movie, Reason } from './types.ts';
 
 /**
  * "Something like…": ranks movies by how much of a liked movie's signature they share.

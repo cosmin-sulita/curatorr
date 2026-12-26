@@ -2,8 +2,8 @@
 import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
-import type { DB } from './db.js';
-import type { Store } from './store.js';
+import type { DB } from './db.ts';
+import type { Store } from './store.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How often a backup is made while nothing updates the database. */

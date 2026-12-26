@@ -1,13 +1,13 @@
 import { createServer, type Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../app.js';
-import { PLEX_HOSTS } from '../integrations/plex.js';
-import type { RadarrMovie } from '../integrations/radarr.js';
-import { togetherUntil } from '../session.js';
-import type { Store } from '../store.js';
-import { syncServerState } from './mediaServer.js';
-import { importHomeUsers } from './profiles.js';
-import { adminCookie, cookiesOf, listen, silentLog, storedMovieMaker, tempApp } from '../testing.js';
+import { buildApp } from '../app.ts';
+import { PLEX_HOSTS } from '../integrations/plex.ts';
+import type { RadarrMovie } from '../integrations/radarr.ts';
+import { togetherUntil } from '../session.ts';
+import type { Store } from '../store.ts';
+import { syncServerState } from './mediaServer.ts';
+import { importHomeUsers } from './profiles.ts';
+import { adminCookie, cookiesOf, listen, silentLog, storedMovieMaker, tempApp } from '../testing.ts';
 
 const OWNER = 5001;
 const MEMBER = 5002;

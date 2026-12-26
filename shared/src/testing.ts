@@ -1,5 +1,5 @@
 // Helpers for the tests of shared and server. Not exported from index.ts, so the app never bundles them.
-import type { Movie, Ratings } from './types.js';
+import type { Movie, Ratings } from './types.ts';
 
 export const DAY = 86_400_000;
 

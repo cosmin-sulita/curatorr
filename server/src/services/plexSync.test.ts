@@ -1,12 +1,12 @@
 import { createServer, type Server } from 'node:http';
 import type { RecommendationsResponse } from '@curatorr/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../app.js';
-import { PLEX_HOSTS } from '../integrations/plex.js';
-import type { RadarrMovie } from '../integrations/radarr.js';
-import type { Store } from '../store.js';
-import { syncServerState } from './mediaServer.js';
-import { cookieOf, listen, silentLog, tempApp } from '../testing.js';
+import { buildApp } from '../app.ts';
+import { PLEX_HOSTS } from '../integrations/plex.ts';
+import type { RadarrMovie } from '../integrations/radarr.ts';
+import type { Store } from '../store.ts';
+import { syncServerState } from './mediaServer.ts';
+import { cookieOf, listen, silentLog, tempApp } from '../testing.ts';
 
 const RADARR_KEY = 'radarr-key';
 const OWNER = 'owner-token';

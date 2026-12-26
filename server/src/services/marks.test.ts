@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { transaction } from '../db.js';
-import type { ProfileRow, Store } from '../store.js';
-import { silentLog, storedMovieMaker, tempStore } from '../testing.js';
-import { overall, pruneFeedback, saveFeedback, takeOffWatchlist, undoFeedback } from './marks.js';
+import { transaction } from '../db.ts';
+import type { ProfileRow, Store } from '../store.ts';
+import { silentLog, storedMovieMaker, tempStore } from '../testing.ts';
+import { overall, pruneFeedback, saveFeedback, takeOffWatchlist, undoFeedback } from './marks.ts';
 
 const movie = storedMovieMaker();
 

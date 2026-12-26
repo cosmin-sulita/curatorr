@@ -1,13 +1,13 @@
 import type { ProfileChoice } from '@curatorr/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { parse, within, type RouteModule } from '../context.js';
-import { Guesses } from '../guesses.js';
-import { HttpError } from '../http.js';
-import { syncServerState } from '../services/mediaServer.js';
-import { hashPin, pinMatches } from '../pins.js';
-import { linkProfile, verifyPin } from '../services/profiles.js';
-import { isLimited } from '../services/recommend.js';
+import { parse, within, type RouteModule } from '../context.ts';
+import { Guesses } from '../guesses.ts';
+import { HttpError } from '../http.ts';
+import { syncServerState } from '../services/mediaServer.ts';
+import { hashPin, pinMatches } from '../pins.ts';
+import { linkProfile, verifyPin } from '../services/profiles.ts';
+import { isLimited } from '../services/recommend.ts';
 import {
   PIN_HOLDS_MS,
   clearAdminCookie,
@@ -23,8 +23,8 @@ import {
   setUnlocks,
   togetherUntil,
   unlocksHere,
-} from '../session.js';
-import type { ProfileRow } from '../store.js';
+} from '../session.ts';
+import type { ProfileRow } from '../store.ts';
 
 /**
  * How long selecting a profile waits for its watch history before moving on. With one from before, a moment: the read

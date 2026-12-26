@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { dayStart } from '@curatorr/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { HttpError } from './http.js';
-import { isLimited } from './services/recommend.js';
-import { toProfile, type ProfileRow, type Store } from './store.js';
+import { HttpError } from './http.ts';
+import { isLimited } from './services/recommend.ts';
+import { toProfile, type ProfileRow, type Store } from './store.ts';
 
 const PROFILE_COOKIE = 'curatorr_profile';
 const ADMIN_COOKIE = 'curatorr_admin';

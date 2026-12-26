@@ -1,7 +1,7 @@
 import { MARK_KINDS } from '@curatorr/shared';
 import type { FeedbackEvent, FeedbackKind, MarkKind, MediaServer, Movie, Profile, RestrictionProfile } from '@curatorr/shared';
-import { transaction, type DB } from './db.js';
-import { DEFAULTS, GENERATED, withDefaults, type PlexSettings, type SettingKey, type Settings } from './settings.js';
+import { transaction, type DB } from './db.ts';
+import { DEFAULTS, GENERATED, withDefaults, type PlexSettings, type SettingKey, type Settings } from './settings.ts';
 
 // ---------------------------------------------------------------------------
 // Row types
@@ -75,13 +75,15 @@ export interface StoredMovie extends Movie {
 const KEPT_WHEN_GONE_MS = 90 * 24 * 60 * 60 * 1000;
 
 export class Store {
+  readonly db: DB;
+  /** Demo mode: fixture library, no Radarr or media server, everyone is admin. */
+  readonly demo: boolean;
   private movieCache: StoredMovie[] | null = null;
 
-  constructor(
-    readonly db: DB,
-    /** Demo mode: fixture library, no Radarr or media server, everyone is admin. */
-    readonly demo = false,
-  ) {}
+  constructor(db: DB, demo = false) {
+    this.db = db;
+    this.demo = demo;
+  }
 
   /**
    * Moves with every row inserted, updated or deleted through this connection, Curatorr's only one, so what's worked

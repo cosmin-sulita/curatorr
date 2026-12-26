@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GENRES, MOODS, NO_PREFERENCE, SAGA_TIME, SEASONS, SHELVES, THEMES, TIME_OPTIONS, genreById, themeById } from './taxonomy.js';
+import { GENRES, MOODS, NO_PREFERENCE, SAGA_TIME, SEASONS, SHELVES, THEMES, TIME_OPTIONS, genreById, themeById } from './taxonomy.ts';
 
 // The vocabulary refers to itself by id in plain strings: a misspelt one would compile and quietly match nothing.
 describe('the vocabulary', () => {

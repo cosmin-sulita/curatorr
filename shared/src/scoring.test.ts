@@ -10,13 +10,13 @@ import {
   tastePoints,
   wizardOptions,
   type ProfileContext,
-} from './scoring.js';
-import { sagaState } from './sagas.js';
-import { keywordPhrases, tagMovie } from './tagger.js';
-import { TAGGED_MOVIES } from './tagger.fixtures.js';
-import { RESTRICTION_CERTS, SEASONS, type SeasonDef } from './taxonomy.js';
-import type { FeedbackEvent, Movie } from './types.js';
-import { DAY, movieMaker, noRatings, type MovieFields } from './testing.js';
+} from './scoring.ts';
+import { sagaState } from './sagas.ts';
+import { keywordPhrases, tagMovie } from './tagger.ts';
+import { TAGGED_MOVIES } from './tagger.fixtures.ts';
+import { RESTRICTION_CERTS, SEASONS, type SeasonDef } from './taxonomy.ts';
+import type { FeedbackEvent, Movie } from './types.ts';
+import { DAY, movieMaker, noRatings, type MovieFields } from './testing.ts';
 
 const movie = movieMaker();
 

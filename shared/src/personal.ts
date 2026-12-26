@@ -1,9 +1,9 @@
 // What the profile did and wants: skips, picks it passed over, its watchlist and requests, new arrivals, and the
 // daily shuffle. "Something like…" adds these as they are; the wizard's picks weigh what's wanted more (ranking.ts).
-import { DAY, dayStart, pickingDay } from './clock.js';
-import type { RankOptions } from './ranking.js';
-import { arrivedDaysAgo, daysInLibrary } from './shelves.js';
-import type { FeedbackEvent, Movie, Reason } from './types.js';
+import { DAY, dayStart, pickingDay } from './clock.ts';
+import type { RankOptions } from './ranking.ts';
+import { arrivedDaysAgo, daysInLibrary } from './shelves.ts';
+import type { FeedbackEvent, Movie, Reason } from './types.ts';
 
 /** "Not tonight" keeps a movie down for two weeks, and two more for each other skip in the last 90 days. */
 const SKIP_PENALTY = 15;

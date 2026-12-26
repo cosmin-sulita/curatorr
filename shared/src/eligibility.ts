@@ -1,6 +1,6 @@
 // Eligibility: what a given profile may be offered at all.
-import type { SagaState } from './sagas.js';
-import type { FeedbackEvent, MediaServer, Movie } from './types.js';
+import type { SagaState } from './sagas.ts';
+import type { FeedbackEvent, MediaServer, Movie } from './types.ts';
 
 export interface ProfileContext {
   watched: Set<number>;

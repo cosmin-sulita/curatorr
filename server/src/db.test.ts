@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { openDb, type DB } from './db.js';
+import { openDb, type DB } from './db.ts';
 
 // Windows has no POSIX modes; CI runs these on Linux.
 const posix = process.platform !== 'win32';

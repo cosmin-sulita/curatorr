@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beats, bootstrapMeans, harmonic, margin, mean, quantile, random, resultOf, sd } from './evalStats.js';
+import { beats, bootstrapMeans, harmonic, margin, mean, quantile, random, resultOf, sd } from './evalStats.ts';
 
 describe("eval's statistics", () => {
   it('averages and spreads', () => {

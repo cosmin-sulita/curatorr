@@ -1,6 +1,6 @@
 // Whether a movie matches the wizard's answers.
-import { timeById } from './taxonomy.js';
-import type { Criteria, Movie } from './types.js';
+import { timeById } from './taxonomy.ts';
+import type { Criteria, Movie } from './types.ts';
 
 export function matchesGenre(m: Movie, genre?: string | null) {
   return !genre || m.genres.includes(genre);

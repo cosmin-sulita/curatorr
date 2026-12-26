@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { PLEX_HOSTS } from '../integrations/plex.js';
-import { adminCookie, cookieOf, cookiesOf, listen, tempApp } from '../testing.js';
+import { PLEX_HOSTS } from '../integrations/plex.ts';
+import { adminCookie, cookieOf, cookiesOf, listen, tempApp } from '../testing.ts';
 
 const OWNER = 5001;
 const STRANGER = 9009;

@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
-import { matchRequests, SeerrClient } from '../integrations/seerr.js';
-import type { Store } from '../store.js';
+import { matchRequests, SeerrClient } from '../integrations/seerr.ts';
+import type { Store } from '../store.ts';
 
 /**
  * Reads every movie request from Seerr and keeps the ones now in the library, per profile.

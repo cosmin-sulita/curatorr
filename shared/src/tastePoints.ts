@@ -1,5 +1,5 @@
 // How taste (taste.ts) turns into points in the wizard's picks, for one profile or several watching together.
-import type { Movie } from './types.js';
+import type { Movie } from './types.ts';
 
 /**
  * Taste: points per standard deviation of likeness to what the profile watched, among the movies

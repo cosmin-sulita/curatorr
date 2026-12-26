@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Store } from '../store.js';
-import { fakeServer, silentLog, tempStore } from '../testing.js';
-import { checkForUpdates, updateFor } from './updates.js';
+import type { Store } from '../store.ts';
+import { fakeServer, silentLog, tempStore } from '../testing.ts';
+import { checkForUpdates, updateFor } from './updates.ts';
 
 describe('which release to tell admins about', () => {
   it('names a newer release, with a link to its notes', () => {

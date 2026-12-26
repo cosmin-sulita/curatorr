@@ -1,5 +1,5 @@
 // Quality: half what critics think, half what audiences think.
-import type { Ratings } from './types.js';
+import type { Ratings } from './types.ts';
 
 /** A missing critics' or audience score counts as this, pulling a movie with only one toward the middle. */
 const MISSING_SCORE = 50;

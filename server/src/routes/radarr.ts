@@ -1,8 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { parse, type RouteModule } from '../context.js';
-import { HttpError } from '../http.js';
-import { requireAdmin } from '../session.js';
+import { parse, type RouteModule } from '../context.ts';
+import { HttpError } from '../http.ts';
+import { requireAdmin } from '../session.ts';
 
 /** Radarr's events that change which movies have files: an import (or upgrade) and the deletions. */
 const LIBRARY_EVENTS = new Set(['Download', 'MovieFileDelete', 'MovieDelete']);

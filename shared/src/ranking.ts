@@ -1,13 +1,13 @@
 // Ranking the wizard's picks: quality, the answers, the season, sagas, taste and what the profile did and wants.
-import { pickingDay } from './clock.js';
-import { matchesCriteria, matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.js';
-import { addedReasons, personalAdjustment, profileSignals, seededUnit, wantedReasons, type WantedBy } from './personal.js';
-import { qualityScore } from './quality.js';
-import { emptySagaState, type SagaState } from './sagas.js';
-import { SEASON_BONUS, arrivedDaysAgo, arrivedLately, inSeason, matchesShelf, onHoliday } from './shelves.js';
-import { TASTE_CHIP, blendTaste, type TasteProfile } from './tastePoints.js';
-import { JUST_ARRIVED, SAGA_TIME, genreById, moodById, seasonById, themeById, timeById, type SeasonDef } from './taxonomy.js';
-import type { Criteria, FeedbackEvent, Movie, Reason } from './types.js';
+import { pickingDay } from './clock.ts';
+import { matchesCriteria, matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.ts';
+import { addedReasons, personalAdjustment, profileSignals, seededUnit, wantedReasons, type WantedBy } from './personal.ts';
+import { qualityScore } from './quality.ts';
+import { emptySagaState, type SagaState } from './sagas.ts';
+import { SEASON_BONUS, arrivedDaysAgo, arrivedLately, inSeason, matchesShelf, onHoliday } from './shelves.ts';
+import { TASTE_CHIP, blendTaste, type TasteProfile } from './tastePoints.ts';
+import { JUST_ARRIVED, SAGA_TIME, genreById, moodById, seasonById, themeById, timeById, type SeasonDef } from './taxonomy.ts';
+import type { Criteria, FeedbackEvent, Movie, Reason } from './types.ts';
 
 const MAX_THEME_BONUS = 5;
 const MAX_MOOD_BONUS = 3;

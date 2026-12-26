@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../app.js';
-import { tempApp } from '../testing.js';
+import { buildApp } from '../app.ts';
+import { tempApp } from '../testing.ts';
 
 const MINUTE = 60_000;
 

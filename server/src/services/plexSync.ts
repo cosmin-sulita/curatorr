@@ -1,9 +1,9 @@
 import type { FastifyBaseLogger } from 'fastify';
-import { UpstreamError } from '../http.js';
-import { addToWatchlist, PlexServerClient, removeFromWatchlist } from '../integrations/plex.js';
-import type { ProfileRow, StoredMovie, Store } from '../store.js';
-import type { ServerMark, ServerSyncResult } from './mediaServer.js';
-import { ensurePlexIds } from './plexLibrary.js';
+import { UpstreamError } from '../http.ts';
+import { addToWatchlist, PlexServerClient, removeFromWatchlist } from '../integrations/plex.ts';
+import type { ProfileRow, StoredMovie, Store } from '../store.ts';
+import type { ServerMark, ServerSyncResult } from './mediaServer.ts';
+import { ensurePlexIds } from './plexLibrary.ts';
 
 /** "Seen it" marks the movie watched in Plex, "Watchlist" adds it to the Plex Watchlist (legacy agents have none). */
 export async function applyToPlex(

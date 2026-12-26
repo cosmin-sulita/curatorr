@@ -1,4 +1,4 @@
-import type { STEP_ORDER } from './taxonomy.js';
+import type { STEP_ORDER } from './taxonomy.ts';
 
 /** The app sends this with every change. Another site's page can't: browsers would ask Curatorr first, which says no. */
 export const APP_HEADER = 'x-curatorr';

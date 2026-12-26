@@ -1,9 +1,9 @@
 // What a pick's buttons save, and how each is undone: one place for the rules the routes and watching together share.
 import { isMark, type FeedbackKind, type ServerSyncResult } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
-import { transaction } from '../db.js';
-import type { ProfileRow, StoredMovie, Store } from '../store.js';
-import { applyMark, isServerMark, revertMark } from './mediaServer.js';
+import { transaction } from '../db.ts';
+import type { ProfileRow, StoredMovie, Store } from '../store.ts';
+import { applyMark, isServerMark, revertMark } from './mediaServer.ts';
 
 /** How long shown picks and skips count. */
 const FEEDBACK_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;

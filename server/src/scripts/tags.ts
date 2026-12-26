@@ -27,8 +27,8 @@ import {
   type TagExplanations,
   fold,
 } from '@curatorr/shared';
-import { config } from '../config.js';
-import { readMovies, type StoredMovie } from '../store.js';
+import { config } from '../config.ts';
+import { readMovies, type StoredMovie } from '../store.ts';
 
 const { values } = parseArgs({
   options: {

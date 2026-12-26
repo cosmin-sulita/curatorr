@@ -1,9 +1,9 @@
 import { createServer, type RequestListener } from 'node:http';
 import { tasteEvents, type Criteria, type RestrictionProfile, type TasteProfile } from '@curatorr/shared';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ProfileRow, Store, StoredMovie } from '../store.js';
-import { listen, storedMovieMaker, tempStore as makeStore } from '../testing.js';
-import { ensurePlexIds } from './plexLibrary.js';
+import type { ProfileRow, Store, StoredMovie } from '../store.ts';
+import { listen, storedMovieMaker, tempStore as makeStore } from '../testing.ts';
+import { ensurePlexIds } from './plexLibrary.ts';
 import {
   likeSeeds,
   optionsFor,
@@ -11,7 +11,7 @@ import {
   profileData,
   recommendFor,
   similarFor,
-} from './recommend.js';
+} from './recommend.ts';
 
 const movie = storedMovieMaker({ ratings: { rt: 70 } });
 

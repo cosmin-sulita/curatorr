@@ -1,9 +1,9 @@
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import type { Profile } from '@curatorr/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildApp } from './app.js';
-import { compressible } from './compress.js';
-import { cookieOf, tempApp } from './testing.js';
+import { buildApp } from './app.ts';
+import { compressible } from './compress.ts';
+import { cookieOf, tempApp } from './testing.ts';
 
 describe('compressed answers', () => {
   let close: () => Promise<void>;

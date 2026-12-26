@@ -4,9 +4,9 @@ import path from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import type { AppStatus, LikeSeed, Profile, RecommendationsResponse, WizardOptionsResponse } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { buildApp } from './app.js';
-import { config } from './config.js';
-import { cookieOf, tempApp } from './testing.js';
+import { buildApp } from './app.ts';
+import { config } from './config.ts';
+import { cookieOf, tempApp } from './testing.ts';
 
 describe('API (demo data)', () => {
   let close: () => Promise<void>;

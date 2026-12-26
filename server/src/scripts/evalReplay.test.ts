@@ -1,7 +1,7 @@
 import { arrivalTime, type FeedbackEvent, type FeedbackKind } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
-import { storedMovieMaker } from '../testing.js';
-import { feedbackBefore, libraryBefore } from './evalReplay.js';
+import { storedMovieMaker } from '../testing.ts';
+import { feedbackBefore, libraryBefore } from './evalReplay.ts';
 
 const HOUR = 60 * 60 * 1000;
 /** 9 pm, local time, on the evening replayed. */

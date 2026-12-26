@@ -1,4 +1,4 @@
-import type { Movie } from './types.js';
+import type { Movie } from './types.ts';
 
 /**
  * Collections bigger than this (James Bond, Friday the 13th…) are franchises of

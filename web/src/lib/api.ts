@@ -31,13 +31,14 @@ export type { HiddenMovie, PlexServerOption, ServerLibrary, ServerSyncResult, Se
 import { withQuery } from './url';
 
 export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    /** The answer's flags, which the app acts on (needPin, needProfile…). */
-    readonly data: ErrorFlags & { error?: string } = {},
-  ) {
+  readonly status: number;
+  /** The answer's flags, which the app acts on (needPin, needProfile…). */
+  readonly data: ErrorFlags & { error?: string };
+
+  constructor(status: number, message: string, data: ErrorFlags & { error?: string } = {}) {
     super(message);
+    this.status = status;
+    this.data = data;
   }
 }
 

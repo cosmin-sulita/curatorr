@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { ImportedProfile, ServerLibraries } from '@curatorr/shared';
 import { z } from 'zod';
-import { parse, serviceUrl, type RouteModule } from '../context.js';
-import { Guesses } from '../guesses.js';
-import { HttpError, normalizeBaseUrl, UpstreamError } from '../http.js';
-import { JellyfinClient, supportedJellyfin, type JellyfinUser } from '../integrations/jellyfin.js';
-import { importJellyfinUsers, saveJellyfinProfile, signedOut } from '../services/jellyfin.js';
-import { forgetTries, giveBackTry, takeTry } from '../services/jellyfinSignIn.js';
-import { profileFor, requireAdmin, setAdminCookie } from '../session.js';
+import { parse, serviceUrl, type RouteModule } from '../context.ts';
+import { Guesses } from '../guesses.ts';
+import { HttpError, normalizeBaseUrl, UpstreamError } from '../http.ts';
+import { JellyfinClient, supportedJellyfin, type JellyfinUser } from '../integrations/jellyfin.ts';
+import { importJellyfinUsers, saveJellyfinProfile, signedOut } from '../services/jellyfin.ts';
+import { forgetTries, giveBackTry, takeTry } from '../services/jellyfinSignIn.ts';
+import { profileFor, requireAdmin, setAdminCookie } from '../session.ts';
 
 const username = z.string().trim().max(256);
 const password = z.string().max(256);

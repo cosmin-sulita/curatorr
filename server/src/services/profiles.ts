@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
-import { HttpError, UpstreamError } from '../http.js';
+import { HttpError, UpstreamError } from '../http.ts';
 import {
   getAccount,
   getHomeUsers,
@@ -8,10 +8,10 @@ import {
   serverTokenFor,
   switchHomeUser,
   type PlexHomeUser,
-} from '../integrations/plex.js';
-import { idKeys, type ProfileRow, type Store } from '../store.js';
-import { findByIds, indexByIds } from './matching.js';
-import { fetchPlexItems } from './plexLibrary.js';
+} from '../integrations/plex.ts';
+import { idKeys, type ProfileRow, type Store } from '../store.ts';
+import { findByIds, indexByIds } from './matching.ts';
+import { fetchPlexItems } from './plexLibrary.ts';
 
 /** Creates/updates one profile per Plex Home user and links the ones that need no PIN. */
 export async function importHomeUsers(store: Store, log: FastifyBaseLogger) {

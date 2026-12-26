@@ -30,12 +30,12 @@ import {
   type WizardStep,
   fold,
 } from '@curatorr/shared';
-import { HttpError } from '../http.js';
-import { jellyfinLink } from '../integrations/jellyfin.js';
-import { plexLinks } from '../integrations/plex.js';
-import type { ProfileRow, StoredMovie, Store } from '../store.js';
-import { jellyfinCopies } from './jellyfin.js';
-import { ensurePlexIds } from './plexLibrary.js';
+import { HttpError } from '../http.ts';
+import { jellyfinLink } from '../integrations/jellyfin.ts';
+import { plexLinks } from '../integrations/plex.ts';
+import type { ProfileRow, StoredMovie, Store } from '../store.ts';
+import { jellyfinCopies } from './jellyfin.ts';
+import { ensurePlexIds } from './plexLibrary.ts';
 
 /** "Something like…" lists this many recently watched movies, or search results. */
 const LIKE_RECENT = 60;

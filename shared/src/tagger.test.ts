@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { moodById, themeById } from './taxonomy.js';
-import { TAGGED_MOVIES } from './tagger.fixtures.js';
-import { explainTags, inVocabulary, keywordPhrases, tagMovie, type TaggableMovie } from './tagger.js';
+import { moodById, themeById } from './taxonomy.ts';
+import { TAGGED_MOVIES } from './tagger.fixtures.ts';
+import { explainTags, inVocabulary, keywordPhrases, tagMovie, type TaggableMovie } from './tagger.ts';
 
 const base = { genres: [], keywords: [], overview: '', runtime: 110 };
 const tagThemes = (movie: TaggableMovie) => tagMovie(movie).themes;

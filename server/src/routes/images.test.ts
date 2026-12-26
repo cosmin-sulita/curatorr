@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { listen, storedMovieMaker, tempApp, type App } from '../testing.js';
+import { listen, storedMovieMaker, tempApp, type App } from '../testing.ts';
 
 /** What the fake Radarr answers for a MediaCover image: its content type and body. */
 const covers: Record<string, { type: string; body: string }> = {

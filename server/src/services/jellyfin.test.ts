@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AppStatus, Profile, RecommendationsResponse } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../app.js';
-import type { RadarrMovie } from '../integrations/radarr.js';
-import type { Store } from '../store.js';
-import { cookiesOf, listen, silentLog, tempApp } from '../testing.js';
-import { importJellyfinUsers } from './jellyfin.js';
-import { syncServerState } from './mediaServer.js';
+import { buildApp } from '../app.ts';
+import type { RadarrMovie } from '../integrations/radarr.ts';
+import type { Store } from '../store.ts';
+import { cookiesOf, listen, silentLog, tempApp } from '../testing.ts';
+import { importJellyfinUsers } from './jellyfin.ts';
+import { syncServerState } from './mediaServer.ts';
 
 const PUBLIC_URL = 'https://media.example.com';
 const SERVER_ID = 'server-1';

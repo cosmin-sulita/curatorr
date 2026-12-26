@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SAGA_PARTS, sagaState } from './sagas.js';
-import { movieMaker } from './testing.js';
+import { MAX_SAGA_PARTS, sagaState } from './sagas.ts';
+import { movieMaker } from './testing.ts';
 
 const movie = movieMaker({ runtime: 120, genres: ['Adventure'], ratings: { rt: 80 }, posterUrl: null, fanartUrl: null });
 const part = (sagaId: number, part: number, parts: number) =>

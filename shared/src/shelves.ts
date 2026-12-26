@@ -1,8 +1,8 @@
 // The first question's shortcuts: what just arrived, and the season's movies.
-import { DAY, daysBefore, pickingDay } from './clock.js';
-import { JUST_ARRIVED, SEASONS, seasonById, type SeasonDef } from './taxonomy.js';
-import { keywordPhrases } from './tagger.js';
-import type { Movie } from './types.js';
+import { DAY, daysBefore, pickingDay } from './clock.ts';
+import { JUST_ARRIVED, SEASONS, seasonById, type SeasonDef } from './taxonomy.ts';
+import { keywordPhrases } from './tagger.ts';
+import type { Movie } from './types.ts';
 
 /** When the movie arrived in the library: its file's import, or Radarr's added date when that isn't known. */
 export function arrivalTime(m: Movie): number | null {

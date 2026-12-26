@@ -1,5 +1,5 @@
 import { genreById, tagMovie } from '@curatorr/shared';
-import type { StoredMovie, Store } from './store.js';
+import type { StoredMovie, Store } from './store.ts';
 
 /**
  * Demo library used with --demo / CURATORR_DEMO=1 so the UI can be explored

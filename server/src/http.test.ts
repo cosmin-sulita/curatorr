@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { requestJson, UpstreamError } from './http.js';
-import { RadarrClient } from './integrations/radarr.js';
-import { fakeServer } from './testing.js';
+import { requestJson, UpstreamError } from './http.ts';
+import { RadarrClient } from './integrations/radarr.ts';
+import { fakeServer } from './testing.ts';
 
 describe('what a failed request says', () => {
   const closers: (() => Promise<void>)[] = [];

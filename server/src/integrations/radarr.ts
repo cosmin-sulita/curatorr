@@ -1,6 +1,6 @@
 import { normalizeKeyword, tagMovie } from '@curatorr/shared';
-import { normalizeBaseUrl, notTheApp, request, requestJson, TIMEOUT } from '../http.js';
-import type { StoredMovie } from '../store.js';
+import { normalizeBaseUrl, notTheApp, request, requestJson, TIMEOUT } from '../http.ts';
+import type { StoredMovie } from '../store.ts';
 
 interface RadarrRating {
   value?: number;
@@ -51,12 +51,11 @@ const SERVICE = 'Radarr';
 
 export class RadarrClient {
   readonly baseUrl: string;
+  private readonly apiKey: string;
 
-  constructor(
-    url: string,
-    private readonly apiKey: string,
-  ) {
+  constructor(url: string, apiKey: string) {
     this.baseUrl = normalizeBaseUrl(url);
+    this.apiKey = apiKey;
   }
 
   private headers() {
