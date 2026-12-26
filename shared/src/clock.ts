@@ -27,6 +27,12 @@ export function dayStart(now: number) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), DAY_TURNS_AT_HOUR).getTime();
 }
 
+/** When the evening `now` belongs to is over: the turnover after `dayStart`. */
+export function dayEnd(now: number) {
+  // Thirty hours on is the next day whichever way the clocks change.
+  return dayStart(dayStart(now) + 30 * 60 * 60 * 1000);
+}
+
 /**
  * How many evenings before the one `now` belongs to `at` was: 0 the same one, 1 the one before, also when that was
  * after midnight.

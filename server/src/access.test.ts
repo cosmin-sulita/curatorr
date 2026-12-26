@@ -1,7 +1,7 @@
-import { APP_HEADER } from '@curatorr/shared';
+import { APP_HEADER, type WhyResponse } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { config } from './config.ts';
-import { adminCookie, tempApp } from './testing.ts';
+import { adminCookie, storedMovieMaker, tempApp } from './testing.ts';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 const OWNER = 5001;
@@ -42,6 +42,8 @@ const PROFILE_ROUTES: [Method, string][] = [
   ['GET', '/api/hidden'],
   ['GET', '/api/genres'],
   ['PUT', '/api/genres'],
+  ['GET', '/api/why'],
+  ['GET', '/api/why/1'],
   ['GET', '/api/image/1/poster'],
 ];
 
@@ -153,6 +155,21 @@ describe('who can call each route, once the Plex owner has set Curatorr up', () 
     const { statusCode } = await call(app, method, url);
     expect([401, 403]).not.toContain(statusCode);
     expect(statusCode).toBeLessThan(500);
+  });
+
+  it("tells a profile only why it isn't offered a movie itself, and the owner everyone's reasons", async () => {
+    const movie = storedMovieMaker()({ title: 'Heat' });
+    store.replaceMovies([movie], Date.now());
+    const other = store.upsertPlexProfile({
+      plexUserId: OWNER + 2, name: 'Other', avatarUrl: null, isAdmin: false, restrictionProfile: null, pinProtected: false,
+    });
+    store.addFeedback(other, movie.id, 'never');
+    const names = async (cookie: string) => {
+      const { answers } = (await call(app, 'GET', `/api/why/${movie.id}`, cookie)).json() as WhyResponse;
+      return answers.map((a) => a.people.map((p) => p.name).join('+'));
+    };
+    expect(await names(profile)).toEqual(['Member']);
+    expect(await names(`${profile}; ${owner}`)).toEqual(['Member', 'Other']);
   });
 
   it('lets the owner and a picked profile through', async () => {

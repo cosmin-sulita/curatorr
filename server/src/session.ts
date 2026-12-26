@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { dayStart } from '@curatorr/shared';
+import { dayEnd } from '@curatorr/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { HttpError } from './http.ts';
 import { isLimited } from './services/recommend.ts';
@@ -161,10 +161,7 @@ export function requireProfile(req: FastifyRequest, store: Store): ProfileRow {
 }
 
 /** A group watching together lasts the evening: until the 4 am turnover that also reshuffles the picks. */
-export function togetherUntil(now: number) {
-  // Thirty hours on is the next day whichever way the clocks change; its turnover is the one after tonight's.
-  return dayStart(dayStart(now) + 30 * 60 * 60 * 1000);
-}
+export const togetherUntil = (now: number) => dayEnd(now);
 
 /** Starts watching together: `memberIds` join this device's profile until the evening is over. */
 export function setTogetherCookie(reply: FastifyReply, memberIds: number[], now = Date.now()) {

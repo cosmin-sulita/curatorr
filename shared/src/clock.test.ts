@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DAY, dayStart, daysBefore, eveningsBefore, pickingDay } from './clock.ts';
+import { DAY, dayEnd, dayStart, daysBefore, eveningsBefore, pickingDay } from './clock.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 const at = (iso: string) => Date.parse(iso);
@@ -22,6 +22,9 @@ describe('the evening clock', () => {
       expect([pickingDay(four - 60_000), pickingDay(four)], day).toEqual([before, day]);
       expect(dayStart(four), day).toBe(four);
       expect(dayStart(four - 60_000), day).toBeLessThan(four - DAY / 2);
+      expect([dayEnd(four - DAY / 2), dayEnd(four - 60_000)], day).toEqual([four, four]);
+      expect(dayStart(dayEnd(four)), day).toBe(dayEnd(four));
+      expect(dayStart(dayEnd(four) - 1), day).toBe(four);
     }
   });
 

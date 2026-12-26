@@ -1,5 +1,5 @@
 // "Watch again": the movies someone picking has seen before, and when they may come back.
-import { DAY, dayStart } from './clock.ts';
+import { DAY, dayEnd, dayStart } from './clock.ts';
 import { watchTimes, type Viewer } from './howWasIt.ts';
 import { isVerdict, type MediaServer, type Movie } from './types.ts';
 
@@ -11,6 +11,12 @@ const REST_DAYS = 300;
 
 /** Whether a movie last seen at `at` may come back on the evening `now` belongs to. */
 export const isRested = (at: number, now: number) => at <= dayStart(now) - REST_DAYS * DAY;
+
+/** The start of the first evening a movie last seen at `at` may come back on, going by `isRested`. */
+export function restedFrom(at: number) {
+  const over = at + REST_DAYS * DAY;
+  return dayStart(over) === over ? over : dayEnd(over);
+}
 
 /** A movie someone picking has seen before. */
 export interface SeenBefore {
@@ -82,7 +88,7 @@ export function seenBefore(
  * When someone last saw each movie, by whatever says so. A "Seen it" mark counts from when it was made: they had seen it
  * by then. A movie Curatorr has no date for was seen long ago.
  */
-function lastSeen(v: Viewer, server: MediaServer | null) {
+export function lastSeen(v: Viewer, server: MediaServer | null) {
   const last = new Map<number, number>();
   const add = (id: number, at: number) => last.set(id, Math.max(last.get(id) ?? 0, at));
   for (const w of v.watched) if (w.viewedAt != null) add(w.movieId, w.viewedAt);

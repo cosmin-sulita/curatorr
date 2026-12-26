@@ -1,6 +1,7 @@
-import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
+import { useEffect, useState, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
+import { withQuery } from './url';
 
-export { withQuery } from './url';
+export { withQuery };
 
 /**
  * A deliberately tiny history router. Every wizard answer lives in the URL,
@@ -79,6 +80,22 @@ export function useLocation() {
   const href = useSyncExternalStore(subscribe, snapshot);
   const url = new URL(href, window.location.origin);
   return { path: url.pathname, search: url.searchParams, href };
+}
+
+/**
+ * A search field's text, which lives in the URL as `?q=` once typing pauses (or at once, with `commit`). So Back from a
+ * result returns to the same ones.
+ */
+export function useUrlSearch(path: string, search: URLSearchParams) {
+  const query = search.get('q') ?? '';
+  const [text, setText] = useState(query);
+  const commit = () => navigate(withQuery(path, { q: text.trim() }), { replace: true });
+  useEffect(() => {
+    if (text.trim() === query) return;
+    const timer = setTimeout(commit, 200);
+    return () => clearTimeout(timer);
+  }, [text, query]); // Not `commit`, a new function on every render
+  return { query, text, setText, commit };
 }
 
 export function Link({

@@ -31,6 +31,9 @@ Fastify 5, with Node's built-in SQLite. Paths start from `server/src/` or the re
     - each member's taste blends in `tastePoints` (half the mean plus half the lowest, without members who have no history);
     - feedback is the union, deduplicated by movie, kind and time, so a group's skip saved for each member counts once.
   - **"How was it?":** `optionsFor` adds whom to ask about which movie (`howWasIt`) to the first question, from what `pickingFor` already holds, so there's no request of its own.
+  - **"Why isn't this offered?":** `services/why.ts` answers `GET /api/why?q=` and `GET /api/why/:movieId`. The device's group goes through `pickingFor`. An administrator's other profiles go through `prepare`, which keeps nothing, so they don't push the look-ahead's groups out.
+    - Who may ask (`mayAsk`): a movie outside the group's limits answers 404 like an unknown one, except to an administrator. One the media server doesn't have can be asked about too, unless someone has parental limits, since they might not be allowed it.
+    - `asking` in `routes/picks.ts` drops an administrator's rights while the device's profile has limits (`isLimited`), also in the demo.
 
 ## Plex and Jellyfin
 

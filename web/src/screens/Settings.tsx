@@ -1,7 +1,17 @@
 import { SYNC_INTERVAL_HOURS, type AppStatus, type MediaServer, type SettingsProfile } from '@curatorr/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { ChevronDown, CircleFadingArrowUp, Copy, ExternalLink, LogOut, MonitorSmartphone, RefreshCw, Shapes } from 'lucide-react';
+import {
+  ChevronDown,
+  CircleFadingArrowUp,
+  CircleQuestionMark,
+  Copy,
+  ExternalLink,
+  LogOut,
+  MonitorSmartphone,
+  RefreshCw,
+  Shapes,
+} from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { FanCard } from '../components/FanCard';
@@ -195,8 +205,8 @@ function UpdateAvailable({ release, running }: { release: NonNullable<AppStatus[
 
 /**
  * The profile's own lists: movies on its watchlist (its media server's too), movies it hid from picks, and what it said
- * of the ones it watched. Each card shows how many and the latest posters, and opens the whole list, to change it. The
- * last one is for the genres it never wants.
+ * of the ones it watched. Each card shows how many and the latest posters, and opens the whole list, to change it. Then
+ * the genres it never wants, and what keeps any one movie out.
  */
 function ProfileLists({ server }: { server: MediaServer | null }) {
   const marked = useHidden();
@@ -228,6 +238,13 @@ function ProfileLists({ server }: { server: MediaServer | null }) {
           icon={<Shapes className="size-5" strokeWidth={1.75} aria-hidden />}
           title="Genres"
           subtitle={genres.data ? genresHint(genres.data) : ' '}
+        />
+        <FanCard
+          to="/settings/why"
+          className="min-h-20 sm:min-h-22"
+          icon={<CircleQuestionMark className="size-5" strokeWidth={1.75} aria-hidden />}
+          title="Why isn't this offered?"
+          subtitle="See what keeps a movie out of picks"
         />
       </div>
       {marked.error && (
