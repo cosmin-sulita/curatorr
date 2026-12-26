@@ -269,7 +269,8 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
                 />
               )}
               {!swiped && !shuffling && (
-                <p className="-mx-6 mt-3 text-center text-xs text-muted md:hidden">Swipe left for the next pick</p>
+                // Brighter than other small print: the backdrop is barely darkened this high up.
+                <p className="-mx-6 mt-3 text-center text-xs text-fg/85 md:hidden">Swipe left for the next pick</p>
               )}
             </motion.div>
           </AnimatePresence>
