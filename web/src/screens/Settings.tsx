@@ -202,7 +202,7 @@ function UpdateAvailable({ release, running }: { release: NonNullable<AppStatus[
         <h2 className="text-lg font-semibold">Curatorr {release.version} is out</h2>
         <p className="mt-1 text-sm text-muted">
           You have {running}. Pull the new image and recreate the container, e.g. with{' '}
-          <code className="font-mono text-[13px] text-fg">{'docker compose pull && docker compose up -d'}</code>.
+          <code className="selectable font-mono text-[13px] text-fg">{'docker compose pull && docker compose up -d'}</code>.
         </p>
         <a href={release.url} target="_blank" rel="noopener noreferrer" className={buttonClass('secondary', 'md', 'mt-4')}>
           What's new in {release.version} <ExternalLink className="size-4" aria-hidden />
@@ -299,7 +299,10 @@ function CardGroup({ title, children }: { title: string; children: ReactNode }) 
 
 function AdminSignIn({ server }: { server: MediaServer | null }) {
   return (
-    <Section title="Manage Curatorr" description={`Only ${serverCopy(server).admins} can change connections and profiles.`}>
+    <Section
+      title="Manage Curatorr"
+      description={`Only ${serverCopy(server).admins} can change the library, picks, connections and profiles.`}
+    >
       {server === 'jellyfin' ? <JellyfinSignIn /> : <OwnerSignIn />}
     </Section>
   );
@@ -685,18 +688,25 @@ function LibrarySection({ data, demo }: { data: SettingsResponse; demo: boolean 
         </div>
         {!demo && (
           <label className="flex items-center justify-between gap-4">
-            <span className="font-medium">Sync with Radarr every</span>
-            <select
-              className="h-11 rounded-xl bg-ink px-3 ring-1 ring-line"
-              value={data.app.syncIntervalHours}
-              onChange={(e) => updateApp({ syncIntervalHours: Number(e.target.value) })}
-            >
-              {syncIntervals(data.app.syncIntervalHours).map((h) => (
-                <option key={h} value={h}>
-                  {plural(h, 'hour')}
-                </option>
-              ))}
-            </select>
+            <span className="font-medium">Sync every</span>
+            {/* The browser's own arrow sits against the edge. */}
+            <span className="relative">
+              <select
+                className="h-11 appearance-none rounded-xl bg-ink pr-10 pl-3.5 ring-1 ring-line"
+                value={data.app.syncIntervalHours}
+                onChange={(e) => updateApp({ syncIntervalHours: Number(e.target.value) })}
+              >
+                {syncIntervals(data.app.syncIntervalHours).map((h) => (
+                  <option key={h} value={h}>
+                    {plural(h, 'hour')}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted"
+                aria-hidden
+              />
+            </span>
           </label>
         )}
       </div>
@@ -736,7 +746,7 @@ function PicksSection({ data, demo }: { data: SettingsResponse; demo: boolean })
   const { data: status } = useStatus();
   const elsewhere = status && turnoverElsewhere(status.turnover);
   return (
-    <Section title="Picks">
+    <Section title="Picks" description="For everyone in the household.">
       <div className="space-y-4">
         {!demo && elsewhere && (
           <Notice tone="info">
@@ -749,8 +759,8 @@ function PicksSection({ data, demo }: { data: SettingsResponse; demo: boolean })
           checked={data.app.includeWatched}
           onChange={(v) => updateApp({ includeWatched: v })}
         >
-          What a profile watched in {name} over ten months ago comes up in its usual picks like any other movie. Off, none
-          of it does.
+          What someone watched over ten months ago comes up in their usual picks like any other movie. Movies marked Seen it
+          still stay out.
         </PickSwitch>
         <PickSwitch
           label="Offer movies to watch again"
@@ -773,8 +783,8 @@ function PicksSection({ data, demo }: { data: SettingsResponse; demo: boolean })
             checked={data.app.syncToServer}
             onChange={(v) => updateApp({ syncToServer: v })}
           >
-            Seen it marks the movie {copy.watched} in {name}. Watchlist adds it to your {copy.watchlist}, and a movie taken
-            off there leaves Curatorr's watchlist too.
+            Seen it also marks the movie {copy.watched} in {name}, and Watchlist adds it to that person's {copy.watchlist}.
+            A movie taken off there leaves Curatorr's watchlist too.
           </PickSwitch>
         )}
         {/* The demo has requests built in. */}
@@ -784,7 +794,7 @@ function PicksSection({ data, demo }: { data: SettingsResponse; demo: boolean })
             checked={data.app.boostRequests}
             onChange={(v) => updateApp({ boostRequests: v })}
           >
-            Unwatched Seerr requests rank higher for whoever asked, and say so.
+            Unwatched Seerr requests rank higher for whoever asked, and say “You requested this”.
           </PickSwitch>
         )}
       </div>
@@ -964,7 +974,10 @@ function ProfilesSection({ data, onPin }: { data: SettingsResponse; onPin: (prof
   };
 
   return (
-    <Section title="Profiles" description="Hidden profiles don't appear on the Who's watching screen.">
+    <Section
+      title="Profiles"
+      description="Switch off a profile nobody watches with, and “Who's watching?” leaves it out."
+    >
       <ul className="divide-y divide-line">
         {data.profiles.map((p) => (
           <li key={p.id} className="flex items-center gap-3 py-3">
@@ -977,9 +990,9 @@ function ProfilesSection({ data, onPin }: { data: SettingsResponse; onPin: (prof
                   {p.isAdmin
                     ? copy.adminTitle
                     : p.restrictionProfile
-                      ? `Restricted to ${RESTRICTION_LABEL[p.restrictionProfile]} by ${name}`
+                      ? `Limited to ${RESTRICTION_LABEL[p.restrictionProfile]}, set in ${name}`
                       : 'Member'}
-                  {p.serverUser && !p.linked && ', waiting for PIN'}
+                  {p.serverUser && !p.linked && ', asks for its PIN the first time'}
                 </span>
               </span>
               {/* Jellyfin has no PINs, so Curatorr keeps one for whoever needs it. */}
