@@ -10,6 +10,7 @@ import type {
   SettingsResponse,
 } from '@curatorr/shared';
 import { api } from './api';
+import { plural } from './format';
 
 /** Settings → Library and Picks. */
 export const saveAppSettings = (patch: Partial<SettingsResponse['app']>) =>
@@ -25,6 +26,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const syncOverdue = (s: AppStatus | undefined, now = Date.now()) =>
   Boolean(s?.isAdmin && s.setupComplete && s.library.lastError && now - (s.library.lastSync ?? 0) > DAY_MS);
+
+/**
+ * What Settings says of the library's movies the media server doesn't have. Null when it has them all, or none at all:
+ * matching isn't working then, and picks don't go by it (`requireServer` in the server's recommend.ts).
+ */
+export function missingMovies({ movies, matched }: SettingsResponse['sync'], server: string) {
+  const missing = movies - matched;
+  if (!matched || missing <= 0) return null;
+  const never = missing === 1 ? `isn't in ${server}, so it's never offered` : `aren't in ${server}, so they're never offered`;
+  return `${plural(missing, 'movie')} ${never}. Check the libraries chosen under Connections.`;
+}
 
 /**
  * When the evening turns over here, if it isn't at 4 am: the server's clock is set to another time zone (the sample

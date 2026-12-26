@@ -1,7 +1,7 @@
 import type { AppStatus, SettingsProfile, SettingsResponse } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
 import { sized } from './pictures';
-import { resumeAt, syncOverdue, turnoverElsewhere } from './settings';
+import { missingMovies, resumeAt, syncOverdue, turnoverElsewhere } from './settings';
 
 const profile = (serverUser: boolean) => ({ serverUser }) as SettingsProfile;
 const settings = (over: Partial<SettingsResponse>) =>
@@ -47,6 +47,24 @@ describe('when Settings points an administrator at a failing sync', () => {
     expect(syncOverdue(status({ lastError: null }), now)).toBe(false);
     expect(syncOverdue(status({}, false), now)).toBe(false);
     expect(syncOverdue(undefined, now)).toBe(false);
+  });
+});
+
+describe("movies the media server doesn't have", () => {
+  const missing = (movies: number, matched: number) =>
+    missingMovies({ movies, matched, at: 0, error: null, syncing: false }, 'Plex');
+
+  it('says how many are never offered, and what to check', () => {
+    expect(missing(120, 117)).toBe(
+      "3 movies aren't in Plex, so they're never offered. Check the libraries chosen under Connections.",
+    );
+    expect(missing(120, 119)).toMatch(/^1 movie isn't in Plex, so it's never offered\./);
+  });
+
+  it('says nothing when it has them all, or none, since picks then go without it', () => {
+    expect(missing(120, 120)).toBeNull();
+    expect(missing(120, 0)).toBeNull();
+    expect(missing(0, 0)).toBeNull();
   });
 });
 
