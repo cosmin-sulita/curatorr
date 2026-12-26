@@ -123,8 +123,11 @@ export type WhyReason =
   | {
       kind: 'seen';
       people: SeenBy[];
-      /** Everyone picking has seen it, so it only ever comes back on a shortcut. */
-      all: boolean;
+      /**
+       * It only ever comes back on a shortcut: everyone picking has seen it, and the usual picks have no watched movies,
+       * or someone marked it "Seen it".
+       */
+      shortcut: boolean;
       /** When it can come back, if this is all that keeps it out and it does. */
       from: number | null;
       /** The shortcut that offers it now. */

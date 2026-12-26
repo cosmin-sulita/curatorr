@@ -73,7 +73,8 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
   - on a season's shortcut, when everyone picking has seen it, also at −10;
   - on the Watch again shortcut, when everyone picking has seen it and nobody said `fine`. No −10 there: `loved` gets +40 (`LOVED_BONUS`), shared among a group.
   - `app.watchAgain` (Settings → Picks, on by default) turns all three off, for the whole household: `picking` then knows of nobody having seen anything before, so a movie one of a group has seen is out again.
-  - `never`, `disliked`, limits and the media server's match count there as everywhere. With `app.includeWatched` on, having been seen costs nothing.
+  - `never`, `disliked`, limits and the media server's match count there as everywhere.
+  - `app.includeWatched` (Settings → Picks, off by default) lets watched movies into the usual picks and "Something like…" as well, after the same ten months, for everyone picking (decided with the maintainer: without the rest, last month's movies filled the picks). It works with `watchAgain` off too. Having been seen costs nothing there. A `seen` mark still keeps a movie out of the usual picks.
   - **When they last saw it** is the latest of the server's date and their `seen` marks. `accepted` and the verdicts only count without a media server, which would know better. No date at all means long ago.
 - **"Which have you seen?"** (`/settings/seen/add`; `server/src/services/whichSeen.ts`): posters to tick, for what someone saw before Curatorr. A tick is a `seen` mark with `long_ago` set (migration v17, `FeedbackEvent.longAgo`): it says they've seen the movie, not when (decided with the maintainer). So it keeps the movie out of their own usual picks and mirrors to the media server like any `seen`, but it doesn't rest for ten months.
   - Whatever goes by a mark's date must leave these out, and the media server's copy of them too, which is dated the day of the tick (`seenEchoes` of the `longAgo` marks, as in `lastSeen`). In taste it weighs as any `seen`.
@@ -107,7 +108,7 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
   - `POST /api/feedback` returns `ids`, one per row, and Undo deletes each of them. `DELETE` accepts a row of the device's profile, or of anyone in the current group when it was made tonight.
   - **Afterwards:** `accepted` in a group also records a `together` row (migration v9; a second Watch within 6 hours reuses it).
     - Every 10 minutes, outside demo mode, `services/together.ts` (`settleTogether`, run by `scheduleTogether`, which `buildApp` starts) refreshes the members' histories: once each, only from when a movie can be nearly over until three hours after its end, and a last time after 12 hours.
-    - Once one shows the movie watched since the pick, the others get `seen` and `applyMark`, unless they saw it within the last ten months. Whoever saw it longer ago gets a new `seen` too, or it would come back for them within days, but not while `app.includeWatched` is on, since a mark would hide the movie there.
+    - Once one shows the movie watched since the pick, the others get `seen` and `applyMark`, unless they saw it within the last ten months. Whoever saw it longer ago gets a new `seen` too, or it would come back for them within days.
     - Rows close then, or after 12 hours.
 - **Ranking:**
   - **Requests and the Watchlist:** an unwatched Seerr request gets +12 in the wizard's picks (+8 in "Something like…") and a "You requested this" chip; otherwise the Watchlist gets +9 (+6). They don't stack, since Seerr can auto-request Watchlist items. `app.boostRequests` turns requests off.

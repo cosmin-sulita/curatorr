@@ -98,9 +98,9 @@ function seenReason(m: Movie, { ctx, eligible, opts, people, server }: WhyInput)
   const viewers = people.flatMap((p): (SeenBy & { last: number })[] => {
     const echo = seenEchoes(p.feedback);
     const marked = latest(p, m, 'seen');
-    // While watched movies may come up, only a "Seen it" keeps one out.
+    // A watched movie that may come up again is only out for a "Seen it".
     const watched =
-      !ctx.includeWatched &&
+      !ctx.included?.has(m.id) &&
       (p.watched.some((w) => w.movieId === m.id && !echo(w)) ||
         (!server && p.feedback.some((e) => e.movieId === m.id && isVerdict(e.kind))));
     if (!watched && marked == null) return [];
@@ -113,12 +113,14 @@ function seenReason(m: Movie, { ctx, eligible, opts, people, server }: WhyInput)
   const all = people.every((p) => p.seen.has(m.id));
   // For someone it's new to, it's only out because of who saw it lately.
   const lately = before && !all ? viewers.filter((v) => !isRested(v.last, opts.now)) : [];
-  const comesBack = before && !before.rested && (!all || before.favourite);
+  // While watched movies may come up, one comes back to the usual picks, unless a "Seen it" keeps it out of those.
+  const usual = Boolean(opts.includeWatched) && !marks.length;
+  const comesBack = usual || (before && !before.rested && (!all || before.favourite));
   const lasts = people.map((p) => lastSeen(p, server).get(m.id) ?? 0);
   return {
     kind: 'seen',
     people: (lately.length ? lately : viewers).map(({ last: _, ...v }) => v),
-    all,
+    shortcut: all && !usual,
     from: comesBack ? restedFrom(Math.max(...lasts)) : null,
     on: shortcutWith(m, eligible, ctx, opts),
   };

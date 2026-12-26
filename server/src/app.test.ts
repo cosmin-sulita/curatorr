@@ -450,9 +450,9 @@ describe('API (demo data)', () => {
     const setIncludeWatched = (includeWatched: boolean) =>
       app.inject({ method: 'PUT', url: '/api/settings/app', headers: { cookie: alex }, payload: { includeWatched } });
 
-    // Watched in Plex, and still offered because watched movies are included.
+    // Watched in Plex long ago, and still offered because watched movies are included.
     await setIncludeWatched(true);
-    store.addWatched(alexId, dune.id);
+    store.replaceWatched(alexId, [...history, { movieId: dune.id, viewedAt: Date.now() - 400 * 86_400_000 }], Date.now());
     try {
       const picks = (await picksFor(alex, 'genre=Science%20Fiction&theme=space')).picks;
       const pick = picks.find((p) => p.movie.id === dune.id);

@@ -190,7 +190,8 @@ function dedupe(events: FeedbackEvent[]): FeedbackEvent[] {
  * saga goes on from where everyone has got to, past the parts only some have seen; anyone's watchlist and requests
  * count; and tastes blend (see `tastePoints`). One profile is a group of one. The movies everyone has seen that may
  * come back are `opts.again`, for the shortcuts that offer them (with `watchAgain` off there are none, and one of them
- * having seen a movie is enough to leave it out). `taste` also works out tastes, which only ranking the picks needs.
+ * having seen a movie is enough to leave it out). With `includeWatched` on, what they watched comes up in the usual picks
+ * too, once none of them has seen it lately. `taste` also works out tastes, which only ranking the picks needs.
  */
 export function picking(group: ProfileData | ProfileData[], now: number, { taste = false } = {}): Picking {
   const members = Array.isArray(group) ? group : [group];
@@ -210,11 +211,14 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
   const limits = limitsOf(members);
   const seenByAll = intersection(views.map((v) => v.seen))!;
   const feedback = members.length > 1 ? dedupe(members.flatMap((m) => m.feedback)) : d.feedback;
+  const known =
+    d.watchAgain || d.includeWatched
+      ? seenBefore(views.map((v) => ({ ...v.m, seen: v.seen })), d.movies, { now, server })
+      : new Map<number, SeenBefore>();
+  const included = d.includeWatched ? new Set([...watched].filter((id) => known.get(id)?.rested)) : undefined;
   // With `app.watchAgain` off, none of them comes back, so nothing below needs to know of them.
-  const seen: Map<number, SeenBefore> = d.watchAgain
-    ? seenBefore(views.map((v) => ({ ...v.m, seen: v.seen })), d.movies, { now, server })
-    : new Map();
-  const exclusions = { watched, feedback, includeWatched: d.includeWatched };
+  const seen = d.watchAgain ? known : new Map<number, SeenBefore>();
+  const exclusions = { watched, feedback, included };
   // Out because some of a group have seen them, but long enough ago to come back for the others.
   const back = new Set([...excludedIds(exclusions)].filter((id) => seen.get(id)?.by && seen.get(id)!.rested));
   // A part that's out for whoever is picking (marked Never, in a genre they ruled out, or watched lately by only some of
@@ -237,7 +241,7 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
     ...limits,
     sagas: sagaState(playable, seenByAll, disliked, back),
     requireServer,
-    includeWatched: d.includeWatched,
+    included,
     ruledOut,
     back,
   };

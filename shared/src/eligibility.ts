@@ -11,7 +11,11 @@ export interface ProfileContext {
   requireServer: MediaServer | null;
   /** Movies the profile can open on the media server (Jellyfin: its library access and parental controls). */
   available?: Set<number> | null;
-  includeWatched: boolean;
+  /**
+   * Watched movies that may come up like any other, where the household wants those (`app.includeWatched`): the ones
+   * nobody picking has seen lately (see again.ts). Without it, no watched movie does.
+   */
+  included?: Set<number>;
   /** Genres that are never offered: a movie with any of them is out. */
   ruledOut?: ReadonlySet<string>;
   /** Where the profile stands in each saga; blocked sequels aren't offered. */
@@ -22,12 +26,12 @@ export interface ProfileContext {
 
 /**
  * Movies the profile isn't offered: marked Never, or "Not for me" after watching, and, unless they may come back
- * (`back`), the ones marked Seen it and what it watched, unless watched movies may come up.
+ * (`back`), the ones marked Seen it and what it watched, apart from the watched ones that may come up (`included`).
  */
-export function excludedIds(ctx: Pick<ProfileContext, 'watched' | 'feedback' | 'includeWatched' | 'back'>): Set<number> {
+export function excludedIds(ctx: Pick<ProfileContext, 'watched' | 'feedback' | 'included' | 'back'>): Set<number> {
   const out = new Set<number>();
   for (const e of ctx.feedback) if (e.kind === 'seen') out.add(e.movieId);
-  if (!ctx.includeWatched) for (const id of ctx.watched) out.add(id);
+  for (const id of ctx.watched) if (!ctx.included?.has(id)) out.add(id);
   for (const id of ctx.back ?? []) out.delete(id);
   for (const e of ctx.feedback) if (e.kind === 'never' || e.kind === 'disliked') out.add(e.movieId);
   return out;

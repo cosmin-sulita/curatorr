@@ -113,7 +113,7 @@ function wording({ people }: WhyAnswer, { movie, me, server, now = Date.now(), l
         return [{ text: `${subject(r.who)} said it was Not for me${on(r.who, r.at)}.`, ...undo(r.who, VERDICTS) }];
       case 'seen': {
         const lines = r.people.map(seenBy);
-        if (r.from != null) lines.push({ text: `It can come back${r.all ? ' on Watch again' : ''} from ${day(r.from)}.` });
+        if (r.from != null) lines.push({ text: `It can come back${r.shortcut ? ' on Watch again' : ''} from ${day(r.from)}.` });
         else if (r.on) {
           lines.push({ text: `It can come up on ${shelfLabel(r.on)}, but not in the usual picks.` });
         }

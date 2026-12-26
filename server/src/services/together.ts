@@ -56,8 +56,7 @@ export async function settleTogether(store: Store, log: FastifyBaseLogger, now =
       watchedAlong(store, m.id, movie, together);
       const past = { profileId: m.id, watched: store.watchHistory(m.id), feedback: store.feedback(m.id) };
       const seenAt = lastSeen(past, store.mediaServer()).get(movie.id);
-      // While watched movies may come up anyway, a mark would take it out of the picks of someone who had watched it.
-      if (seenAt && (!isRested(seenAt, now) || store.get('app').includeWatched)) continue;
+      if (seenAt && !isRested(seenAt, now)) continue;
       await saveFeedback(store, [m], movie, 'seen', log, now);
       marked.push(m.name);
     }

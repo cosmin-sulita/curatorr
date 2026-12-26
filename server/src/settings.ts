@@ -42,6 +42,7 @@ export interface SeerrSettings {
 }
 
 export interface AppSettings {
+  /** Movies watched over ten months ago may come up in the usual picks, like any other. */
   includeWatched: boolean;
   syncIntervalHours: number;
   /** "Seen it" marks the movie watched on the media server; "Watchlist" adds it to the server's watchlist. */

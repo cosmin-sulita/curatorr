@@ -248,8 +248,9 @@ describe('what they said of a movie ("How was it?")', () => {
   it("never offers a movie that wasn't for one of them again, also when watched movies may come up", async () => {
     const { store, one, other, alex, sam, offered } = home();
     store.update('app', { includeWatched: true });
-    store.addFeedback(alex.id, one.id, 'loved');
-    store.addFeedback(sam.id, other.id, 'disliked');
+    const longAgo = Date.now() - 400 * DAY;
+    store.addFeedback(alex.id, one.id, 'loved', longAgo);
+    store.addFeedback(sam.id, other.id, 'disliked', longAgo);
     expect(await offered(alex)).toEqual(['Other', 'Part 1', 'Part 2']);
     expect(await offered(alex, sam)).not.toContain('Other');
   });
@@ -378,6 +379,8 @@ describe('picking for a whole screen of answers', () => {
     store.deleteMarks(alex.id, films[0]!.id, 'seen');
     expect(total()).toBe(4);
     store.replaceWatched(alex.id, [{ movieId: films[1]!.id, viewedAt: Date.now() - 1000 }], Date.now());
+    expect(total()).toBe(3);
+    store.replaceWatched(alex.id, [{ movieId: films[1]!.id, viewedAt: Date.now() - 400 * 86_400_000 }], Date.now());
     expect(total()).toBe(3);
     store.update('app', { includeWatched: true });
     expect(total()).toBe(4);
@@ -739,9 +742,11 @@ describe('watching together', () => {
     expect(picks.find((p) => p.movie.title === 'Saga 3')!.reasons).toContainEqual({ kind: 'saga', label: 'Next in Saga' });
   });
 
-  it('offers the part again when watched movies may come up', async () => {
-    const { store, alex, sam } = startedSaga();
+  it('offers the part again when watched movies may come up, once it was long enough ago', async () => {
+    const { store, parts, alex, sam, watchedAgo } = startedSaga();
     store.update('app', { includeWatched: true });
+    expect(titles(await recommendFor(store, [alex, sam], {}))).toEqual(['Other', 'Saga 2']);
+    watchedAgo(400, alex, parts[0]!);
     expect(titles(await recommendFor(store, [alex, sam], {}))).toEqual(['Other', 'Saga 1']);
   });
 
@@ -766,6 +771,54 @@ describe('watching together', () => {
       (await recommendFor(store, rows, {})).picks[0]!.reasons.some((r) => r.kind === 'added');
     expect(await added([alex])).toBe(true);
     expect(await added([alex, sam])).toBe(true);
+  });
+});
+
+describe('including movies already watched', () => {
+  const DAY = 86_400_000;
+  /** Heat, watched `days` ago by Alex (null: no date), beside two movies that are new to both. */
+  function home() {
+    const store = tempStore();
+    const [heat, up, jaws] = [movie({ title: 'Heat' }), movie({ title: 'Up' }), movie({ title: 'Jaws' })];
+    store.replaceMovies([heat, up, jaws], Date.now());
+    const alex = store.profileRow(store.createLocalProfile('Alex', { admin: true }))!;
+    const sam = store.profileRow(store.createLocalProfile('Sam'))!;
+    const watched = (row: ProfileRow, days: number | null) =>
+      store.replaceWatched(row.id, [{ movieId: heat.id, viewedAt: days == null ? null : Date.now() - days * DAY }], Date.now());
+    const offered = async (...rows: ProfileRow[]) =>
+      (await recommendFor(store, rows, {})).picks.some((p) => p.movie.title === 'Heat');
+    return { store, heat, up, alex, sam, watched, offered };
+  }
+
+  it('is off until someone turns it on', async () => {
+    const { store, alex, watched, offered } = home();
+    expect(store.get('app').includeWatched).toBe(false);
+    watched(alex, 400);
+    expect(await offered(alex)).toBe(false);
+  });
+
+  it('leaves out what was watched in the last ten months, whether or not movies come back to watch again', async () => {
+    const { store, heat, up, alex, watched, offered } = home();
+    for (const watchAgain of [true, false]) {
+      store.update('app', { includeWatched: true, watchAgain });
+      const by: [days: number | null, offered: boolean][] = [[1, false], [30, false], [298, false], [302, true], [null, true]];
+      for (const [days, back] of by) {
+        watched(alex, days);
+        expect(await offered(alex), `${days} days ago`).toBe(back);
+        const alike = (await similarFor(store, [alex], up.id)).picks.map((p) => p.movie.id);
+        expect(alike.includes(heat.id), `${days} days ago`).toBe(back);
+      }
+    }
+  });
+
+  it('leaves out what one of a group watched lately', async () => {
+    const { store, alex, sam, watched, offered } = home();
+    store.update('app', { includeWatched: true });
+    watched(alex, 400);
+    expect(await offered(alex, sam)).toBe(true);
+    watched(sam, 20);
+    expect(await offered(alex, sam)).toBe(false);
+    expect([await offered(alex), await offered(sam)]).toEqual([true, false]);
   });
 });
 

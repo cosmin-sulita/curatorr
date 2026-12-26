@@ -63,7 +63,7 @@ describe('what keeps a movie out', () => {
     expect(reasons).toEqual([
       { kind: 'never', who: [alex.id], at: NOW - 3 * DAY },
       // Not when it comes back: "Never" and the genre would still keep it out.
-      { kind: 'seen', people: [{ id: alex.id, watched: false, at: null, marked: NOW - DAY }], all: true, from: null, on: null },
+      { kind: 'seen', people: [{ id: alex.id, watched: false, at: null, marked: NOW - DAY }], shortcut: true, from: null, on: null },
       { kind: 'genre', who: [alex.id], genre: 'Horror' },
     ]);
   });
@@ -105,6 +105,26 @@ describe('what keeps a movie out', () => {
     expect(seen().from).toBeNull();
   });
 
+  it('says when one comes back to the usual picks, where those have watched movies', () => {
+    const heat = movie({ title: 'Heat' });
+    const { store, alex, mark, why } = household([heat]);
+    store.replaceWatched(alex.id, [{ movieId: heat.id, viewedAt: NOW - 10 * DAY }], NOW);
+    // Neither "Offer movies to watch again" nor having found it only fine matters there.
+    store.update('app', { includeWatched: true, watchAgain: false });
+    mark(alex, heat, 'fine', 10);
+    const from = dayStart(NOW + 291 * DAY);
+    const out = { kind: 'seen', people: [{ id: alex.id, watched: true, at: NOW - 10 * DAY, marked: null }], shortcut: false, from, on: null };
+    expect(why(heat, alex).reasons).toEqual([out]);
+    vi.setSystemTime(from - 1);
+    expect(why(heat, alex).reasons).toEqual([out]);
+    vi.setSystemTime(from);
+    expect(why(heat, alex)).toMatchObject({ reasons: [], place: { of: 5 } });
+    // A "Seen it" keeps it out of those for good.
+    vi.setSystemTime(NOW);
+    mark(alex, heat, 'seen', 5);
+    expect(why(heat, alex).reasons).toMatchObject([{ kind: 'seen', shortcut: true, from: null }]);
+  });
+
   it("says which shortcut offers one that's back, once that has a tile", () => {
     const [heat, elf, up, coco] = [
       movie({ title: 'Heat' }),
@@ -132,15 +152,15 @@ describe('what keeps a movie out', () => {
     mark(sam, heat, 'seen', 20);
     const seen = (...rows: ProfileRow[]) => {
       const reason = why(heat, ...rows).reasons.find((r) => r.kind === 'seen');
-      return reason?.kind === 'seen' ? { who: reason.people.map((p) => p.id), all: reason.all, from: reason.from } : null;
+      return reason?.kind === 'seen' ? { who: reason.people.map((p) => p.id), shortcut: reason.shortcut, from: reason.from } : null;
     };
     const back = dayStart(NOW + 281 * DAY);
-    expect(seen(alex, sam)).toEqual({ who: [alex.id, sam.id], all: true, from: back });
+    expect(seen(alex, sam)).toEqual({ who: [alex.id, sam.id], shortcut: true, from: back });
     const nora = store.profileRow(store.createLocalProfile('Nora'))!;
-    expect(seen(alex, sam, nora)).toEqual({ who: [sam.id], all: false, from: back });
+    expect(seen(alex, sam, nora)).toEqual({ who: [sam.id], shortcut: false, from: back });
     expect(seen(alex, nora)).toBeNull();
     // Kids' limits keep it out as well, whenever Sam's rest is over.
-    expect(seen(sam, kids)).toEqual({ who: [sam.id], all: false, from: null });
+    expect(seen(sam, kids)).toEqual({ who: [sam.id], shortcut: false, from: null });
     vi.setSystemTime(back);
     expect(why(heat, alex, sam, nora).place).not.toBeNull();
   });
@@ -149,7 +169,7 @@ describe('what keeps a movie out', () => {
     const films = ['Heat', 'Up', 'Coco'].map((title) => movie({ title }));
     const { store, alex, why } = household([...films, movie({ title: 'Elf' })]);
     for (const m of films) store.addFeedback(alex.id, m.id, 'seen', NOW - DAY, true);
-    expect(why(films[0]!, alex).reasons).toMatchObject([{ kind: 'seen', all: true, from: null, on: 'again' }]);
+    expect(why(films[0]!, alex).reasons).toMatchObject([{ kind: 'seen', shortcut: true, from: null, on: 'again' }]);
   });
 
   it('tells a watch from a mark, and from the server\'s copy of one', () => {
@@ -171,10 +191,12 @@ describe('what keeps a movie out', () => {
     expect(people(heat)).toEqual([{ id: alex.id, watched: true, at: NOW - 40 * DAY, marked: NOW - 2 * DAY }]);
     expect(people(up)).toEqual([{ id: alex.id, watched: false, at: null, marked: NOW - 5 * DAY }]);
     expect(people(coco)).toEqual([{ id: alex.id, watched: true, at: null, marked: null }]);
-    // While watched movies may come up, a "Seen it" still keeps one out, and is all that does.
+    // While watched movies may come up, both keep it out for ten months, and then only the "Seen it" does.
     store.update('app', { includeWatched: true });
-    expect(people(heat)).toEqual([{ id: alex.id, watched: false, at: null, marked: NOW - 2 * DAY }]);
+    expect(people(heat)).toEqual([{ id: alex.id, watched: true, at: NOW - 40 * DAY, marked: NOW - 2 * DAY }]);
     expect(people(coco)).toEqual([]);
+    vi.setSystemTime(NOW + 310 * DAY);
+    expect(people(heat)).toEqual([{ id: alex.id, watched: false, at: null, marked: NOW - 2 * DAY }]);
   });
 
   it('counts an answer to "How was it?" as a watch without a media server', () => {

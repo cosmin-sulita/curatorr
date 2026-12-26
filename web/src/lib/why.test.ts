@@ -50,7 +50,7 @@ describe('what keeps a movie out, in words', () => {
   });
 
   it('tells watching it from marking it, and says when it can come back', () => {
-    const seen = (people: SeenBy[], over = {}): WhyReason => ({ kind: 'seen', people, all: true, from: null, on: null, ...over });
+    const seen = (people: SeenBy[], over = {}): WhyReason => ({ kind: 'seen', people, shortcut: true, from: null, on: null, ...over });
     const by = (over: Partial<SeenBy>): SeenBy => ({ id: 1, watched: true, at: null, marked: null, ...over });
     expect(texts(seen([by({ at })]))).toEqual(['You watched it on 15 December.']);
     expect(texts(seen([by({})]))).toEqual(['You have watched it.']);
@@ -60,7 +60,7 @@ describe('what keeps a movie out, in words', () => {
     ]);
     const from = Date.parse('2027-10-12T04:00:00Z');
     expect(texts(seen([by({ at })], { from }))[1]).toBe('It can come back on Watch again from 12 October 2027.');
-    expect(texts(seen([by({ id: 2 })], { from, all: false }), [ALEX, SAM])).toEqual([
+    expect(texts(seen([by({ id: 2 })], { from, shortcut: false }), [ALEX, SAM])).toEqual([
       'Sam has watched it.',
       'It can come back from 12 October 2027.',
     ]);
@@ -73,7 +73,7 @@ describe('what keeps a movie out, in words', () => {
   it('links to where a "Seen it" or an answer is taken back, and nowhere for a watch on the media server', () => {
     const link = (person: Partial<SeenBy>, server: MediaServer | null = 'plex') => {
       const people = [{ id: 1, watched: true, at, marked: null, ...person }];
-      return say({ reasons: [{ kind: 'seen', people, all: true, from: null, on: null }] }, { server }).lines[0]!.link?.to;
+      return say({ reasons: [{ kind: 'seen', people, shortcut: true, from: null, on: null }] }, { server }).lines[0]!.link?.to;
     };
     expect(link({ marked: at })).toBe('/settings/seen');
     expect(link({ watched: false, marked: at })).toBe('/settings/seen');

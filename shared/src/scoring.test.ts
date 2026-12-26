@@ -28,7 +28,6 @@ const ctx = (over: Partial<ProfileContext> = {}): ProfileContext => ({
   feedback: [],
   allowedCerts: null,
   requireServer: 'plex',
-  includeWatched: false,
   ...over,
 });
 
@@ -76,14 +75,15 @@ describe('eligibleMovies', () => {
     expect(eligibleMovies([open, closed], ctx({ available: null }))).toEqual([open, closed]);
   });
 
-  it('can include watched movies, though never one that was "Not for me"', () => {
-    const [a, loved, disliked] = [movie(), movie(), movie()];
+  it('can include some watched movies, though never one that was "Not for me"', () => {
+    const [a, loved, disliked, lately] = [movie(), movie(), movie(), movie()];
     const feedback: FeedbackEvent[] = [
       { movieId: loved.id, kind: 'loved', createdAt: NOW },
       { movieId: disliked.id, kind: 'disliked', createdAt: NOW },
     ];
-    const watched = new Set([a.id, loved.id, disliked.id]);
-    expect(eligibleMovies([a, loved, disliked], ctx({ watched, feedback, includeWatched: true }))).toEqual([a, loved]);
+    const included = new Set([a.id, loved.id, disliked.id]);
+    const watched = new Set([...included, lately.id]);
+    expect(eligibleMovies([a, loved, disliked, lately], ctx({ watched, feedback, included }))).toEqual([a, loved]);
     // What they said of a movie only hides one that wasn't for them.
     expect(eligibleMovies([a, loved, disliked], ctx({ feedback }))).toEqual([a, loved]);
   });

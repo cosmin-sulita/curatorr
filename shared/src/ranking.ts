@@ -105,7 +105,7 @@ export interface RankOptions extends ComingBack {
   taste?: TasteProfile | TasteProfile[];
   /** When several watch together: whose request and whose watchlist each wanted movie is, for its chips. */
   wantedBy?: Map<number, WantedBy>;
-  /** Watched movies may come up like any other, so having been seen before costs nothing. */
+  /** Movies watched long enough ago may come up like any other, so having been seen before costs nothing. */
   includeWatched?: boolean;
 }
 

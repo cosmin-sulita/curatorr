@@ -710,7 +710,8 @@ function PicksSection({ data, demo }: { data: SettingsResponse; demo: boolean })
           checked={data.app.includeWatched}
           onChange={(v) => updateApp({ includeWatched: v })}
         >
-          Off: what a profile watched in {name} stays out of its usual picks.
+          What a profile watched in {name} over ten months ago comes up in its usual picks like any other movie. Off, none
+          of it does.
         </PickSwitch>
         <PickSwitch
           label="Offer movies to watch again"

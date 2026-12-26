@@ -19,7 +19,7 @@ const KNOWN = 5;
 
 /** What they could still be offered without a tick. Every part of a saga, since they may have seen them all. */
 const unseen = (store: Store, { ctx }: Picking) =>
-  eligibleMovies(store.movies(), { ...ctx, includeWatched: false, sagas: undefined });
+  eligibleMovies(store.movies(), { ...ctx, included: undefined, sagas: undefined });
 
 /** The best known first. Until Radarr's next sync says how many rated them, and for those nobody did, by rating. */
 const byFame = (a: Movie, b: Movie) =>

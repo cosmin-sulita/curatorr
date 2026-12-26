@@ -176,7 +176,6 @@ describe('where movies come back', () => {
         feedback: viewers.flatMap((v) => v.feedback),
         allowedCerts: null,
         requireServer: null,
-        includeWatched: false,
         back,
       });
     const again = offered(library.filter((m) => rested(true).has(m.id)), rested(true));
