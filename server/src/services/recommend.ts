@@ -342,6 +342,7 @@ export function optionsFor(store: Store, rows: ProfileRow[], step: WizardStep, c
     now,
     seen: opts.seen,
     again: opts.again,
+    wanted: wantedIds(opts.watchlist, ctx.feedback),
   });
   // The first question also asks how the movies they just watched were.
   if (step !== 'genre') return options;

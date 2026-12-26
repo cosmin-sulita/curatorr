@@ -6,7 +6,6 @@ Want to build one of these, or have another idea? [Open an issue](https://github
 
 ## Next
 
-- **A Watchlist tile.** A shortcut on the first question, like Just arrived, to a pick from your watchlist, or from everyone's when you're watching together. Right now the Watchlist only ranks a movie higher.
 - **"Something like this" on the pick itself.** Right now it's only in the menu of the posters under "Other good picks".
 
 ## After that

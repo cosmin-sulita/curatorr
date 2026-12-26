@@ -355,7 +355,8 @@ function questions(p: Picking, m: Movie): { family: Family; c: Criteria }[] {
   const facet = { image: noImage, sagaStarters: p.ctx.sagas?.starters };
   const out: { family: Family; c: Criteria }[] = [{ family: 'Surprise me', c: {} }];
   const first = wizardOptions(p.eligible, 'genre', {}, { ...facet, now: p.opts.now, seen: p.opts.seen, again: p.opts.again });
-  // Never Watch again's: only the last time each movie was watched is known, so none is replayed as a second time.
+  // Never Watch again's: only the last time each movie was watched is known, so none is replayed as a second time. Nor
+  // the Watchlist's: a movie usually leaves the watchlist once it's watched, so it can't be told who had it on theirs.
   for (const shelf of first.shelves ?? []) {
     if (!matchesShelf(m, shelf.id, p.opts.now)) continue;
     out.push({ family: shelf.id === JUST_ARRIVED.id ? 'Just arrived' : 'Season', c: { shelf: shelf.id } });

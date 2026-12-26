@@ -3,6 +3,7 @@ import type { ComingBack } from './again.ts';
 import { pickingDay } from './clock.ts';
 import { matchesCriteria, matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.ts';
 import {
+  WATCHLIST_BONUS,
   addedReasons,
   personalAdjustment,
   profileSignals,
@@ -18,6 +19,7 @@ import { TASTE_CHIP, blendTaste, type TasteProfile } from './tastePoints.ts';
 import {
   JUST_ARRIVED,
   SAGA_TIME,
+  WATCHLIST,
   WATCH_AGAIN,
   genreById,
   moodById,
@@ -187,8 +189,8 @@ export function surpriseOrder(ranked: RankedMovie[], opts: RankOptions): RankedM
 
 /**
  * A matching sequel whose earlier part is unwatched brings in that part instead, as long as it fits the genre and time
- * answers, and a season's shortcut. On "Just arrived" it needn't be new. Adds those first parts to `base`, and answers
- * them: they rank as exact matches.
+ * answers, and a season's shortcut. On "Just arrived" it needn't be new, nor on the watchlist on "Watchlist". Adds those
+ * first parts to `base`, and answers them: they rank as exact matches.
  */
 function pullInFirstParts(
   base: Movie[],
@@ -197,6 +199,7 @@ function pullInFirstParts(
   sagas: SagaState,
   season: SeasonDef | undefined,
   now: number,
+  wanted: Set<number>,
 ): Set<number> {
   const startsFor = new Set<number>();
   const eligibleById = new Map(eligible.map((m) => [m.id, m]));
@@ -204,7 +207,7 @@ function pullInFirstParts(
   for (const parts of sagas.owned.values()) {
     for (const sequel of parts) {
       const first = eligibleById.get(sagas.blockedBy.get(sequel.id)?.id ?? -1);
-      if (!first || !matchesCriteria(sequel, c) || !matchesShelf(sequel, c.shelf, now)) continue;
+      if (!first || !matchesCriteria(sequel, c) || !matchesShelf(sequel, c.shelf, now, wanted)) continue;
       if (!matchesGenre(first, c.genre) || !matchesTime(first, c.time)) continue;
       if (season && !inSeason(first, season)) continue;
       startsFor.add(first.id);
@@ -262,12 +265,15 @@ export function rankMovies(
   const season = c.shelf ? seasonById.get(c.shelf) : undefined;
 
   // "Start a saga" only offers first parts of sagas the profile hasn't started.
-  const base = shelfMovies(eligible, c.shelf, opts.now, opts).filter(
+  const base = shelfMovies(eligible, c.shelf, opts.now, { ...opts, wanted: signals.wanted }).filter(
     (m) => matchesGenre(m, c.genre) && matchesTime(m, c.time) && (!startingSaga || sagas.starters.has(m.id)),
   );
-  const startsFor = startingSaga ? new Set<number>() : pullInFirstParts(base, eligible, c, sagas, season, opts.now);
+  const startsFor = startingSaga
+    ? new Set<number>()
+    : pullInFirstParts(base, eligible, c, sagas, season, opts.now, signals.wanted);
 
   const watchingAgain = c.shelf === WATCH_AGAIN.id;
+  const onWatchlist = c.shelf === WATCHLIST.id;
   const { points: taste, leader } = blendTaste(base, opts.taste);
   /** Where each pick's taste chip goes: after the personal chips, before the ones for the answers. */
   const tasteChipAt = new Map<number, number>();
@@ -288,6 +294,9 @@ export function rankMovies(
     const mood = c.mood ? MAX_MOOD_BONUS * tagStrength(m.moods[c.mood]) : 0;
     const adj = personalAdjustment(m, signals, opts);
     const before = opts.seen?.get(m.id);
+    const wantedBy = opts.wantedBy?.get(m.id);
+    // Watching together, the Watchlist shortcut leads with what several of them saved: it counts for each.
+    const others = onWatchlist ? Math.max(0, (wantedBy?.watchlist.length ?? 0) - 1) : 0;
     const parts: ScoreParts = {
       quality: saga.rating ?? quality,
       answers: theme + mood,
@@ -295,7 +304,7 @@ export function rankMovies(
       saga: saga.bonus * WANTED_WEIGHT,
       taste: taste.get(m.id) ?? 0,
       ...adj.parts,
-      wanted: adj.parts.wanted * WANTED_WEIGHT,
+      wanted: (adj.parts.wanted + WATCHLIST_BONUS * others) * WANTED_WEIGHT,
       arrival: adj.parts.arrival * WANTED_WEIGHT,
       seen: watchingAgain && before ? (LOVED_BONUS * before.lovedBy.length) / before.people : adj.parts.seen,
     };
@@ -305,7 +314,7 @@ export function rankMovies(
     const listedNew = c.shelf === JUST_ARRIVED.id && arrivedLately(m, opts.now);
     const arrived = { addedDaysAgo: adj.addedDaysAgo ?? (listedNew ? arrivedDaysAgo(m, opts.now) : null) };
     const personal = [
-      ...wantedReasons(adj, opts.wantedBy?.get(m.id)),
+      ...wantedReasons(adj, wantedBy, onWatchlist),
       ...saga.reasons,
       ...addedReasons(arrived),
       ...seenReasons(before, opts.now, watchingAgain),

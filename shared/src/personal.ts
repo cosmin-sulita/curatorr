@@ -24,7 +24,7 @@ const JITTER = 1.5;
  * Movies the profile wants to watch: on its media server's watchlist or added with "Watchlist" in a pick. This and the
  * two bonuses below are what "Something like…" adds; the wizard's picks count WANTED_WEIGHT times them (ranking.ts).
  */
-const WATCHLIST_BONUS = 6;
+export const WATCHLIST_BONUS = 6;
 /** Movies the profile asked for in Seerr and hasn't watched yet. */
 const REQUEST_BONUS = 8;
 /**
@@ -147,8 +147,15 @@ export function listNames(names: string[], last = ' and ') {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')}${last}${names.at(-1)}` : (names[0] ?? '');
 }
 
-/** Chips for movies the profile wants to watch: requested in Seerr first, then the watchlist. Groups name who. */
-export function wantedReasons(adj: { onWatchlist: boolean; requested: boolean }, who?: WantedBy): Reason[] {
+/**
+ * Chips for movies the profile wants to watch: requested in Seerr first, then the watchlist. Groups name who. `onlyListed`
+ * is for the Watchlist shortcut, where one person's movies are all on it, so that isn't worth a chip.
+ */
+export function wantedReasons(
+  adj: { onWatchlist: boolean; requested: boolean },
+  who?: WantedBy,
+  onlyListed = false,
+): Reason[] {
   const requested = who?.requested.length ? `${listNames(who.requested)} requested this` : 'You requested this';
   const lists = who?.watchlist.length ?? 0;
   const watchlist = lists
@@ -156,7 +163,7 @@ export function wantedReasons(adj: { onWatchlist: boolean; requested: boolean },
     : 'On your watchlist';
   return [
     ...(adj.requested ? [{ kind: 'requested' as const, label: requested }] : []),
-    ...(adj.onWatchlist ? [{ kind: 'watchlist' as const, label: watchlist }] : []),
+    ...(adj.onWatchlist && (lists || !onlyListed) ? [{ kind: 'watchlist' as const, label: watchlist }] : []),
   ];
 }
 

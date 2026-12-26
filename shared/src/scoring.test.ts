@@ -641,6 +641,76 @@ describe('Just arrived', () => {
   });
 });
 
+describe('the Watchlist shortcut', () => {
+  const image = () => 'picture';
+  const saved = (m: Movie): FeedbackEvent => ({ movieId: m.id, kind: 'later', createdAt: NOW - DAY });
+  const watchlist = { shelf: 'watchlist' };
+
+  it("has what's on the media server's watchlist and what was saved in Curatorr, best first", () => {
+    const [onServer, marked, other] = [movie(), movie({ ratings: { ...noRatings, rt: 95, imdb: 9 } }), movie()];
+    const opts = { now: NOW, seed: 'test', watchlist: new Set([onServer.id]) };
+    const ranked = rankMovies([onServer, marked, other], watchlist, [saved(marked)], opts);
+    expect(ranked.map((r) => r.movie.id)).toEqual([marked.id, onServer.id]);
+    // One person's movies there are all on their watchlist, so no chip says it. A request still does.
+    expect(ranked.flatMap((r) => r.reasons.filter((x) => x.kind === 'watchlist'))).toEqual([]);
+    const [asked] = rankMovies([onServer], watchlist, [], { ...opts, requested: new Set([onServer.id]) });
+    expect(asked!.reasons).toContainEqual({ kind: 'requested', label: 'You requested this' });
+  });
+
+  it('leads with what several of a group saved, and says whose watchlist each is on', () => {
+    // Rated half an IMDb point below the other.
+    const both = movie({ ratings: { ...noRatings, rt: 80, imdb: 7.5 } });
+    const one = movie({ ratings: { ...noRatings, rt: 80, imdb: 8 } });
+    const opts = {
+      now: NOW,
+      seed: 'test',
+      watchlist: new Set([both.id, one.id]),
+      wantedBy: new Map([
+        [both.id, { requested: [], watchlist: ['Alex', 'Sam'] }],
+        [one.id, { requested: [], watchlist: ['Sam'] }],
+      ]),
+    };
+    const ranked = rankMovies([one, both], watchlist, [], opts);
+    expect(ranked.map((r) => [r.movie.id, r.parts!.wanted])).toEqual([[both.id, 18], [one.id, 9]]);
+    expect(ranked.map((r) => r.reasons[0]!.label)).toEqual(["On Alex's and Sam's watchlists", "On Sam's watchlist"]);
+    // Everywhere else a movie is wanted or it isn't.
+    expect(rankMovies([one, both], {}, [], opts).map((r) => r.parts!.wanted)).toEqual([9, 9]);
+  });
+
+  it("brings in the first part of a saga when a later one is on it, though it isn't itself", () => {
+    const saga = (part: number) => movie({ saga: { id: 60, title: 'Dune', part, parts: 2 } });
+    const [p1, p2, other] = [saga(1), saga(2), movie()];
+    const library = [p1, p2, other];
+    const sagas = sagaState(library, new Set());
+    const opts = { now: NOW, seed: 'test', sagas, watchlist: new Set([p2.id]) };
+    const ranked = rankMovies(eligibleMovies(library, ctx({ sagas })), watchlist, [], opts);
+    expect(ranked.map((r) => r.movie.id)).toEqual([p1.id]);
+    expect(ranked[0]!.reasons[0]).toEqual({ kind: 'saga', label: 'Start of Dune' });
+  });
+
+  it('gets a tile between the season and Watch again once three of its movies can be offered', () => {
+    const elves = Array.from({ length: 3 }, () => movie({ keywords: ['christmas'] }));
+    const [a, b, c, d] = [movie(), movie(), movie(), movie()];
+    const december = Date.parse('2026-12-18T20:00:00Z');
+    const seen = new Map([a, b, c].map((m) => [
+      m.id,
+      { by: null, people: 1, at: null, lovedBy: [], rested: true, favourite: true },
+    ]));
+    const tiles = (eligible: Movie[], wanted: Movie[]) =>
+      wizardOptions(eligible, 'genre', {}, {
+        image,
+        now: december,
+        seen,
+        again: [a, b, c],
+        wanted: new Set(wanted.map((m) => m.id)),
+      }).shelves!.map((s) => [s.id, s.count]);
+    expect(tiles([...elves, d], [...elves, d])).toEqual([['christmas', 3], ['watchlist', 4], ['again', 3]]);
+    expect(tiles([...elves, d], [elves[0]!, d])).toEqual([['christmas', 3], ['again', 3]]);
+    // What they've already seen doesn't count, even when it can come back.
+    expect(tiles([...elves, d], [d, a, b, c])).toEqual([['christmas', 3], ['again', 3]]);
+  });
+});
+
 describe('seasons', () => {
   afterEach(() => vi.unstubAllEnvs());
   const image = (m: Movie, kind: 'fanart' | 'poster') => (kind === 'fanart' ? m.fanartUrl : m.posterUrl);

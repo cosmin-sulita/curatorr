@@ -202,7 +202,9 @@ describe('API (demo data)', () => {
   it('lists what they said of each movie, to change or take back', async () => {
     const me = (await get<AppStatus>('/api/status')).body.profile!.id;
     const movieId = (title: string) => ctx.store.movies().find((m) => m.title === title)!.id;
-    const answers = async () => (await get<HiddenMovie[]>('/api/hidden')).body.map((h) => `${h.kind} ${h.movie.title}`);
+    // Beside the watchlist the demo starts with.
+    const answers = async () =>
+      (await get<HiddenMovie[]>('/api/hidden')).body.flatMap((h) => (h.kind === 'later' ? [] : [`${h.kind} ${h.movie.title}`]));
     const say = (title: string, kind: string) =>
       app.inject({ method: 'POST', url: '/api/feedback', headers: { cookie }, payload: { movieId: movieId(title), kind } });
 
@@ -384,6 +386,14 @@ describe('API (demo data)', () => {
     expect(titles).toEqual(['Dune: Part Two', 'Everything Everywhere All at Once', 'The Martian', 'Top Gun: Maverick']);
   });
 
+  it('goes straight to a pick from their watchlist', async () => {
+    const sam = await cookieFor('Sam');
+    const genres = (await app.inject({ method: 'GET', url: '/api/wizard/genre', headers: { cookie: sam } })).json() as WizardOptionsResponse;
+    expect(genres.shelves!.find((s) => s.id === 'watchlist')).toMatchObject({ label: 'Watchlist', icon: 'Bookmark', count: 3 });
+    const { picks } = await picksFor(sam, 'shelf=watchlist');
+    expect(picks.map((p) => p.movie.title).sort()).toEqual(['Gladiator', 'Hidden Figures', 'Parasite']);
+  });
+
   it("refuses a shortcut it doesn't know", async () => {
     const res = await app.inject({ method: 'GET', url: '/api/recommendations?shelf=nope', headers: { cookie: await cookieFor('Sam') } });
     expect(res.statusCode).toBe(400);
@@ -490,7 +500,7 @@ describe("a profile's parental limits in its marks and lists (demo data)", () =>
     ctx.store.addToWatchlist(ids.Kids!, movieId('Alien'));
     ctx.store.addFeedback(ids.Alex!, movieId('The Godfather'), 'never');
     expect(await lists('Kids')).toEqual(['later Finding Nemo', 'loved Up', 'seen Up']);
-    expect(await lists('Alex')).toEqual(['never The Godfather']);
+    expect(await lists('Alex')).toContain('never The Godfather');
 
     const alien = movieId('Alien');
     const res = await app.inject({ method: 'DELETE', url: `/api/watchlist/${alien}`, headers: { cookie: cookies.Kids! } });

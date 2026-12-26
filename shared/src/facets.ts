@@ -1,9 +1,8 @@
 // The wizard's questions: which answers to offer, how many movies each keeps, their pictures, and when to skip one.
-import type { ComingBack } from './again.ts';
 import { matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.ts';
 import { qualityScore } from './quality.ts';
 import { MAX_RESULTS } from './ranking.ts';
-import { seasonFor, shelfMovies } from './shelves.ts';
+import { seasonFor, shelfMovies, type ShelfOptions } from './shelves.ts';
 import {
   GENRES,
   JUST_ARRIVED,
@@ -12,13 +11,14 @@ import {
   SAGA_TIME,
   THEMES,
   TIME_OPTIONS,
+  WATCHLIST,
   WATCH_AGAIN,
   type ShelfDef,
 } from './taxonomy.ts';
 import type { Criteria, Movie, WizardOption, WizardOptionsResponse, WizardStep } from './types.ts';
 
-/** The movies seen before (`seen`, `again`) are for the first question's shortcuts. */
-export interface FacetOptions extends ComingBack {
+/** The movies seen before (`seen`, `again`) and the watchlist (`wanted`) are for the first question's shortcuts. */
+export interface FacetOptions extends ShelfOptions {
   /** Picks the best image for a movie (fanart for wide cards, poster for tiles). */
   image: (m: Movie, kind: 'fanart' | 'poster') => string | null;
   /** First parts of sagas the profile hasn't started, for the "Start a saga" answer. */
@@ -70,6 +70,7 @@ function shelfOptions(pool: Movie[], now: number, opts: FacetOptions, used: Set<
   // However much of the library is the season's: a library of horror is all Halloween.
   const season = seasonFor(now);
   if (season) offer(season);
+  offer(WATCHLIST);
   offer(WATCH_AGAIN);
   return out;
 }
