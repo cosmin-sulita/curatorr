@@ -11,6 +11,7 @@ import {
   type ImgHTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { CROSS_ORIGIN, probeCached, retryWithoutCors } from '../lib/pictures';
 
@@ -54,7 +55,12 @@ export function Button({
   children,
   disabled,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; loading?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant;
+  size?: Size;
+  loading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+}) {
   return (
     <button
       {...rest}
@@ -260,7 +266,18 @@ export function Notice({ tone = 'error', children }: { tone?: 'error' | 'info'; 
  */
 const nativeSwitch = 'switch' in HTMLInputElement.prototype;
 
-export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  describedBy,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  /** The id of what says what it does, for screen readers. */
+  describedBy?: string;
+}) {
   if (nativeSwitch) {
     return (
       // The label is the tap area, 64×44 around the switch whatever size the browser draws it; its negative margins
@@ -274,6 +291,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
           aria-label={label}
+          aria-describedby={describedBy}
           className="relative accent-accent"
         />
       </label>
@@ -285,6 +303,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      aria-describedby={describedBy}
       onClick={() => onChange(!checked)}
       className={clsx(
         // The ::before box makes the tap area 64×44 without changing how the switch looks.
