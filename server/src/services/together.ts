@@ -1,3 +1,4 @@
+import { isRested } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Store } from '../store.ts';
 import { saveFeedback } from './marks.ts';
@@ -20,7 +21,8 @@ export function startedTogether(store: Store, movieId: number, profileIds: numbe
 /**
  * A group plays a movie on one account, so the others' profiles would keep suggesting it. Once a member's watch history
  * shows a movie the group started within the last 12 hours as watched since then, marks it seen for the rest, on their
- * media server accounts too unless the owner turned that off. Movies nobody finished within 12 hours are let go.
+ * media server accounts too unless the owner turned that off. That goes for whoever saw it long ago as well, or it would
+ * come back for them within days (see again.ts). Movies nobody finished within 12 hours are let go.
  */
 export async function settleTogether(store: Store, log: FastifyBaseLogger, now = Date.now()) {
   // Fresh histories, not the ten-minute-old ones the app would make do with. Each is a listing of the whole library, so
@@ -50,8 +52,10 @@ export async function settleTogether(store: Store, log: FastifyBaseLogger, now =
 
     const marked: string[] = [];
     for (const m of members) {
-      const markedSeen = store.feedback(m.id).some((e) => e.kind === 'seen' && e.movieId === movie.id);
-      if (watchedAt(m.id) != null || markedSeen) continue;
+      const marks = store.feedback(m.id).filter((e) => e.kind === 'seen' && e.movieId === movie.id);
+      const lastSeen = Math.max(watchedAt(m.id) ?? 0, ...marks.map((e) => e.createdAt));
+      // While watched movies may come up anyway, a mark would take it out of the picks of someone who had watched it.
+      if (lastSeen && (!isRested(lastSeen, now) || store.get('app').includeWatched)) continue;
       await saveFeedback(store, [m], movie, 'seen', log, now);
       marked.push(m.name);
     }

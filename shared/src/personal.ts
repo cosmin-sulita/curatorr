@@ -1,6 +1,8 @@
-// What the profile did and wants: skips, picks it passed over, its watchlist and requests, new arrivals, and the
-// daily shuffle. "Something like…" adds these as they are; the wizard's picks weigh what's wanted more (ranking.ts).
-import { DAY, dayStart, daysAgoLabel, pickingDay } from './clock.ts';
+// What the profile did and wants: skips, picks it passed over, its watchlist and requests, new arrivals, movies seen
+// before, and the daily shuffle. "Something like…" adds these as they are; the wizard's picks weigh what's wanted more
+// (ranking.ts).
+import type { SeenBefore } from './again.ts';
+import { DAY, agoLabel, dayStart, daysAgoLabel, daysBefore, pickingDay } from './clock.ts';
 import type { RankOptions } from './ranking.ts';
 import { arrivedDaysAgo, daysInLibrary } from './shelves.ts';
 import type { FeedbackEvent, Movie, Reason } from './types.ts';
@@ -34,6 +36,11 @@ const ADDED_BONUS = 12;
 const ADDED_FADE_DAYS = 21;
 /** The "Added … ago" chip shows while the bonus is at least this (about two weeks). */
 const ADDED_CHIP_BONUS = 6;
+/**
+ * A movie someone picking has seen before (see again.ts) ranks this much lower, as much as an IMDb point is worth, so
+ * one that's new to everyone leads when it's about as good.
+ */
+const SEEN_BEFORE_PENALTY = 10;
 
 /** Small deterministic hash → [0, 1). Keeps the order stable for a day, then rotates it. */
 export function seededUnit(seed: string): number {
@@ -104,7 +111,10 @@ export function profileSignals(feedback: FeedbackEvent[], opts: RankOptions): Pr
   };
 }
 
-/** Skip and shown penalties, the request or watchlist bonus, the newly added bonus and the daily jitter. */
+/**
+ * Skip and shown penalties, the request or watchlist bonus, the newly added bonus, what having been seen before costs,
+ * and the daily jitter.
+ */
 export function personalAdjustment(m: Movie, s: ProfileSignals, opts: RankOptions) {
   const skip = s.skips.get(m.id);
   const shown = s.shownEvenings.get(m.id) ?? 0;
@@ -117,9 +127,11 @@ export function personalAdjustment(m: Movie, s: ProfileSignals, opts: RankOption
     // Seerr can auto-request Watchlist items, so the two bonuses don't stack: it's one wish.
     wanted: requested ? REQUEST_BONUS : onWatchlist ? WATCHLIST_BONUS : 0,
     arrival: days == null ? 0 : ADDED_BONUS * Math.exp(-days / ADDED_FADE_DAYS),
+    // Not where the household wants watched movies to come up like any other.
+    seen: opts.seen?.has(m.id) && !opts.includeWatched ? -SEEN_BEFORE_PENALTY : 0,
     jitter: (seededUnit(`${opts.seed}|${s.day}|${m.id}`) * 2 - 1) * JITTER,
   };
-  const delta = parts.skip + parts.shown + parts.wanted + parts.arrival + parts.jitter;
+  const delta = parts.skip + parts.shown + parts.wanted + parts.arrival + parts.seen + parts.jitter;
   const addedDaysAgo = parts.arrival >= ADDED_CHIP_BONUS ? arrivedDaysAgo(m, opts.now) : null;
   return { delta, parts, onWatchlist, requested, addedDaysAgo };
 }
@@ -152,4 +164,20 @@ export function wantedReasons(adj: { onWatchlist: boolean; requested: boolean },
 export function addedReasons(adj: { addedDaysAgo: number | null }): Reason[] {
   const days = adj.addedDaysAgo;
   return days == null ? [] : [{ kind: 'added', label: `Added ${daysAgoLabel(days)}` }];
+}
+
+/**
+ * The chips for a movie seen before: who has seen it when it's new to someone else picking, or who loved it and when it
+ * was last watched. `onlySeen` is for Watch again, where every movie has been seen, so just that isn't worth a chip.
+ */
+export function seenReasons(before: SeenBefore | undefined, now: number, onlySeen = false): Reason[] {
+  if (!before) return [];
+  const { by, people, at, lovedBy } = before;
+  const chip = (label: string): Reason => ({ kind: 'again', label });
+  if (by) return [chip(`${listNames(by)} ${by.length > 1 ? 'have' : 'has'} seen this`)];
+  const alone = people === 1;
+  const out = lovedBy.length ? [chip(`${alone ? 'You' : listNames(lovedBy)} loved this`)] : [];
+  if (at != null) out.push(chip(`${alone ? 'Watched' : 'Last watched'} ${agoLabel(daysBefore(at, now))}`));
+  else if (!onlySeen && !out.length) out.push(chip(`You've ${alone ? '' : people === 2 ? 'both ' : 'all '}seen this`));
+  return out;
 }

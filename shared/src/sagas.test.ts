@@ -34,6 +34,21 @@ describe('sagaState', () => {
     expect([...afterSecond.next]).toEqual([p3!.id]);
   });
 
+  it('lets parts only some of a group have seen come back in order, without holding back the others', () => {
+    const [p1, p2, p3, p4] = [part(8, 1, 4), part(8, 2, 4), part(8, 3, 4), part(8, 4, 4)];
+    const parts = [p1!, p2!, p3!, p4!];
+    const state = sagaState(parts, new Set(), new Set(), new Set([p1!.id, p2!.id]));
+    // Part 3 is the first that's new to everyone, and part 2 waits for part 1.
+    expect([...state.blockedBy]).toEqual([
+      [p2!.id, p1],
+      [p4!.id, p3],
+    ]);
+    expect([...state.starters]).toEqual([p1!.id]);
+    // Everyone has seen part 1 since: both ways of going on are open.
+    const later = sagaState(parts, new Set([p1!.id]), new Set(), new Set([p2!.id]));
+    expect([...later.next]).toEqual([p2!.id, p3!.id]);
+  });
+
   it('only counts owned parts: a missing part 1 does not hold back part 2', () => {
     const [p2, p3] = [part(3, 2, 3), part(3, 3, 3)];
     const state = sagaState([p2!, p3!], new Set());

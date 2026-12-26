@@ -1,12 +1,31 @@
 // Ranking the wizard's picks: quality, the answers, the season, sagas, taste and what the profile did and wants.
+import type { ComingBack } from './again.ts';
 import { pickingDay } from './clock.ts';
 import { matchesCriteria, matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.ts';
-import { addedReasons, personalAdjustment, profileSignals, seededUnit, wantedReasons, type WantedBy } from './personal.ts';
+import {
+  addedReasons,
+  personalAdjustment,
+  profileSignals,
+  seededUnit,
+  seenReasons,
+  wantedReasons,
+  type WantedBy,
+} from './personal.ts';
 import { qualityScore } from './quality.ts';
 import { emptySagaState, type SagaState } from './sagas.ts';
-import { SEASON_BONUS, arrivedDaysAgo, arrivedLately, inSeason, matchesShelf, onHoliday } from './shelves.ts';
+import { SEASON_BONUS, arrivedDaysAgo, arrivedLately, inSeason, matchesShelf, onHoliday, shelfMovies } from './shelves.ts';
 import { TASTE_CHIP, blendTaste, type TasteProfile } from './tastePoints.ts';
-import { JUST_ARRIVED, SAGA_TIME, genreById, moodById, seasonById, themeById, timeById, type SeasonDef } from './taxonomy.ts';
+import {
+  JUST_ARRIVED,
+  SAGA_TIME,
+  WATCH_AGAIN,
+  genreById,
+  moodById,
+  seasonById,
+  themeById,
+  timeById,
+  type SeasonDef,
+} from './taxonomy.ts';
 import type { Criteria, FeedbackEvent, Movie, Reason } from './types.ts';
 
 const MAX_THEME_BONUS = 5;
@@ -20,6 +39,11 @@ export const NEXT_PART_BONUS = 4;
  * points of rating. "Something like…" ranks by likeness, and keeps the bonuses as they are.
  */
 const WANTED_WEIGHT = 1.5;
+/**
+ * On Watch again, a movie everyone picking said they loved gets this much, and one only some of them loved their share
+ * of it. That's enough to put it before nearly any other, until it was passed over several evenings.
+ */
+const LOVED_BONUS = 40;
 /** Close matches pad a list with fewer exact ones than this. */
 export const MIN_RESULTS = 6;
 /** One list of picks: the most a ranking returns, and the wizard asks nothing more once this few movies are left. */
@@ -28,9 +52,21 @@ export const MAX_RESULTS = 12;
 /**
  * The parts of a pick's score: its rating (a saga's average, to start one), how strongly it matches the theme and
  * mood answers, the season's holiday, the next part of a saga, taste, a request or the watchlist, a new arrival,
- * skips, earlier evenings it was shown, and the daily shuffle.
+ * skips, earlier evenings it was shown, having been seen before, and the daily shuffle.
  */
-export const SCORE_PARTS = ['quality', 'answers', 'season', 'saga', 'taste', 'wanted', 'arrival', 'skip', 'shown', 'jitter'] as const;
+export const SCORE_PARTS = [
+  'quality',
+  'answers',
+  'season',
+  'saga',
+  'taste',
+  'wanted',
+  'arrival',
+  'skip',
+  'shown',
+  'seen',
+  'jitter',
+] as const;
 export type ScorePart = (typeof SCORE_PARTS)[number];
 /** What each part adds to a pick's score; before rounding, they add up to it. */
 export type ScoreParts = Record<ScorePart, number>;
@@ -53,7 +89,8 @@ export interface RankedMovie {
   likeness?: { sim: number; share: number; personal: number };
 }
 
-export interface RankOptions {
+/** `seen` is every movie someone picking has seen before, and `again` the ones a season's shortcut and Watch again add. */
+export interface RankOptions extends ComingBack {
   now: number;
   seed: string;
   limit?: number;
@@ -66,6 +103,8 @@ export interface RankOptions {
   taste?: TasteProfile | TasteProfile[];
   /** When several watch together: whose request and whose watchlist each wanted movie is, for its chips. */
   wantedBy?: Map<number, WantedBy>;
+  /** Watched movies may come up like any other, so having been seen before costs nothing. */
+  includeWatched?: boolean;
 }
 
 /** A tag score as 0..1; anything at or above the saturation point counts fully. */
@@ -223,15 +262,12 @@ export function rankMovies(
   const season = c.shelf ? seasonById.get(c.shelf) : undefined;
 
   // "Start a saga" only offers first parts of sagas the profile hasn't started.
-  const base = eligible.filter(
-    (m) =>
-      matchesGenre(m, c.genre) &&
-      matchesTime(m, c.time) &&
-      matchesShelf(m, c.shelf, opts.now) &&
-      (!startingSaga || sagas.starters.has(m.id)),
+  const base = shelfMovies(eligible, c.shelf, opts.now, opts).filter(
+    (m) => matchesGenre(m, c.genre) && matchesTime(m, c.time) && (!startingSaga || sagas.starters.has(m.id)),
   );
   const startsFor = startingSaga ? new Set<number>() : pullInFirstParts(base, eligible, c, sagas, season, opts.now);
 
+  const watchingAgain = c.shelf === WATCH_AGAIN.id;
   const { points: taste, leader } = blendTaste(base, opts.taste);
   /** Where each pick's taste chip goes: after the personal chips, before the ones for the answers. */
   const tasteChipAt = new Map<number, number>();
@@ -251,6 +287,7 @@ export function rankMovies(
     const theme = c.theme ? MAX_THEME_BONUS * tagStrength(m.themes[c.theme]) : 0;
     const mood = c.mood ? MAX_MOOD_BONUS * tagStrength(m.moods[c.mood]) : 0;
     const adj = personalAdjustment(m, signals, opts);
+    const before = opts.seen?.get(m.id);
     const parts: ScoreParts = {
       quality: saga.rating ?? quality,
       answers: theme + mood,
@@ -260,13 +297,19 @@ export function rankMovies(
       ...adj.parts,
       wanted: adj.parts.wanted * WANTED_WEIGHT,
       arrival: adj.parts.arrival * WANTED_WEIGHT,
+      seen: watchingAgain && before ? (LOVED_BONUS * before.lovedBy.length) / before.people : adj.parts.seen,
     };
     const score = SCORE_PARTS.reduce((sum, part) => sum + parts[part], 0);
 
     // On "Just arrived" every new arrival says when it came, also once its bonus no longer would.
     const listedNew = c.shelf === JUST_ARRIVED.id && arrivedLately(m, opts.now);
     const arrived = { addedDaysAgo: adj.addedDaysAgo ?? (listedNew ? arrivedDaysAgo(m, opts.now) : null) };
-    const personal = [...wantedReasons(adj, opts.wantedBy?.get(m.id)), ...saga.reasons, ...addedReasons(arrived)];
+    const personal = [
+      ...wantedReasons(adj, opts.wantedBy?.get(m.id)),
+      ...saga.reasons,
+      ...addedReasons(arrived),
+      ...seenReasons(before, opts.now, watchingAgain),
+    ];
     tasteChipAt.set(m.id, personal.length);
     return {
       movie: m,

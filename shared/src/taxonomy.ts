@@ -494,7 +494,10 @@ export const SEASONS: SeasonDef[] = [
   },
 ];
 
-export const SHELVES: ShelfDef[] = [JUST_ARRIVED, ...SEASONS];
+/** Movies everyone picking has seen, once long enough ago to watch again. */
+export const WATCH_AGAIN: ShelfDef = { id: 'again', label: 'Watch again', icon: 'Rewind', color: '#9d174d' };
+
+export const SHELVES: ShelfDef[] = [JUST_ARRIVED, ...SEASONS, WATCH_AGAIN];
 
 /** Certifications allowed per Plex Home restriction profile (US, UK and DE ratings). */
 export const RESTRICTION_CERTS: Record<'little_kid' | 'older_kid' | 'teen', string[]> = {

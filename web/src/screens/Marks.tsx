@@ -8,8 +8,8 @@ import {
   errorMessage,
   refreshQuestions,
   removeFromWatchlist,
+  restoreMark,
   sendFeedback,
-  undoFeedback,
   useHidden,
   useStatus,
 } from '../lib/api';
@@ -78,7 +78,7 @@ export function MarksScreen({ list: id }: { list: MarkListId }) {
           action: kept ? undefined : undo(h),
         });
       } else {
-        const res = await undoFeedback(h.id);
+        const res = await restoreMark(h.id);
         if (res.server === 'failed') {
           bringBack(h.movie.id);
           toast({ message: stillMarkedMessage(h.kind, h.movie.title, status?.server ?? null) });

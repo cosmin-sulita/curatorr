@@ -162,7 +162,7 @@ export const MARK_LISTS: MarkList[] = [
     kinds: ['seen'],
     title: 'Seen it',
     Icon: Eye,
-    lede: () => 'Movies you marked as seen. Restore one to see it in picks again.',
+    lede: () => 'Movies you marked as seen. They can come up to watch again ten months later. Restore one to see it in picks now.',
     hint: () => "Tap Seen it on a pick you've watched",
     action: 'Restore',
     ActionIcon: RotateCcw,

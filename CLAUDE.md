@@ -27,7 +27,7 @@ npm run icons        # regenerates the committed PWA icons from web/public/logo.
 ```
 
 - **Built app:** run `CURATORR_DEMO=1 CONFIG_DIR=<tmp dir> PORT=7979 node server/dist/index.js`. The server serves `web/dist` and falls back to `index.html` for SPA routes.
-- **Demo mode:** seeds `curatorr-demo.db` with about 95 movies and three profiles: Alex (owner, has started Back to the Future), Sam, and Kids (older_kid). A few files arrive days before each start (Alex's two requests reached Radarr a month earlier), and seeded watches are a week apart. In demo mode everyone counts as admin and no profile has a PIN.
+- **Demo mode:** seeds `curatorr-demo.db` with about 95 movies and three profiles: Alex (owner, has started Back to the Future), Sam, and Kids (older_kid). A few files arrive days before each start (Alex's two requests reached Radarr a month earlier), and seeded watches are a week apart, with a few from a year or more ago for Watch again. In demo mode everyone counts as admin and no profile has a PIN.
 - **Install scripts:** npm skips dependencies' install scripts unless `allowScripts` in the root `package.json` allows them. esbuild's is denied on purpose (it works without it). Approve a new one only after reviewing it, with `npm install-scripts approve <pkg>`.
 - **Not configured:** there's no linter (the typecheck refuses unused imports and variables), no formatter, and no tests of web's screens beyond CI's browser check (only of the modules in `web/src/lib` that load without a browser: `api`, `criteria`, `format`, `marks`, `menuLayout`, `pictures`, `settings`, `url`, which must stay free of side effects at import). Match the surrounding style: 2-space indent, single quotes, lines up to about 120 characters, and sparse, explanatory comments.
 - **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and `develop` and on pull requests:
@@ -62,12 +62,18 @@ Guidance that only matters to one part goes in that part's file. This one is for
 The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `later`, and what "How was it?" gets back: `loved`, `fine`, `disliked` and `dismissed`.
 - **Names:** `later` is the internal name for the UI's **Watchlist** button, `disliked` for **Not for me** and `dismissed` for ✕. Don't rename the kinds, the DB or the API.
 - **Limits:** nobody marks, lists or answers about a movie their limits keep from them (`limitsFor` in `recommend.ts`, checked per person in `routes/picks.ts`): `POST /api/feedback` and `DELETE /api/watchlist/:movieId` answer 404 for it, and `GET /api/hidden` leaves it out.
-- **Undo:** `DELETE /api/feedback/:id` deletes the row for `shown`, `skipped`, `accepted` and what "How was it?" got back, which it then asks again. For the marks (`seen`, `never`, `later`) it removes every mark of that kind for the movie and reverts the media server only if Curatorr changed it. The server is asked first: when it doesn't answer (`server: 'failed'`), the marks stay, so Undo can be tried again.
+- **Undo:** `DELETE /api/feedback/:id` deletes the row for `shown`, `skipped`, `accepted` and what "How was it?" got back, which it then asks again. For the marks (`seen`, `never`, `later`) it removes the movie's marks of that kind from the same evening, and with `?all=1` (Restore, in Settings) all of them, and reverts the media server only if those changed it: a movie to watch again can be marked `seen` a second time, and undoing that mustn't make it unwatched. The server is asked first: when it doesn't answer (`server: 'failed'`), the marks stay, so Undo can be tried again.
 - **"How was it?":** the first question asks about the movies watched lately (`toAsk` in `shared/src/howWasIt.ts`), and the answers (`loved`, `fine`, `disliked`) weigh them in taste (decided with the maintainer).
   - **When it asks:** about the last two weeks and at most the last three movies, answered or not, so it never turns into a survey. With Plex or Jellyfin, once the history shows the movie watched, or a movie started in Curatorr was marked `seen` since (whoever watched along). Without either, once a movie they started should be over. Never about one only marked `seen`, which may have been years ago, or marked `never`.
   - **What an answer does:** it takes the place of the watch's weight of 1: `loved` 2, `fine` 0.5, `disliked` −0.5 (`VERDICT_WEIGHTS` in `taste.ts`). `disliked` also keeps the movie out of that person's picks for good, even with `app.includeWatched`, and out of the recent ones under "Something like…". Without a media server, any answer counts the movie as watched.
   - **One per person and movie:** `Store.saveReply` changes the row in place, and it keeps its date. `dismissed` only says not to ask again; taking an answer back in Settings saves it too, or the question would come back.
   - Answers stay in Curatorr: Plex and Jellyfin aren't told.
+- **Watch again** (`shared/src/again.ts`): what someone has seen (watched, or marked `seen`) stays out of their own usual picks, and rests for ten months (`REST_DAYS`, 300 days, by the evening), so last December's Christmas movies are back this December. Then it can come back in three places (decided with the maintainer):
+  - in a group's picks and "Something like…", when only some of them have seen it: −10 (`SEEN_BEFORE_PENALTY`), with a "Sam has seen this" chip. Someone who saw it lately keeps it out;
+  - on a season's shortcut, when everyone picking has seen it, also at −10;
+  - on the Watch again shortcut, when everyone picking has seen it and nobody said `fine`. No −10 there: `loved` gets +40 (`LOVED_BONUS`), shared among a group.
+  - `never`, `disliked`, limits and the media server's match count there as everywhere. With `app.includeWatched` on, having been seen costs nothing.
+  - **When they last saw it** is the latest of the server's date and their `seen` marks. `accepted` and the verdicts only count without a media server, which would know better. No date at all means long ago.
 - **On watchlist:** each pick carries `onWatchlistOf`, who among those picking has it on their watchlist (the media server's, or `later` marks). Once that's everyone, the Watchlist button reads "On watchlist", and tapping it calls `DELETE /api/watchlist/:movieId`, which:
   - deletes the `later` marks;
   - takes the movie off the media server's watchlist when Curatorr put it there, or when `syncToServer` is on;
@@ -86,7 +92,7 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
   - `POST /api/feedback` returns `ids`, one per row, and Undo deletes each of them. `DELETE` accepts a row of the device's profile, or of anyone in the current group when it was made tonight.
   - **Afterwards:** `accepted` in a group also records a `together` row (migration v9; a second Watch within 6 hours reuses it).
     - Every 10 minutes, outside demo mode, `services/together.ts` (`settleTogether`, run by `scheduleTogether`, which `buildApp` starts) refreshes the members' histories: once each, only from when a movie can be nearly over until three hours after its end, and a last time after 12 hours.
-    - Once one shows the movie watched since the pick, the others who haven't watched it get `seen` and `applyMark`.
+    - Once one shows the movie watched since the pick, the others get `seen` and `applyMark`, unless they saw it within the last ten months. Whoever saw it longer ago gets a new `seen` too, or it would come back for them within days, but not while `app.includeWatched` is on, since a mark would hide the movie there.
     - Rows close then, or after 12 hours.
 - **Ranking:**
   - **Requests and the Watchlist:** an unwatched Seerr request gets +12 in the wizard's picks (+8 in "Something like…") and a "You requested this" chip; otherwise the Watchlist gets +9 (+6). They don't stack, since Seerr can auto-request Watchlist items. `app.boostRequests` turns requests off.
@@ -95,7 +101,7 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
   - **New arrivals:** a movie whose file arrived lately gets up to +18 in the wizard's picks (+12 in "Something like…"), fading over about three weeks, with an "Added … ago" chip for about two weeks (while the +12 version is worth 6 or more). It doesn't matter who requested the movie: replayed watches showed a household watching each other's requests (decided with the maintainer).
     - The date is Radarr's import date of the first file Curatorr saw (`arrived_at`), so an upgrade doesn't make a movie new again. Radarr's added date is when a request was made, often before release, and is only the fallback.
   - **Retention:** `shown` and `skipped` older than 90 days are pruned when the server starts; `accepted` and the answers to "How was it?" are kept for taste.
-- **README:** "How picks work" quotes these numbers and the other constants in `personal.ts`, `ranking.ts`, `tastePoints.ts`, `taste.ts` and `howWasIt.ts`. Update it in the same commit when they change.
+- **README:** "How picks work" quotes these numbers and the other constants in `again.ts`, `personal.ts`, `ranking.ts`, `tastePoints.ts`, `taste.ts` and `howWasIt.ts`. Update it in the same commit when they change.
 
 ## Branches, commits and releases
 

@@ -412,6 +412,56 @@ describe('picking for a whole screen of answers', () => {
   });
 });
 
+describe('watching again', () => {
+  /** Six movies Alex saw over a year ago, one of them with a Never, and one that's new. */
+  function rewatcher() {
+    const store = tempStore();
+    const seen = Array.from({ length: 6 }, (_, i) => movie({ title: `Old ${i + 1}`, certification: i ? 'R' : 'PG' }));
+    store.replaceMovies([...seen, movie({ title: 'New' })], Date.now());
+    const alex = store.profileRow(store.createLocalProfile('Alex', { admin: true }))!;
+    const longAgo = Date.now() - 400 * 86_400_000;
+    const history = seen.map((m) => ({ movieId: m.id, viewedAt: longAgo }));
+    store.replaceWatched(alex.id, history, Date.now());
+    store.addFeedback(alex.id, seen[5]!.id, 'never');
+    const titles = async (rows: ProfileRow[], c: Criteria = {}) =>
+      (await recommendFor(store, rows, c)).picks.map((p) => p.movie.title).sort();
+    const tile = (rows: ProfileRow[]) => optionsFor(store, rows, 'genre', {}).shelves!.find((s) => s.id === 'again')?.count;
+    return { store, seen, alex, history, titles, tile };
+  }
+  const again: Criteria = { shelf: 'again' };
+
+  it('has a shortcut of its own, and leaves the usual picks as they are', async () => {
+    const { store, seen, alex, history, titles, tile } = rewatcher();
+    expect(await titles([alex], again)).toEqual(['Old 1', 'Old 2', 'Old 3', 'Old 4', 'Old 5']);
+    expect(tile([alex])).toBe(5);
+    expect(await titles([alex])).toEqual(['New']);
+    // Watched again since: it rests from then on.
+    store.replaceWatched(alex.id, [...history.slice(1), { movieId: seen[0]!.id, viewedAt: Date.now() - 1000 }], Date.now());
+    expect(await titles([alex], again)).toEqual(['Old 2', 'Old 3', 'Old 4', 'Old 5']);
+  });
+
+  it('keeps to the limits of whoever is watching, and to what everyone has seen', async () => {
+    const { store, alex, history, titles, tile } = rewatcher();
+    const kids = store.profileRow(store.createLocalProfile('Kids', { restriction: 'older_kid' }))!;
+    expect(await titles([alex, kids], again)).toEqual([]);
+    store.replaceWatched(kids.id, history, Date.now());
+    expect(await titles([alex, kids], again)).toEqual(['Old 1']);
+    expect(tile([alex, kids])).toBeUndefined();
+  });
+
+  it('works out what comes back anew each evening', () => {
+    const { store, seen, alex } = rewatcher();
+    const evening = new Date(2026, 9, 20, 21).getTime();
+    store.replaceWatched(alex.id, [{ movieId: seen[0]!.id, viewedAt: evening - 300 * 86_400_000 }], evening);
+    const back = (now: number) => pickingFor(store, [alex], now).picking.opts.again!.map((m) => m.title);
+    // The first read of the Plex settings saves their defaults, a write of its own.
+    store.get('plex');
+    expect(back(evening)).toEqual([]);
+    // 5 am, past the 4 am turnover, with nothing written in between.
+    expect(back(evening + 8 * 60 * 60 * 1000)).toEqual(['Old 1']);
+  });
+});
+
 describe('watching together', () => {
   const titles = (res: { picks: { movie: { title: string } }[] }) => res.picks.map((p) => p.movie.title).sort();
   /** A library of five, and Alex, Sam and Kids, who may only see G and PG. */
@@ -432,7 +482,7 @@ describe('watching together', () => {
     return { store, library, alex, sam, kids };
   }
 
-  it("leaves out what anyone watched, or marked Seen it or Never", async () => {
+  it("leaves out what anyone saw lately, or marked Never", async () => {
     const { store, library, alex, sam } = household();
     store.replaceWatched(alex.id, [{ movieId: library.heat.id, viewedAt: Date.now() - 1000 }], Date.now());
     store.addFeedback(sam.id, library.up.id, 'seen');
@@ -446,6 +496,27 @@ describe('watching together', () => {
     expect(titles(await recommendFor(store, [alex, kids], {}))).toEqual(['Coco', 'Jaws', 'Up']);
   });
 
+  it('brings back what only some of them have seen after ten months, and says who', async () => {
+    const { store, library, alex, sam } = household();
+    const ago = (days: number) => Date.now() - days * 86_400_000;
+    store.replaceWatched(alex.id, [{ movieId: library.heat.id, viewedAt: ago(400) }], Date.now());
+    store.addFeedback(sam.id, library.up.id, 'seen', ago(400));
+    store.addFeedback(sam.id, library.coco.id, 'seen', ago(200));
+    const { picks } = await recommendFor(store, [alex, sam], {});
+    expect(titles({ picks })).toEqual(['Alien', 'Heat', 'Jaws', 'Up']);
+    const chips = (title: string) =>
+      picks.find((p) => p.movie.title === title)!.reasons.filter((r) => r.kind === 'again').map((r) => r.label);
+    expect(['Alien', 'Heat', 'Up'].map(chips)).toEqual([[], ['Alex has seen this'], ['Sam has seen this']]);
+    // Only shortcuts offer what everyone has seen, and there's nothing of that yet.
+    expect(pickingFor(store, [alex, sam], Date.now()).picking.opts.again).toEqual([]);
+    // On their own, nobody gets back what they have seen.
+    expect(titles(await recommendFor(store, [alex], {}))).toEqual(['Alien', 'Coco', 'Jaws', 'Up']);
+    expect(titles(await recommendFor(store, [sam], {}))).toEqual(['Alien', 'Heat', 'Jaws']);
+    // Someone's Never counts for everyone, however long ago the other saw it.
+    store.addFeedback(sam.id, library.heat.id, 'never');
+    expect(titles(await recommendFor(store, [alex, sam], {}))).toEqual(['Alien', 'Jaws', 'Up']);
+  });
+
   /** A saga of three parts and another movie; Alex has seen part 1. */
   function startedSaga() {
     const store = tempStore();
@@ -454,10 +525,15 @@ describe('watching together', () => {
     store.replaceMovies([...parts, movie({ title: 'Other' })], Date.now());
     const alex = store.profileRow(store.createLocalProfile('Alex', { admin: true }))!;
     const sam = store.profileRow(store.createLocalProfile('Sam'))!;
-    const watch = (row: ProfileRow, ...seen: StoredMovie[]) =>
-      store.replaceWatched(row.id, seen.map((m) => ({ movieId: m.id, viewedAt: Date.now() - 86_400_000 })), Date.now());
+    const watch = (row: ProfileRow, ...seen: StoredMovie[]) => watchedAgo(1, row, ...seen);
+    const watchedAgo = (days: number, row: ProfileRow, ...seen: StoredMovie[]) =>
+      store.replaceWatched(
+        row.id,
+        seen.map((m) => ({ movieId: m.id, viewedAt: Date.now() - days * 86_400_000 })),
+        Date.now(),
+      );
     watch(alex, parts[0]!);
-    return { store, parts, alex, sam, watch };
+    return { store, parts, alex, sam, watch, watchedAgo };
   }
 
   it('goes on past a part only some of them have seen', async () => {
@@ -465,6 +541,13 @@ describe('watching together', () => {
     expect(titles(await recommendFor(store, [alex], {}))).toEqual(['Other', 'Saga 2']);
     expect(titles(await recommendFor(store, [sam], {}))).toEqual(['Other', 'Saga 1']);
     expect(titles(await recommendFor(store, [alex, sam], {}))).toEqual(['Other', 'Saga 2']);
+  });
+
+  it('offers a part only some of them saw long ago beside the first one new to everyone', async () => {
+    const { store, parts, alex, sam, watchedAgo } = startedSaga();
+    watchedAgo(400, alex, parts[0]!, parts[1]!);
+    // Part 2 waits for part 1, which Sam hasn't seen.
+    expect(titles(await recommendFor(store, [alex, sam], {}))).toEqual(['Other', 'Saga 1', 'Saga 3']);
   });
 
   it('carries on from the last part everyone has seen', async () => {

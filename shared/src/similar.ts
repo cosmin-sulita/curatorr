@@ -1,5 +1,5 @@
 import { emptySagaState } from './sagas.ts';
-import { addedReasons, personalAdjustment, profileSignals, wantedReasons } from './personal.ts';
+import { addedReasons, personalAdjustment, profileSignals, seenReasons, wantedReasons } from './personal.ts';
 import { qualityScore } from './quality.ts';
 import { NEXT_PART_BONUS, tagStrength, topRanked, type RankOptions, type RankedMovie } from './ranking.ts';
 import { keywordPhrases } from './tagger.ts';
@@ -249,6 +249,7 @@ export function rankSimilar(
       ...wantedReasons(adj, opts.wantedBy?.get(m.id)),
       ...sagaReasons,
       ...addedReasons(adj),
+      ...seenReasons(opts.seen?.get(m.id), opts.now),
       ...tagReasons(shared),
     ];
   }

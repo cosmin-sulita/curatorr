@@ -56,7 +56,9 @@ export function WizardScreen({ step, search }: { step: WizardStep; search: URLSe
   const { go, going, warm } = useAdvance();
   const entrance = useEntrance();
   const ready = Boolean(data && !data.skip && !seedsPending);
-  const anyLabel = COPY[step].any;
+  // With only movies to watch again, there's nothing to be surprised with.
+  const onlyAgain = step === 'genre' && data?.total === 0 && Boolean(data.shelves?.length);
+  const anyLabel = onlyAgain ? null : COPY[step].any;
 
   // Where each answer leads. While the question is on screen, all of it loads ahead, so a tap moves on at once:
   // first "no preference", under the thumb on phones, then the answers from the top.
@@ -95,7 +97,7 @@ export function WizardScreen({ step, search }: { step: WizardStep; search: URLSe
     );
   }
 
-  if (step === 'genre' && data && data.total === 0) {
+  if (step === 'genre' && data && data.total === 0 && !onlyAgain) {
     return (
       <Shell>
         {status?.library.syncing ? (
@@ -166,7 +168,9 @@ export function WizardScreen({ step, search }: { step: WizardStep; search: URLSe
           >
             <Title className="text-[44px] sm:text-6xl">{COPY[step].title}</Title>
             <p className="mt-3 text-muted">
-              {plural(data.total, genreLabel ? `${genreLabel} movie` : 'movie')} to choose from
+              {onlyAgain
+                ? "Nothing new left to pick from, but there's something to watch again"
+                : `${plural(data.total, genreLabel ? `${genreLabel} movie` : 'movie')} to choose from`}
             </p>
             {/* Desktop: "no preference" before the list, not after it. */}
             {anyLabel && <div className="mt-6 hidden md:block">{anyButton()}</div>}
@@ -174,7 +178,7 @@ export function WizardScreen({ step, search }: { step: WizardStep; search: URLSe
             <div className="mt-8">
               {step === 'genre' && <InstallHint />}
               {step === 'genre' && <HowWasItCard asks={data.howWasIt ?? []} />}
-              {step === 'genre' && <LikeCard seeds={seeds.data} />}
+              {step === 'genre' && !onlyAgain && <LikeCard seeds={seeds.data} />}
               {step === 'genre' && (
                 <GenreGrid
                   shelves={data.shelves ?? []}
@@ -213,7 +217,7 @@ type OptionsProps = {
   onTouch: (id: string) => void;
 };
 
-/** The genres, led by the shortcuts (Just arrived, the season's movies), which go straight to a pick. */
+/** The genres, led by the shortcuts (Just arrived, the season's movies, Watch again), which go straight to a pick. */
 function GenreGrid({
   shelves,
   options,

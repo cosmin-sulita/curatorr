@@ -138,17 +138,21 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     return { id: ids[0]!, ids, ...(server && { server }) };
   });
 
-  /** Undo / restore. The media server is only changed back when Curatorr changed it in the first place. */
+  /**
+   * Undo, or with `?all=1` Settings' Restore, which takes every mark of its kind back. The media server is only changed
+   * back when Curatorr changed it in the first place.
+   */
   app.delete('/api/feedback/:id', async (req): Promise<UndoResponse> => {
     // Undo after a mark made for someone else in the group, too.
     const group = requireGroup(req, store);
     const { id } = parse(z.object({ id: z.coerce.number().int() }), req.params);
+    const { all } = parse(z.object({ all: z.literal('1').optional() }), req.query);
     const entry = store.feedbackEntryOf(group.map((r) => r.id), id);
     // Someone else's marks only from tonight: the ones made while watching together.
     const othersOlder = entry && entry.profileId !== group[0]!.id && entry.createdAt < dayStart(Date.now());
     if (!entry || othersOlder) throw new HttpError(404, 'Not found');
     const profile = group.find((r) => r.id === entry.profileId)!;
-    const server = await undoFeedback(store, profile, entry, req.log);
+    const server = await undoFeedback(store, profile, entry, req.log, { all: Boolean(all) });
     return { ok: true, ...(server && { server }) };
   });
 

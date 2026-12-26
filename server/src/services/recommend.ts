@@ -11,6 +11,7 @@ import {
   rankMovies,
   rankSimilar,
   sagaState,
+  seenBefore,
   surpriseOrder,
   tasteEvents,
   tasteProfile,
@@ -145,10 +146,11 @@ function dedupe(events: FeedbackEvent[]): FeedbackEvent[] {
 
 /**
  * The context and options for ranking at `now`, for one profile or several watching together. Together, a movie is out
- * if anyone watched it, marked it Seen it or Never, or said it wasn't for them; everyone's limits apply; a saga goes on
- * from where everyone has got to, past the parts only some have seen; anyone's watchlist and requests count; and tastes
- * blend (see `tastePoints`). One profile is a group of one. `taste` also works out tastes, which only ranking the picks
- * needs.
+ * if anyone marked it Never or said it wasn't for them, if everyone has seen it (watched it, or marked it Seen it), or if
+ * one of them has seen it lately (see again.ts); everyone's limits apply; a saga goes on from where everyone has got to,
+ * past the parts only some have seen; anyone's watchlist and requests count; and tastes blend (see `tastePoints`). One
+ * profile is a group of one. The movies everyone has seen that may come back are `opts.again`, for the shortcuts that
+ * offer them. `taste` also works out tastes, which only ranking the picks needs.
  */
 export function picking(group: ProfileData | ProfileData[], now: number, { taste = false } = {}): Picking {
   const members = Array.isArray(group) ? group : [group];
@@ -172,9 +174,13 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
   const limits = limitsOf(members);
   const seenByAll = intersection(views.map((v) => v.seen))!;
   const feedback = members.length > 1 ? dedupe(members.flatMap((m) => m.feedback)) : d.feedback;
-  // A part that's out for whoever is picking (marked Never, or watched by only some of a group) is never offered, so it
-  // mustn't hold back the parts after it either. One everyone has seen counts as watched.
-  const out = excludedIds({ watched, feedback, includeWatched: d.includeWatched });
+  const seen = seenBefore(views.map((v) => ({ ...v.m, seen: v.seen })), d.movies, { now, server });
+  const exclusions = { watched, feedback, includeWatched: d.includeWatched };
+  // Out because some of a group have seen them, but long enough ago to come back for the others.
+  const back = new Set([...excludedIds(exclusions)].filter((id) => seen.get(id)?.by && seen.get(id)!.rested));
+  // A part that's out for whoever is picking (marked Never, or watched lately by only some of a group) is never offered,
+  // so it mustn't hold back the parts after it either. One everyone has seen counts as watched.
+  const out = excludedIds({ ...exclusions, back });
   // Only parts everyone can play and may see count: a part held back by limits mustn't hold back the sequels.
   const playable = d.movies.filter(
     (m) =>
@@ -189,15 +195,20 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
     watched,
     feedback,
     ...limits,
-    sagas: sagaState(playable, seenByAll, disliked),
+    sagas: sagaState(playable, seenByAll, disliked, back),
     requireServer,
     includeWatched: d.includeWatched,
+    back,
   };
+  const rested = new Set([...seen].flatMap(([id, before]) => (before.rested && !before.by ? [id] : [])));
   return {
     ctx,
     eligible: eligibleMovies(d.movies, ctx),
     opts: {
       now,
+      seen,
+      again: eligibleMovies(d.movies.filter((m) => rested.has(m.id)), { ...ctx, back: rested }),
+      includeWatched: d.includeWatched,
       seed: members
         .map((m) => m.profileId)
         .sort((a, b) => a - b)
@@ -294,15 +305,15 @@ const KEEP_GROUPS = 4;
  * `groupData` and `picking` for these profiles at `now`, worked out once for the dozens of requests a screen's
  * look-ahead makes, each of which would read the profiles' whole history again. All of it is dropped at the next
  * write to the database, so a mark, an Undo, a profile read, a sync or a setting changes the very next answer.
- * Groups are kept apart in their order, which says whose name comes first on a chip, and with `taste` by evening,
- * which is all taste depends on. Only `opts.now` is the request's own. In a library of 3,000 movies, a profile with
- * heavy history holds about 1 MB, three watching together 2.5 MB.
+ * Groups are kept apart in their order, which says whose name comes first on a chip, and by evening, which is all that
+ * taste and the movies coming back depend on. Only `opts.now` is the request's own. In a library of 3,000 movies, a
+ * profile with heavy history holds about 1 MB, three watching together 2.5 MB.
  */
 export function pickingFor(store: Store, rows: ProfileRow[], now: number, { taste = false } = {}): Prepared {
   const version = store.version();
   let kept = prepared.get(store);
   if (!kept || kept.version !== version) prepared.set(store, (kept = { version, groups: new Map() }));
-  const key = `${rows.map((r) => r.id).join(',')}|${taste ? dayStart(now) : ''}`;
+  const key = `${rows.map((r) => r.id).join(',')}|${dayStart(now)}|${taste ? 'taste' : ''}`;
   let found = kept.groups.get(key);
   if (found) kept.groups.delete(key);
   else {
@@ -317,11 +328,13 @@ export function pickingFor(store: Store, rows: ProfileRow[], now: number, { tast
 
 export function optionsFor(store: Store, rows: ProfileRow[], step: WizardStep, criteria: Criteria): WizardOptionsResponse {
   const now = Date.now();
-  const { group, picking: { ctx, eligible } } = pickingFor(store, rows, now);
+  const { group, picking: { ctx, eligible, opts } } = pickingFor(store, rows, now);
   const options = wizardOptions(eligible, step, criteria, {
     image: (m, kind) => (kind === 'fanart' ? (m.fanartUrl ?? m.posterUrl) : (m.posterUrl ?? m.fanartUrl)),
     sagaStarters: ctx.sagas?.starters,
     now,
+    seen: opts.seen,
+    again: opts.again,
   });
   // The first question also asks how the movies they just watched were.
   if (step !== 'genre') return options;

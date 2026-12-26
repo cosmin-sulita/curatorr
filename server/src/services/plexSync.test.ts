@@ -150,10 +150,12 @@ describe('two-way Plex sync over the API', () => {
       id: number;
       server?: string;
     };
-  const undo = async (who: string, id: number) =>
-    (await app.inject({ method: 'DELETE', url: `/api/feedback/${id}`, headers: { cookie: cookies[who]! } })).json() as {
+  const undo = async (who: string, id: number, query = '') =>
+    (await app.inject({ method: 'DELETE', url: `/api/feedback/${id}${query}`, headers: { cookie: cookies[who]! } })).json() as {
       server?: string;
     };
+  /** Restore, in Settings. */
+  const restore = (who: string, id: number) => undo(who, id, '?all=1');
   const picks = async (who: string) =>
     (await app.inject({ method: 'GET', url: '/api/recommendations', headers: { cookie: cookies[who]! } })).json() as RecommendationsResponse;
   const unlist = async (who: string, movieId: number) =>
@@ -187,6 +189,20 @@ describe('two-way Plex sync over the API', () => {
     expect((await undo('Member', id)).server).toBe('synced');
     expect(calls[1]).toEqual({ action: 'unscrobble', key: '102', token: MEMBER });
     expect(store.watchedIds(profileId('Member')).has(2)).toBe(false);
+  });
+
+  it('leaves a movie seen long ago watched in Plex when a second "Seen it" is undone, until it is restored', async () => {
+    const first = await mark('Member', 2, 'seen');
+    store.db.prepare('UPDATE feedback SET created_at = ? WHERE id = ?').run(Date.now() - 400 * 86_400_000, first.id);
+    const second = await mark('Member', 2, 'seen');
+    expect(second.server).toBe('already');
+    expect((await undo('Member', second.id)).server).toBe('skipped');
+    expect(calls.map((c) => c.action)).toEqual(['scrobble']);
+    expect(store.watchedIds(profileId('Member')).has(2)).toBe(true);
+
+    expect((await restore('Member', (await mark('Member', 2, 'seen')).id)).server).toBe('synced');
+    expect(calls.map((c) => c.action)).toEqual(['scrobble', 'unscrobble']);
+    expect(store.feedback(profileId('Member')).filter((e) => e.kind === 'seen')).toEqual([]);
   });
 
   it("keeps a mark Plex couldn't take back, so Undo works once it answers again", async () => {

@@ -12,12 +12,6 @@ Want to build one of these, or have another idea? [Open an issue](https://github
 
 ## After that
 
-- **Watch again.** Movies you've seen can come back where they make sense:
-  - on the Christmas and Halloween tiles, which by default leave out everything you've ever watched, yearly classics included;
-  - on a tile of their own, for old favourites;
-  - when you're watching together, if only some of you have seen it.
-
-  "Never" still means never.
 - **Never offer a genre.** Each person can rule out genres, like horror, from their own picks and from any group they're in.
 
 ## Maybe later
