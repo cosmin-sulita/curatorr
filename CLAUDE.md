@@ -60,13 +60,13 @@ Guidance that only matters to one part goes in that part's file. This one is for
 ## Feedback model
 
 The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `later`, and what "How was it?" gets back: `loved`, `fine`, `disliked` and `dismissed`.
-- **Names:** `later` is the internal name for the UI's **Watchlist** button, `disliked` for **Not for me** and `dismissed` for the question's ✕. Don't rename the kinds, the DB or the API.
+- **Names:** `later` is the internal name for the UI's **Watchlist** button, `disliked` for **Not for me** and `dismissed` for ✕. Don't rename the kinds, the DB or the API.
 - **Limits:** nobody marks, lists or answers about a movie their limits keep from them (`limitsFor` in `recommend.ts`, checked per person in `routes/picks.ts`): `POST /api/feedback` and `DELETE /api/watchlist/:movieId` answer 404 for it, and `GET /api/hidden` leaves it out.
 - **Undo:** `DELETE /api/feedback/:id` deletes the row for `shown`, `skipped`, `accepted` and what "How was it?" got back, which it then asks again. For the marks (`seen`, `never`, `later`) it removes every mark of that kind for the movie and reverts the media server only if Curatorr changed it. The server is asked first: when it doesn't answer (`server: 'failed'`), the marks stay, so Undo can be tried again.
 - **"How was it?":** the first question asks about the movies watched lately (`toAsk` in `shared/src/howWasIt.ts`), and the answers (`loved`, `fine`, `disliked`) weigh them in taste (decided with the maintainer).
   - **When it asks:** about the last two weeks and at most the last three movies, answered or not, so it never turns into a survey. With Plex or Jellyfin, once the history shows the movie watched, or a movie started in Curatorr was marked `seen` since (whoever watched along). Without either, once a movie they started should be over. Never about one only marked `seen`, which may have been years ago, or marked `never`.
   - **What an answer does:** it takes the place of the watch's weight of 1: `loved` 2, `fine` 0.5, `disliked` −0.5 (`VERDICT_WEIGHTS` in `taste.ts`). `disliked` also keeps the movie out of that person's picks for good, even with `app.includeWatched`, and out of the recent ones under "Something like…". Without a media server, any answer counts the movie as watched.
-  - **One per person and movie:** `Store.saveReply` changes the row in place, and it keeps its date. `dismissed` only says not to ask again.
+  - **One per person and movie:** `Store.saveReply` changes the row in place, and it keeps its date. `dismissed` only says not to ask again; taking an answer back in Settings saves it too, or the question would come back.
   - Answers stay in Curatorr: Plex and Jellyfin aren't told.
 - **On watchlist:** each pick carries `onWatchlistOf`, who among those picking has it on their watchlist (the media server's, or `later` marks). Once that's everyone, the Watchlist button reads "On watchlist", and tapping it calls `DELETE /api/watchlist/:movieId`, which:
   - deletes the `later` marks;

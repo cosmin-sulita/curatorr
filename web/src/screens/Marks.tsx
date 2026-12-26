@@ -1,11 +1,9 @@
+import type { MarkedMovie } from '@curatorr/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { fold } from '@curatorr/shared';
-import { AnimatePresence, motion } from 'motion/react';
 import { useState, type MouseEvent } from 'react';
-import { BackButton, Shell } from '../components/Shell';
+import { ListPage, passFocusOn } from '../components/ListPage';
 import { useToast, type ToastAction } from '../components/Toast';
-import { Title } from '../components/Title';
-import { Button, Img, Notice, PICTURE, SearchField, sized, Spinner } from '../components/ui';
+import { Img, PICTURE, sized } from '../components/ui';
 import {
   errorMessage,
   refreshQuestions,
@@ -14,17 +12,10 @@ import {
   undoFeedback,
   useHidden,
   useStatus,
-  type HiddenMovie,
 } from '../lib/api';
-import { plural, serverName } from '../lib/format';
+import { serverName } from '../lib/format';
 import { MARK_LISTS, stillMarkedMessage, unwatchlistMessage, type MarkListId } from '../lib/marks';
 import { holdTaps, justArrived } from '../lib/router';
-import { ENTERED, ENTRANCE_SPRING, useEntrance } from '../lib/wizard';
-
-/** Posters shown at a time: each one is fetched as soon as it's on the page, and a list can grow to hundreds. */
-const PAGE = 30;
-/** Longer lists get a search field. */
-const SEARCH_FROM = 12;
 
 /** Every movie on one of the profile's lists, newest first, each with Restore (or Remove, on the watchlist). */
 export function MarksScreen({ list: id }: { list: MarkListId }) {
@@ -37,14 +28,8 @@ export function MarksScreen({ list: id }: { list: MarkListId }) {
   // Movies restored here: off the page at once, and kept off while the list reloads, so a reload that started
   // before a second Restore went through can't bring that movie back for a moment.
   const [gone, setGone] = useState<ReadonlySet<number>>(() => new Set());
-  const [query, setQuery] = useState('');
-  const [limit, setLimit] = useState(PAGE);
-  const entrance = useEntrance();
-
-  // A list holds each movie once, so movies key it: one only on the media server's watchlist has no mark id.
-  const all = marked.data?.filter((m) => m.kind === list.kind && !gone.has(m.movie.id)) ?? [];
-  const q = fold(query.trim());
-  const found = q ? all.filter((m) => fold(`${m.movie.title} ${m.movie.year ?? ''}`).includes(q)) : all;
+  const movies =
+    marked.data?.filter((m): m is MarkedMovie => list.kinds.includes(m.kind) && !gone.has(m.movie.id)) ?? [];
 
   const refresh = () => refreshQuestions(qc);
 
@@ -56,7 +41,7 @@ export function MarksScreen({ list: id }: { list: MarkListId }) {
     });
 
   // Undo marks the movie again, which puts it back on the page.
-  const undo = (h: HiddenMovie): ToastAction => ({
+  const undo = (h: MarkedMovie): ToastAction => ({
     kind: 'undo',
     run: () =>
       sendFeedback(h.movie.id, h.kind)
@@ -69,14 +54,11 @@ export function MarksScreen({ list: id }: { list: MarkListId }) {
   });
 
   // Like the marks on a pick: say what happened, and offer Undo.
-  const unmark = async (h: HiddenMovie, e: MouseEvent<HTMLButtonElement>) => {
+  const unmark = async (h: MarkedMovie, e: MouseEvent<HTMLButtonElement>) => {
     // The next movie moves up under the finger, so a double tap would restore that one too.
     if (justArrived()) return;
     holdTaps();
-    // The button leaves with its movie, so keyboard focus moves on to the next movie's.
-    const item = e.currentTarget.closest('li');
-    const next = (item?.nextElementSibling ?? item?.previousElementSibling)?.querySelector('button');
-    if (document.activeElement === e.currentTarget) next?.focus();
+    passFocusOn(e.currentTarget);
     setGone((g) => new Set(g).add(h.movie.id));
     try {
       if (h.kind === 'later') {
@@ -110,88 +92,27 @@ export function MarksScreen({ list: id }: { list: MarkListId }) {
   };
 
   return (
-    <Shell>
-      <div className="flex h-11 items-center">
-        <BackButton />
-      </div>
-
-      <motion.section
-        initial={entrance}
-        animate={ENTERED}
-        transition={ENTRANCE_SPRING}
-        className="pt-6 pb-10"
-      >
-        <Title className="text-[44px] sm:text-6xl">{list.title}</Title>
-        {marked.data && (
-          <p className="mt-3 text-muted">
-            {all.length ? list.lede(status?.server ?? null) : `Nothing here. ${list.hint(status?.server ?? null)}.`}
-          </p>
-        )}
-
-        {(all.length > SEARCH_FROM || query) && (
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            label="Search this list"
-            placeholder={`Search ${plural(all.length, 'movie')}`}
-            className="mt-6"
+    <ListPage list={list} movies={movies} grid="grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5">
+      {(h) => (
+        <>
+          <Img
+            src={sized(h.movie.posterUrl, PICTURE.grid)}
+            className="aspect-[2/3] w-full rounded-xl object-cover ring-1 ring-line"
           />
-        )}
-
-        {marked.isLoading && (
-          <div className="grid place-items-center py-16">
-            <Spinner className="size-8" />
-          </div>
-        )}
-
-        {marked.error && (
-          <div className="mt-6 flex flex-col items-start gap-3">
-            <Notice>{errorMessage(marked.error)}</Notice>
-            <Button onClick={() => marked.refetch()}>Try again</Button>
-          </div>
-        )}
-
-        {q && found.length === 0 && <p className="mt-6 text-muted">Nothing on this list matches “{query.trim()}”.</p>}
-
-        {found.length > 0 && (
-          // Keyed by the search, so typing swaps the results at once instead of fading out the ones that went.
-          <ul key={q} className="relative mt-6 grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5">
-            <AnimatePresence mode="popLayout" initial={false}>
-              {found.slice(0, limit).map((h) => (
-                <motion.li
-                  key={h.movie.id}
-                  layout
-                  exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.18 } }}
-                  className="flex flex-col"
-                >
-                  <Img
-                    src={sized(h.movie.posterUrl, PICTURE.grid)}
-                    className="aspect-[2/3] w-full rounded-xl object-cover ring-1 ring-line"
-                  />
-                  <span className="mt-2 line-clamp-2 text-sm font-medium">{h.movie.title}</span>
-                  {h.movie.year && <span className="text-xs text-muted">{h.movie.year}</span>}
-                  {/* At the foot of the row, so the buttons line up whether a title takes one line or two. */}
-                  <button
-                    type="button"
-                    onClick={(e) => unmark(h, e)}
-                    aria-label={`${list.action} ${h.movie.title}`}
-                    className="press-dim mt-auto -ml-2 inline-flex h-11 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-semibold text-muted transition hover:bg-white/5 hover:text-fg"
-                  >
-                    <list.ActionIcon className="size-4" aria-hidden />
-                    {list.action}
-                  </button>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ul>
-        )}
-
-        {found.length > limit && (
-          <Button className="mt-8" onClick={() => setLimit((l) => l + PAGE)}>
-            Show {Math.min(PAGE, found.length - limit)} more
-          </Button>
-        )}
-      </motion.section>
-    </Shell>
+          <span className="mt-2 line-clamp-2 text-sm font-medium">{h.movie.title}</span>
+          {h.movie.year && <span className="text-xs text-muted">{h.movie.year}</span>}
+          {/* At the foot of the row, so the buttons line up whether a title takes one line or two. */}
+          <button
+            type="button"
+            onClick={(e) => unmark(h, e)}
+            aria-label={`${list.action} ${h.movie.title}`}
+            className="press-dim mt-auto -ml-2 inline-flex h-11 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-semibold text-muted transition hover:bg-white/5 hover:text-fg"
+          >
+            <list.ActionIcon className="size-4" aria-hidden />
+            {list.action}
+          </button>
+        </>
+      )}
+    </ListPage>
   );
 }

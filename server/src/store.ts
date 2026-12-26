@@ -1,4 +1,4 @@
-import { MARK_KINDS, REPLY_KINDS } from '@curatorr/shared';
+import { MARK_KINDS, REPLY_KINDS, VERDICT_KINDS } from '@curatorr/shared';
 import type {
   FeedbackEvent,
   FeedbackKind,
@@ -8,6 +8,7 @@ import type {
   Profile,
   ReplyKind,
   RestrictionProfile,
+  VerdictKind,
 } from '@curatorr/shared';
 import { transaction, type DB } from './db.ts';
 import { DEFAULTS, GENERATED, withDefaults, type PlexSettings, type SettingKey, type Settings } from './settings.ts';
@@ -680,16 +681,16 @@ export class Store {
     return Number(res.changes) > 0;
   }
 
-  /** Movies marked "seen", "never" or saved for "later", for the settings screen. */
+  /** Movies marked "seen", "never" or saved for "later", and those it said how they were, for the settings screen. */
   markedMovies(profileId: number) {
     return this.db
       .prepare(`
         SELECT MAX(f.id) AS id, f.movie_id AS movieId, f.kind, MAX(f.created_at) AS createdAt
-        FROM feedback f WHERE f.profile_id = ? AND f.kind IN (${kindsIn(MARK_KINDS)})
+        FROM feedback f WHERE f.profile_id = ? AND f.kind IN (${kindsIn([...MARK_KINDS, ...VERDICT_KINDS])})
         GROUP BY f.movie_id, f.kind
         ORDER BY createdAt DESC
       `)
-      .all(profileId) as { id: number; movieId: number; kind: MarkKind; createdAt: number }[];
+      .all(profileId) as { id: number; movieId: number; kind: MarkKind | VerdictKind; createdAt: number }[];
   }
 
   // ---- watching together --------------------------------------------------

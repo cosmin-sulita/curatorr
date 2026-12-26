@@ -38,7 +38,7 @@ import {
 import { recentReleases } from '../lib/whatsNew';
 import { ENTERED, ENTRANCE_SPRING, useEntrance } from '../lib/wizard';
 import { JellyfinConnect, JellyfinSignIn } from './JellyfinConnect';
-import { MARK_LISTS } from '../lib/marks';
+import { PROFILE_LISTS } from '../lib/marks';
 import { OwnerSignIn, PlexConnect } from './PlexConnect';
 import { RESTRICTION_LABEL } from './Profiles';
 import { ServiceForm } from './Setup';
@@ -193,8 +193,8 @@ function UpdateAvailable({ release, running }: { release: NonNullable<AppStatus[
 }
 
 /**
- * The profile's own lists: movies on its watchlist (its media server's too), and movies it hid from picks. Each card
- * shows how many and the latest posters, and opens the whole list, where they can be restored.
+ * The profile's own lists: movies on its watchlist (its media server's too), movies it hid from picks, and what it said
+ * of the ones it watched. Each card shows how many and the latest posters, and opens the whole list, to change it.
  */
 function ProfileLists({ server }: { server: MediaServer | null }) {
   const marked = useHidden();
@@ -202,8 +202,8 @@ function ProfileLists({ server }: { server: MediaServer | null }) {
     <section>
       <h2 className="text-lg font-semibold">Your lists</h2>
       <div className="mt-3 grid gap-3">
-        {MARK_LISTS.map(({ id, kind, title, Icon, hint }) => {
-          const movies = marked.data?.filter((m) => m.kind === kind) ?? [];
+        {PROFILE_LISTS.map(({ id, kinds, title, Icon, hint }) => {
+          const movies = marked.data?.filter((m) => kinds.includes(m.kind)) ?? [];
           const posters = movies.flatMap((m) => (m.movie.posterUrl ? [m.movie.posterUrl] : [])).slice(0, 3);
           return (
             <FanCard

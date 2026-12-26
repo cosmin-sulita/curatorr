@@ -1,14 +1,16 @@
 // The profile's marks as the app words and lists them: the toasts after a mark, and the lists Settings opens.
 import {
+  VERDICT_KINDS,
   wantedReasons,
+  type HiddenMovie,
   type MediaServer,
   type Pick,
   type Profile,
   type ReplyKind,
   type VerdictKind,
 } from '@curatorr/shared';
-import { Ban, Bookmark, BookmarkMinus, Eye, RotateCcw, type LucideIcon } from 'lucide-react';
-import type { HiddenMovie, ServerSyncResult } from './api';
+import { Ban, Bookmark, BookmarkMinus, Eye, RotateCcw, ThumbsUp, type LucideIcon } from 'lucide-react';
+import type { ServerSyncResult } from './api';
 import { listNames, serverCopy, serverName } from './format';
 
 /** What a pick's buttons do with it. `later` is the Watchlist button's internal name. */
@@ -110,26 +112,36 @@ export function replyMessage(kind: ReplyKind, title: string, who?: string) {
   return `${who ? `${who} will` : "You'll"} get ${kind === 'loved' ? 'more' : 'fewer'} movies like ${title}`;
 }
 
-export type MarkListId = 'watchlist' | 'seen' | 'never';
+/** Toast after an answer was taken back in Settings. */
+export const takenBackMessage = (title: string) => `Took back your answer about ${title}`;
 
-export interface MarkList {
-  id: MarkListId;
-  kind: HiddenMovie['kind'];
+/** One of the profile's lists: a card in Settings, and a page of its own at /settings/<id>. */
+export interface ProfileList {
+  id: string;
+  /** What's on it, by kind. `later` is the Watchlist's internal name. */
+  kinds: readonly HiddenMovie['kind'][];
   title: string;
   Icon: LucideIcon;
   /** What the list is, with the media server Curatorr uses. */
   lede: (server: MediaServer | null) => string;
   /** How a movie gets on the list, for an empty one. */
   hint: (server: MediaServer | null) => string;
+}
+
+export type MarkListId = 'watchlist' | 'seen' | 'never';
+
+/** The movies the profile marked, each with a button that takes it off. */
+export interface MarkList extends ProfileList {
+  id: MarkListId;
   action: 'Remove' | 'Restore';
   ActionIcon: LucideIcon;
 }
 
-/** The profile's lists, named and ordered like the buttons on a pick. `later` is the Watchlist's internal name. */
+/** The marks' lists, named and ordered like the buttons on a pick. */
 export const MARK_LISTS: MarkList[] = [
   {
     id: 'watchlist',
-    kind: 'later',
+    kinds: ['later'],
     title: 'Watchlist',
     Icon: Bookmark,
     // Only movies in the library: the server's watchlist can hold anything.
@@ -147,7 +159,7 @@ export const MARK_LISTS: MarkList[] = [
   },
   {
     id: 'seen',
-    kind: 'seen',
+    kinds: ['seen'],
     title: 'Seen it',
     Icon: Eye,
     lede: () => 'Movies you marked as seen. Restore one to see it in picks again.',
@@ -157,7 +169,7 @@ export const MARK_LISTS: MarkList[] = [
   },
   {
     id: 'never',
-    kind: 'never',
+    kinds: ['never'],
     title: 'Never',
     Icon: Ban,
     lede: () => "Movies that won't be suggested to you. Restore one to see it in picks again.",
@@ -168,3 +180,16 @@ export const MARK_LISTS: MarkList[] = [
 ];
 
 export const isMarkList = (id: string | undefined): id is MarkListId => MARK_LISTS.some((l) => l.id === id);
+
+/** What the profile said when asked "How was it?". */
+export const VERDICT_LIST: ProfileList = {
+  id: 'verdicts',
+  kinds: VERDICT_KINDS,
+  title: 'How was it?',
+  Icon: ThumbsUp,
+  lede: () => 'What you said of movies you watched. Change an answer or take it back, and picks follow.',
+  hint: () => "You're asked after watching a movie",
+};
+
+/** All the profile's lists, in the order Settings shows them. */
+export const PROFILE_LISTS: ProfileList[] = [...MARK_LISTS, VERDICT_LIST];
