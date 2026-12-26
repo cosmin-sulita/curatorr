@@ -84,7 +84,7 @@ React 19, TanStack Query, Tailwind v4, `motion`, `vite-plugin-pwa`. Paths start 
     - **Connections:** Radarr, Plex or Jellyfin, and Seerr are rows in one card, each with a quiet Change that opens its form in place, with Cancel. Without Plex or Jellyfin, Seerr's row says it needs one first instead of offering Connect (decided with the maintainer).
     - **Asking first:** what can't be undone (a new webhook address, disconnecting Seerr, signing out the other devices) asks in the button's place, and focus goes back to the button afterwards (`useAsk` in `lib/action.ts`).
     - **Webhook:** Radarr's webhook is a card of its own, after Library. Once Radarr has called, its set-up steps fold away behind "How to set it up"; a new address brings them back.
-- **Touch targets:** keep them at 44pt or more. The drawn toggle gets its hit area from a `::before` box; where the browser has `<input type="checkbox" switch>` (Safari, iPhones), `Toggle` is that native switch in a 64×44 label.
+- **Touch targets:** keep them at 44pt or more. `Toggle` gets its 64×44 hit area from a `::before` box. It's drawn the same in every browser, Safari included (decided with the maintainer: one look everywhere, over the iPhone's own switch and the tick it gives under the finger).
 
 ## Checking UI changes
 
