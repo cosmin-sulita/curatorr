@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # The base images are pinned by version and digest: Dependabot proposes newer ones
 # as pull requests, so CI builds and starts each before it ships with a release.
 # The version is spelled out because Docker Hub moves a tag like 26-alpine every few
