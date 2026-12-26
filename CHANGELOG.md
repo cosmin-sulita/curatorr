@@ -2,6 +2,19 @@
 
 The commits in each version of Curatorr, newest first.
 
+## 1.6.1 (2026-12-26)
+
+- chore(deps): update to the latest packages ([78176e7](https://github.com/cosmin-sulita/curatorr/commit/78176e7))
+- chore(deps): refresh the packages that others bring along ([87233a0](https://github.com/cosmin-sulita/curatorr/commit/87233a0))
+- refactor: lean on Node 26's SQLite, sets and disposal ([c590a85](https://github.com/cosmin-sulita/curatorr/commit/c590a85))
+- refactor: run the server's TypeScript with Node itself ([be5c2f4](https://github.com/cosmin-sulita/curatorr/commit/be5c2f4))
+- build: require Node 26 ([8369761](https://github.com/cosmin-sulita/curatorr/commit/8369761))
+- fix(picks): keep the … button off the posters until you point at one ([65f814a](https://github.com/cosmin-sulita/curatorr/commit/65f814a))
+- chore(deps): bump motion from 14.6.0 to 15.0.3 ([d833911](https://github.com/cosmin-sulita/curatorr/commit/d833911))
+- ci(deps): bump actions/setup-node ([b02cf22](https://github.com/cosmin-sulita/curatorr/commit/b02cf22))
+- chore(deps): bump @tanstack/react-query ([c79cc54](https://github.com/cosmin-sulita/curatorr/commit/c79cc54))
+- chore(deps): bump @fastify/static from 10.1.7 to 11.0.0 ([c83ebf4](https://github.com/cosmin-sulita/curatorr/commit/c83ebf4))
+
 ## 1.6.0 (2026-12-25)
 
 - chore(library): let go of movies that left by their id, not by the sync's time ([f767198](https://github.com/cosmin-sulita/curatorr/commit/f767198))
