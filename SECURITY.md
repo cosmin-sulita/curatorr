@@ -4,6 +4,14 @@
 
 Only the latest release gets security fixes. The `latest` image always points at it, so `docker compose pull && docker compose up -d` brings them in.
 
+## Checking an image
+
+CI signs the images of every release after 1.7.0. With the [GitHub CLI](https://cli.github.com) signed in, this checks that one was built here, by this repository's CI:
+
+```sh
+gh attestation verify oci://ghcr.io/cosmin-sulita/curatorr:latest --repo cosmin-sulita/curatorr
+```
+
 ## Reporting a vulnerability
 
 Please don't open a public issue. Report it privately on GitHub instead, under **Security → Report a vulnerability** ([direct link](https://github.com/cosmin-sulita/curatorr/security/advisories/new)).
