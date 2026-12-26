@@ -18,13 +18,13 @@ import {
 } from '../lib/api';
 import { plural, serverName } from '../lib/format';
 import { MARK_LISTS, stillMarkedMessage, unwatchlistMessage, type MarkListId } from '../lib/marks';
+import { holdTaps, justArrived } from '../lib/router';
 import { ENTERED, ENTRANCE_SPRING, useEntrance } from '../lib/wizard';
 
 /** Posters shown at a time: each one is fetched as soon as it's on the page, and a list can grow to hundreds. */
 const PAGE = 30;
 /** Longer lists get a search field. */
 const SEARCH_FROM = 12;
-
 
 /** Every movie on one of the profile's lists, newest first, each with Restore (or Remove, on the watchlist). */
 export function MarksScreen({ list: id }: { list: MarkListId }) {
@@ -70,6 +70,9 @@ export function MarksScreen({ list: id }: { list: MarkListId }) {
 
   // Like the marks on a pick: say what happened, and offer Undo.
   const unmark = async (h: HiddenMovie, e: MouseEvent<HTMLButtonElement>) => {
+    // The next movie moves up under the finger, so a double tap would restore that one too.
+    if (justArrived()) return;
+    holdTaps();
     // The button leaves with its movie, so keyboard focus moves on to the next movie's.
     const item = e.currentTarget.closest('li');
     const next = (item?.nextElementSibling ?? item?.previousElementSibling)?.querySelector('button');
