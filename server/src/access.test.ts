@@ -40,6 +40,8 @@ const PROFILE_ROUTES: [Method, string][] = [
   ['DELETE', '/api/feedback/1'],
   ['DELETE', '/api/watchlist/1'],
   ['GET', '/api/hidden'],
+  ['GET', '/api/genres'],
+  ['PUT', '/api/genres'],
   ['GET', '/api/image/1/poster'],
 ];
 

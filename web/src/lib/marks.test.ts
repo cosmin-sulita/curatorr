@@ -1,6 +1,7 @@
 import { MARK_KINDS, VERDICT_KINDS, type Pick, type Profile } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  genresHint,
   howWas,
   isMarkList,
   markMessage,
@@ -141,4 +142,13 @@ it('only says that seen movies can come back while they do', () => {
 it('has every mark and answer on one of the lists, and only one', () => {
   const listed = PROFILE_LISTS.flatMap((l) => l.kinds);
   expect([...listed].sort()).toEqual([...MARK_KINDS, ...VERDICT_KINDS].sort());
+});
+
+it('names the genres that are off, the first two of a longer list', () => {
+  const hint = (...off: string[]) =>
+    genresHint(['Comedy', 'Horror', 'Science Fiction', 'War', 'Western'].map((id) => ({ id, movies: 3, ruledOut: off.includes(id) })));
+  expect(hint()).toBe('Switch off what you never want to watch');
+  expect(hint('Science Fiction')).toBe('Without Sci-Fi');
+  expect(hint('Horror', 'War', 'Western')).toBe('Without Horror, War and Western');
+  expect(hint('Comedy', 'Horror', 'War', 'Western')).toBe('Without Comedy, Horror and 2 more');
 });

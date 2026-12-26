@@ -5,6 +5,7 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 import {
   FEEDBACK_KINDS,
   type AppStatus,
+  type GenreChoice,
   type HiddenMovie,
   type LikeSeed,
   type Profile,
@@ -14,7 +15,7 @@ import {
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
 import { config } from './config.ts';
-import { cookieOf, tempApp } from './testing.ts';
+import { cookieOf, cookiesOf, tempApp } from './testing.ts';
 
 describe('API (demo data)', () => {
   let close: () => Promise<void>;
@@ -104,6 +105,40 @@ describe('API (demo data)', () => {
     await app.inject({ method: 'DELETE', url: `/api/feedback/${id}`, headers: { cookie } });
     const restored = (await get<RecommendationsResponse>('/api/recommendations?genre=Comedy')).body.picks;
     expect(restored.map((p) => p.movie.id)).toContain(first.movie.id);
+  });
+
+  it("never offers a genre the profile switched off, on its own or in a group, and leaves everyone else's alone", async () => {
+    const save = (payload: object, as = cookie) =>
+      app.inject({ method: 'PUT', url: '/api/genres', headers: { cookie: as }, payload });
+    const offered = async (as = cookie) => {
+      const { body } = await get<WizardOptionsResponse>('/api/wizard/genre', as);
+      const picks = (await get<RecommendationsResponse>('/api/recommendations', as)).body.picks;
+      return { tile: body.options.some((o) => o.id === 'Horror'), total: body.total, genres: new Set(picks.flatMap((p) => p.movie.genres)) };
+    };
+    const before = await offered();
+    expect(before.tile).toBe(true);
+    const horror = (await get<GenreChoice[]>('/api/genres')).body.find((g) => g.id === 'Horror')!;
+    expect(horror).toMatchObject({ ruledOut: false });
+
+    const res = await save({ genre: 'Horror', ruledOut: true });
+    expect((res.json() as GenreChoice[]).filter((g) => g.ruledOut)).toEqual([{ ...horror, ruledOut: true }]);
+    const after = await offered();
+    expect(after.tile).toBe(false);
+    expect(after.total).toBeLessThan(before.total);
+    expect(after.genres).not.toContain('Horror');
+
+    const sam = await cookieFor('Sam');
+    expect((await get<GenreChoice[]>('/api/genres', sam)).body.some((g) => g.ruledOut)).toBe(false);
+    expect((await offered(sam)).tile).toBe(true);
+    const ids = (await get<Profile[]>('/api/profiles')).body.filter((p) => p.name !== 'Kids').map((p) => p.id);
+    const together = await app.inject({ method: 'POST', url: '/api/profiles/together', headers: { cookie: sam }, payload: { ids } });
+    expect((await offered(cookiesOf(together, sam))).tile).toBe(false);
+
+    await save({ genre: 'Horror', ruledOut: false });
+    expect(await offered()).toEqual(before);
+    for (const payload of [{ genre: 'Nope', ruledOut: true }, { genre: 'Horror' }, {}]) {
+      expect((await save(payload)).statusCode).toBe(400);
+    }
   });
 
   it('undoes a skip, so the pick is back on top', async () => {

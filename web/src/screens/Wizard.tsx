@@ -109,7 +109,7 @@ export function WizardScreen({ step, search }: { step: WizardStep; search: URLSe
           <CenteredState title="Nothing to pick from">
             <p className="text-muted">
               {status?.library.movies
-                ? "Every movie in the library is watched, marked Seen it or Never, or outside this profile's limits."
+                ? "Every movie in the library is watched, marked Seen it or Never, in a genre that's switched off, or outside this profile's limits."
                 : 'No downloaded movies were found in Radarr yet.'}
             </p>
             {status?.library.lastError && <Notice>{status.library.lastError}</Notice>}

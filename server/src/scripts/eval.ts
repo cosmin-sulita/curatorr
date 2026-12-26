@@ -221,6 +221,8 @@ function dataAt(profileId: number, at: number, extraFeedback: FeedbackEvent[] = 
       watchlist.filter((w) => w.profile_id === profileId && (w.added_at ?? copiedAt) <= at).map((w) => w.movie_id),
     ),
     requested: new Set(requests.filter((r) => r.profile_id === profileId && (r.requested_at ?? 0) <= at).map((r) => r.movie_id)),
+    // Not replayed: Curatorr doesn't keep when a genre was ruled out, and it would hide what they watched before.
+    ruledOut: new Set(),
     server,
     available: availableFor(profile),
     includeWatched: false,

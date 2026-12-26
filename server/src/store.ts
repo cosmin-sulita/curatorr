@@ -399,13 +399,20 @@ export class Store {
 
   /**
    * Ends the local profile of a Curatorr without a media server, now that there is one: what it marked goes to
-   * `ownerId`, the profile of whoever connected the server, most likely the same person.
+   * `ownerId`, the profile of whoever connected the server, most likely the same person, and so do the genres it ruled
+   * out.
    */
   handOverLocalProfile(ownerId: number) {
     const local = 'plex_user_id IS NULL AND jellyfin_user_id IS NULL';
     transaction(this.db, () => {
       this.db
         .prepare(`UPDATE feedback SET profile_id = ? WHERE profile_id IN (SELECT id FROM profiles WHERE ${local})`)
+        .run(ownerId);
+      this.db
+        .prepare(`
+          INSERT OR IGNORE INTO ruled_out (profile_id, genre)
+          SELECT ?, genre FROM ruled_out WHERE profile_id IN (SELECT id FROM profiles WHERE ${local})
+        `)
         .run(ownerId);
       this.db.prepare(`DELETE FROM profiles WHERE ${local}`).run();
     });
@@ -424,6 +431,22 @@ export class Store {
         .run(now, ...userIds);
       this.db.prepare('DELETE FROM profiles WHERE gone_at < ?').run(now - KEPT_WHEN_GONE_MS);
     });
+  }
+
+  // ---- genres ruled out ---------------------------------------------------
+
+  /** The genres the profile never wants to be offered. */
+  ruledOut(profileId: number): Set<string> {
+    const rows = this.db.prepare('SELECT genre FROM ruled_out WHERE profile_id = ?').all(profileId) as { genre: string }[];
+    return new Set(rows.map((r) => r.genre));
+  }
+
+  /** Rules a genre out for the profile, or lets it back in. */
+  setRuledOut(profileId: number, genre: string, out: boolean) {
+    const sql = out
+      ? 'INSERT OR IGNORE INTO ruled_out (profile_id, genre) VALUES (?, ?)'
+      : 'DELETE FROM ruled_out WHERE profile_id = ? AND genre = ?';
+    this.db.prepare(sql).run(profileId, genre);
   }
 
   // ---- watched ------------------------------------------------------------

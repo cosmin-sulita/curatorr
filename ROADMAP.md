@@ -4,10 +4,6 @@ What could come to Curatorr next. Nothing here has a date, and plans can change.
 
 Want to build one of these, or have another idea? [Open an issue](https://github.com/cosmin-sulita/curatorr/issues/new/choose) first, so we can agree on the approach.
 
-## Next
-
-- **Never offer a genre.** Each person can rule out genres, like horror, from their own picks and from any group they're in.
-
 ## Maybe later
 
 Ideas with no plan yet.

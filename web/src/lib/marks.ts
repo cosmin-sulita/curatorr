@@ -1,7 +1,9 @@
 // The profile's marks as the app words and lists them: the toasts after a mark, and the lists Settings opens.
 import {
   VERDICT_KINDS,
+  genreById,
   wantedReasons,
+  type GenreChoice,
   type HiddenMovie,
   type MediaServer,
   type Pick,
@@ -193,6 +195,13 @@ export const VERDICT_LIST: ProfileList = {
   lede: () => 'What you said of movies you watched. Change an answer or take it back, and picks follow.',
   hint: () => "You're asked after watching a movie",
 };
+
+/** What Settings' Genres card says: how to use it, or the genres that are off, the first two by name once there are more. */
+export function genresHint(genres: GenreChoice[]) {
+  const off = genres.filter((g) => g.ruledOut).map((g) => genreById.get(g.id)?.label ?? g.id);
+  if (!off.length) return 'Switch off what you never want to watch';
+  return `Without ${listNames(off.length > 3 ? [...off.slice(0, 2), `${off.length - 2} more`] : off)}`;
+}
 
 /** All the profile's lists, in the order Settings shows them. */
 export const PROFILE_LISTS: ProfileList[] = [...MARK_LISTS, VERDICT_LIST];

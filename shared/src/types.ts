@@ -102,6 +102,14 @@ export interface Profile {
   linked: boolean;
 }
 
+/** One of the library's genres in Settings, and whether the profile never wants to be offered it. */
+export interface GenreChoice {
+  id: string;
+  /** How many movies in the library have it, of those the profile may see. */
+  movies: number;
+  ruledOut: boolean;
+}
+
 /** Answers collected by the wizard. `null`/undefined means "any". */
 export interface Criteria {
   genre?: string | null;
