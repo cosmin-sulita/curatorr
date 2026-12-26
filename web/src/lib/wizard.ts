@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { firstPictures, recommendationsQuery, wizardQuery } from './api';
 import { answersBefore, criteriaFrom, isStep, nextUrl } from './criteria';
 import { warmImages } from './pictures';
-import { justArrived, navigate, navigationDirection } from './router';
+import { arrivals, justArrived, navigate, navigationDirection } from './router';
 
 export { SURPRISE_URL, answersBefore, criteriaFrom, isStep, nextUrl } from './criteria';
 
@@ -114,8 +114,9 @@ export function useAdvance() {
   const go = (id: string, url: string, before?: () => void) => {
     if (busy.current || justArrived()) return;
     busy.current = true;
-    // Back, or the logo, pressed meanwhile wins. A search typed meanwhile only changes the query, which doesn't.
-    const from = window.location.pathname;
+    // Back, or the logo, pressed meanwhile wins, also from one pick to another. A search typed meanwhile only changes
+    // the address of the same screen, which doesn't.
+    const from = arrivals();
     setGoing({ id, slow: false });
     const slow = window.setTimeout(() => setGoing((g) => g && { ...g, slow: true }), SLOW);
     // A server that's slow or down doesn't hold the tap: the next screen shows its own spinner or error.
@@ -126,7 +127,7 @@ export function useAdvance() {
       window.clearTimeout(giveUp);
       busy.current = false;
       setGoing(null);
-      if (window.location.pathname !== from) return;
+      if (arrivals() !== from) return;
       before?.();
       navigate(to);
     });
