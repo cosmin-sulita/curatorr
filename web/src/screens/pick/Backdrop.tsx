@@ -9,8 +9,9 @@ export function Backdrop({ src }: { src: string | null }) {
       <AnimatePresence initial={false}>{src && <BackdropImage key={src} src={src} />}</AnimatePresence>
       <div className="absolute inset-0 bg-gradient-to-b from-ink/40 via-ink/85 to-ink md:from-ink/30 md:via-ink/75" />
       <div className="absolute inset-0 hidden bg-gradient-to-r from-ink via-ink/75 to-transparent md:block" />
-      {/* Keeps the header readable when the fanart is bright. */}
-      <div className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-ink/80 to-transparent md:h-40 md:from-ink/90" />
+      {/* Keeps the header readable when the fanart is bright. It reaches as much lower as an iPhone's status bar pushes
+          the header down. */}
+      <div className="absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top,0px)_+_12rem)] bg-gradient-to-b from-ink/80 to-transparent md:h-40 md:from-ink/90" />
     </div>
   );
 }
