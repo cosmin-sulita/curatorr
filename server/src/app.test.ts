@@ -4,6 +4,7 @@ import path from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import {
   FEEDBACK_KINDS,
+  timeById,
   type AppStatus,
   type GenreChoice,
   type HiddenMovie,
@@ -14,6 +15,7 @@ import {
   type WhichSeenMovie,
   type WhyResponse,
   type WizardOptionsResponse,
+  type WrongReason,
 } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
@@ -91,6 +93,32 @@ describe('API (demo data)', () => {
     const scores = body.picks.map((p) => p.score);
     expect([...scores].sort((a, b) => b - a)).toEqual(scores);
     expect(body.picks[0]!.reasons.some((r) => r.kind === 'genre')).toBe(true);
+  });
+
+  it('leaves out what was wrong with the picks, and refuses what it does not know', async () => {
+    const picks = async (query: string) =>
+      (await get<RecommendationsResponse>(`/api/recommendations?${query}`)).body.picks.map((p) => p.movie);
+    const before = await picks('genre=Drama');
+    const passed = before.filter((m) => m.runtime! > 135 || m.year! < 2000).map((m) => m.id);
+    expect(passed.length).toBeGreaterThan(1);
+
+    const { body: wrong } = await get<WrongReason[]>(`/api/wrong?genre=Drama&passed=${passed.join()}`);
+    const { under } = wrong.find((r) => r.id === 'long')!.limits;
+    const { from } = wrong.find((r) => r.id === 'old')!.limits;
+    const max = timeById.get(under!)!.maxRuntime!;
+    const after = await picks(`genre=Drama&under=${under}&from=${from}&heavy=no`);
+    expect(after.length).toBeGreaterThan(2);
+    expect(after.every((m) => m.runtime! <= max && m.year! >= from! && m.genres.includes('Drama'))).toBe(true);
+    const like = await picks(`like=${before[0]!.id}&under=${under}`);
+    expect(like.length).toBeGreaterThan(2);
+    expect(like.every((m) => m.runtime! <= max)).toBe(true);
+
+    for (const query of ['under=saga', 'under=long', 'heavy=yes', 'from=long+ago', 'from=99']) {
+      expect((await get(`/api/recommendations?${query}`)).status, query).toBe(400);
+    }
+    for (const query of ['', 'passed=', 'passed=1,x', 'passed=1&genre=Nope']) {
+      expect((await get(`/api/wrong?${query}`)).status, query).toBe(400);
+    }
   });
 
   it('stops suggesting a movie marked as seen, and can undo it', async () => {

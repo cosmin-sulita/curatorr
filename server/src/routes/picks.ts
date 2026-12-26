@@ -1,5 +1,6 @@
 import {
   FEEDBACK_KINDS,
+  LENGTH_LIMITS,
   NO_PREFERENCE,
   STEP_ORDER,
   allowedFor,
@@ -21,6 +22,7 @@ import {
   type WhichSeenMovie,
   type WhyResponse,
   type WizardOptionsResponse,
+  type WrongReason,
 } from '@curatorr/shared';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -37,6 +39,7 @@ import {
   recommendFor,
   similarFor,
   toListed,
+  wrongFor,
 } from '../services/recommend.ts';
 import { startedTogether } from '../services/together.ts';
 import { offersWhichSeen, whichSeenFor } from '../services/whichSeen.ts';
@@ -67,6 +70,13 @@ const criteriaSchema = z.object({
   shelf,
 });
 
+/** The answers a pick goes by, and what was wrong with the picks before: too long, too heavy or too old. */
+const picksSchema = criteriaSchema.extend({
+  under: answer(new Map(LENGTH_LIMITS.map((t) => [t.id, t])), 'length'),
+  heavy: z.literal('no').optional(),
+  from: z.coerce.number().int().min(1900).max(2100).optional(),
+});
+
 /**
  * Whom a mark is for, or who said how a movie was: those `profileIds` names among the people watching, or the device's
  * profile.
@@ -90,6 +100,14 @@ function allowedForEach(store: Store, movie: StoredMovie, rows: ProfileRow[]) {
 /** "Something like…": the movie the picks should resemble. */
 const likeSchema = z.object({ like: z.coerce.number().int().positive().optional() });
 
+/** The movies passed on, by id: "12,7,31". */
+const passedSchema = z.object({
+  passed: z
+    .string()
+    .regex(/^\d{1,9}(,\d{1,9}){0,99}$/)
+    .transform((ids) => ids.split(',').map(Number)),
+});
+
 export const pickRoutes: RouteModule = (app, { store }) => {
   const ready = () => {
     if (!store.get('setupComplete')) throw new HttpError(409, 'Setup is not complete', { needSetup: true });
@@ -109,9 +127,18 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     ready();
     const group = requireGroup(req, store);
     const { like } = parse(likeSchema, req.query);
-    if (like) return similarFor(store, group, like);
-    const criteria: Criteria = parse(criteriaSchema, req.query);
-    return recommendFor(store, group, criteria);
+    const criteria: Criteria = parse(picksSchema, req.query);
+    return like ? similarFor(store, group, like, criteria) : recommendFor(store, group, criteria);
+  });
+
+  /** "What's wrong with these?": the reasons to offer for the picks at the same address, after passing on `passed`. */
+  app.get('/api/wrong', async (req): Promise<WrongReason[]> => {
+    ready();
+    const group = requireGroup(req, store);
+    const { like: likedId } = parse(likeSchema, req.query);
+    const criteria: Criteria = parse(picksSchema, req.query);
+    const { passed } = parse(passedSchema, req.query);
+    return wrongFor(store, group, criteria, { likedId, passedIds: passed });
   });
 
   /** Movies to start "Something like…" from: recently watched, or a title search. */

@@ -7,7 +7,7 @@ import { answersBefore, criteriaFrom, isStep, nextUrl } from './criteria';
 import { warmImages } from './pictures';
 import { arrivals, justArrived, navigate, navigationDirection } from './router';
 
-export { SURPRISE_URL, answersBefore, criteriaFrom, isStep, nextUrl } from './criteria';
+export { SURPRISE_URL, answersBefore, criteriaFrom, isStep, limitLabels, limitedUrl, nextUrl } from './criteria';
 
 // Moving on, when the next screen's answers aren't loaded yet (see useLookAhead): when the tapped answer starts
 // saying it's loading, and the longest the old screen stays before the next shows its own spinner.

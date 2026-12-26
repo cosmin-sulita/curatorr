@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { RatingBadges } from '../../components/Ratings';
 import { Title } from '../../components/Title';
 import { useMinute } from '../../lib/clock';
+import { capitalised } from '../../lib/criteria';
 import { endsAt, plural, runtime } from '../../lib/format';
 
 /** When the movie would be over if they started it now. Once they said they're watching it, it counts from then. */
@@ -17,6 +18,8 @@ function EndsAt({ minutes, startedAt }: { minutes: number; startedAt: number | n
 export function PickDetails({
   pick,
   heading,
+  limits,
+  besideWrong,
   showEndTime,
   startedAt,
   shuffling,
@@ -25,6 +28,10 @@ export function PickDetails({
   pick: Pick;
   /** "Tonight's pick", "Close match", "Something like …", a shortcut's own. */
   heading: string;
+  /** What the picks were limited to after saying what was wrong with others: "up to 2h15". */
+  limits: string[];
+  /** Whether "What's wrong with these?" is at the end of the heading's line (on phones). */
+  besideWrong: boolean;
   /** Whether the pick says when the movie would be over (Settings → Picks). */
   showEndTime: boolean;
   /** When they said "We're watching this", while that's on. */
@@ -50,7 +57,22 @@ export function PickDetails({
         </p>
       ) : (
         <>
-          <p className={clsx('text-sm font-semibold', pick.closeMatch ? 'text-amber-300' : 'text-indigo-200')}>{heading}</p>
+          {/* Always one line, so nothing moves when the button joins it. The limits stay in full as long as they can. */}
+          <p
+            className={clsx(
+              'flex whitespace-pre text-sm font-semibold',
+              pick.closeMatch ? 'text-amber-300' : 'text-indigo-200',
+              besideWrong && 'max-md:pr-46',
+            )}
+          >
+            <span className={clsx('truncate', limits.length && besideWrong && 'max-md:hidden')}>{heading}</span>
+            {limits.length > 0 && (
+              <>
+                <span className={clsx('shrink-0', besideWrong && 'max-md:hidden')}>, {limits.join(', ')}</span>
+                {besideWrong && <span className="truncate md:hidden">{capitalised(limits.join(', '))}</span>}
+              </>
+            )}
+          </p>
           {/* Long titles step down on phones so the ratings still clear the action bar. */}
           <Title className={clsx('mt-2 text-balance sm:text-6xl lg:text-7xl', m.title.length > 28 ? 'text-[40px]' : 'text-5xl')}>
             {m.title}

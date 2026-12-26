@@ -517,7 +517,7 @@ export const MIN_OPTION_COUNT = 3;
 
 /**
  * A lookup by id. Marked free of side effects, so a bundle that never reads a lookup leaves its list out too: the web
- * app uses the genres and the shortcuts, not the themes' and moods' vocabulary.
+ * app uses the genres, the lengths and the shortcuts, not the themes' and moods' vocabulary.
  */
 /* @__NO_SIDE_EFFECTS__ */
 function byId<T extends { id: string }>(items: readonly T[]): Map<string, T> {

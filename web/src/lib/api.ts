@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import {
   APP_HEADER,
+  WRONG_AFTER,
   type AppStatus,
   type Criteria,
   type ErrorFlags,
@@ -27,6 +28,7 @@ import {
   type WhyResponse,
   type WizardOptionsResponse,
   type WizardStep,
+  type WrongReason,
 } from '@curatorr/shared';
 import { PICTURE, sized, warmImages } from './pictures';
 import { readStored, writeStored } from './storage';
@@ -168,13 +170,14 @@ export const keys = {
   genres: ['genres'],
   why: ['why'],
   whichSeen: ['which-seen'],
+  wrong: ['wrong'],
 } as const;
 
 /**
  * What the profile picks from, besides the picks themselves: the questions, "Something like…"'s seeds, its lists, the
- * genres it ruled out, and why a movie isn't offered.
+ * genres it ruled out, why a movie isn't offered, and what else there is once they say what's wrong with the picks.
  */
-const QUESTION_KEYS = [keys.wizard, keys.like, keys.hidden, keys.genres, keys.why];
+const QUESTION_KEYS = [keys.wizard, keys.like, keys.hidden, keys.genres, keys.why, keys.wrong];
 
 /**
  * After a mark (Seen it, Never, Watchlist) or its Undo, or on a new evening: the questions' counts, "Something like…"'s
@@ -237,8 +240,6 @@ export function useProfiles() {
   return useQuery(profilesQuery);
 }
 
-const criteriaParams = (c: Criteria) => ({ genre: c.genre, theme: c.theme, mood: c.mood, time: c.time, shelf: c.shelf });
-
 // Each query's options live in one place, so loading a screen ahead of time uses the very key the screen reads.
 
 /** The questions are kept a while after leaving them, so coming back from a pick shows them at once. */
@@ -254,7 +255,7 @@ const FIRST_PICTURES = 18;
 export const wizardQuery = (step: WizardStep, criteria: Criteria) =>
   queryOptions({
     queryKey: [...keys.wizard, step, criteria],
-    queryFn: () => api<WizardOptionsResponse>(withQuery(`/api/wizard/${step}`, criteriaParams(criteria))),
+    queryFn: () => api<WizardOptionsResponse>(withQuery(`/api/wizard/${step}`, { ...criteria })),
     staleTime: FRESH_QUESTIONS,
     gcTime: KEEP_QUESTIONS,
   });
@@ -285,13 +286,28 @@ export const recommendationsQuery = (criteria: Criteria, like?: string | null) =
   queryOptions({
     queryKey: [...keys.recommendations, criteria, like ?? null],
     queryFn: () =>
-      api<RecommendationsResponse>(withQuery('/api/recommendations', { ...criteriaParams(criteria), like })),
+      api<RecommendationsResponse>(withQuery('/api/recommendations', { ...criteria, like })),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
 
 export function useRecommendations(criteria: Criteria, like?: string | null) {
   return useQuery(recommendationsQuery(criteria, like));
+}
+
+/**
+ * What can be wrong with those picks, going by the movies passed on (their ids), once there are enough of them. None
+ * when it can't be read: it's only an offer. The answer from the pass before stays until the next one is in.
+ */
+export function useWrongReasons(criteria: Criteria, like: string | null, passed: number[]): WrongReason[] {
+  const enabled = passed.length >= WRONG_AFTER;
+  const { data } = useQuery({
+    queryKey: [...keys.wrong, criteria, like, passed],
+    queryFn: () => api<WrongReason[]>(withQuery('/api/wrong', { ...criteria, like, passed: passed.join() })),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+  return (enabled && data) || [];
 }
 
 /** Movies to start "Something like…" from: recently watched, or titles matching `q`. */

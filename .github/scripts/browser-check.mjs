@@ -92,6 +92,26 @@ try {
     await titleIs(first);
   });
 
+  await step("What's wrong with these? brings other picks, and Back returns to the ones before", async () => {
+    const before = page.url();
+    const wrong = button("What's wrong with these?");
+    // It comes after three passes, or a few more on an evening when those three had nothing in common.
+    for (let passes = 0; passes < 3 || (passes < 10 && !(await wrong.isVisible())); passes++) {
+      const was = await title.innerText();
+      await tap('Not tonight');
+      await page.waitForFunction((t) => document.querySelector('h1')?.innerText !== t, was);
+      await settle();
+    }
+    await tap("What's wrong with these?");
+    await tap(/^Too (long|heavy|old)/);
+    await page.waitForURL(/[?&](under|heavy|from)=/);
+    await button('Not tonight').waitFor();
+    await settle();
+    await page.goBack();
+    await page.waitForURL((url) => url.href === before);
+    await button('Not tonight').waitFor();
+  });
+
   await step('Back returns to the questions', async () => {
     await settle();
     await page.goBack();

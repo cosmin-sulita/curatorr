@@ -1,7 +1,7 @@
 // Ranking the wizard's picks: quality, the answers, the season, sagas, taste and what the profile did and wants.
 import type { ComingBack } from './again.ts';
 import { pickingDay } from './clock.ts';
-import { matchesCriteria, matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.ts';
+import { fitsLimits, matchesCriteria, matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.ts';
 import {
   WATCHLIST_BONUS,
   addedReasons,
@@ -135,7 +135,7 @@ function reasonsFor(m: Movie, c: Criteria): Reason[] {
   if (c.mood && matchesMood(m, c.mood)) {
     reasons.push({ kind: 'mood', label: moodById.get(c.mood)?.label ?? c.mood });
   }
-  const time = c.time ? timeById.get(c.time) : undefined;
+  const time = timeById.get(c.under ?? c.time ?? '');
   if (time?.maxRuntime && m.runtime && m.runtime <= time.maxRuntime) {
     reasons.push({ kind: 'time', label: `Only ${formatRuntime(m.runtime)}` });
   }
@@ -189,8 +189,8 @@ export function surpriseOrder(ranked: RankedMovie[], opts: RankOptions): RankedM
 
 /**
  * A matching sequel whose earlier part is unwatched brings in that part instead, as long as it fits the genre and time
- * answers, and a season's shortcut. On "Just arrived" it needn't be new, nor on the watchlist on "Watchlist". Adds those
- * first parts to `base`, and answers them: they rank as exact matches.
+ * answers, what was wrong with the picks before, and a season's shortcut. On "Just arrived" it needn't be new, nor on
+ * the watchlist on "Watchlist". Adds those first parts to `base`, and answers them: they rank as exact matches.
  */
 function pullInFirstParts(
   base: Movie[],
@@ -208,7 +208,7 @@ function pullInFirstParts(
     for (const sequel of parts) {
       const first = eligibleById.get(sagas.blockedBy.get(sequel.id)?.id ?? -1);
       if (!first || !matchesCriteria(sequel, c) || !matchesShelf(sequel, c.shelf, now, wanted)) continue;
-      if (!matchesGenre(first, c.genre) || !matchesTime(first, c.time)) continue;
+      if (!matchesGenre(first, c.genre) || !matchesTime(first, c.time) || !fitsLimits(first, c)) continue;
       if (season && !inSeason(first, season)) continue;
       startsFor.add(first.id);
       if (!inBase.has(first.id)) {
@@ -252,6 +252,7 @@ function sagaPart(m: Movie, sagas: SagaState, startingSaga: boolean, startsFor: 
  * Ranks eligible movies for the given criteria.
  * Exact matches always come first; if there are too few, close matches
  * (dropping theme and/or mood) pad the list so there is always something to offer.
+ * What was wrong with the picks before (`fitsLimits`) stays out of those too.
  */
 export function rankMovies(
   eligible: Movie[],
@@ -266,7 +267,11 @@ export function rankMovies(
 
   // "Start a saga" only offers first parts of sagas the profile hasn't started.
   const base = shelfMovies(eligible, c.shelf, opts.now, { ...opts, wanted: signals.wanted }).filter(
-    (m) => matchesGenre(m, c.genre) && matchesTime(m, c.time) && (!startingSaga || sagas.starters.has(m.id)),
+    (m) =>
+      matchesGenre(m, c.genre) &&
+      matchesTime(m, c.time) &&
+      fitsLimits(m, c) &&
+      (!startingSaga || sagas.starters.has(m.id)),
   );
   const startsFor = startingSaga
     ? new Set<number>()

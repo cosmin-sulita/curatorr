@@ -36,6 +36,7 @@ const PROFILE_ROUTES: [Method, string][] = [
   ['GET', '/api/wizard/genre'],
   ['GET', '/api/recommendations'],
   ['GET', '/api/like'],
+  ['GET', '/api/wrong'],
   ['POST', '/api/feedback'],
   ['DELETE', '/api/feedback/1'],
   ['DELETE', '/api/watchlist/1'],

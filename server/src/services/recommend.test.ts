@@ -12,6 +12,7 @@ import {
   profileData,
   recommendFor,
   similarFor,
+  wrongFor,
 } from './recommend.ts';
 
 const movie = storedMovieMaker({ ratings: { rt: 70 } });
@@ -765,5 +766,78 @@ describe('watching together', () => {
       (await recommendFor(store, rows, {})).picks[0]!.reasons.some((r) => r.kind === 'added');
     expect(await added([alex])).toBe(true);
     expect(await added([alex, sam])).toBe(true);
+  });
+});
+
+describe("what's wrong with the picks", () => {
+  const HOUR = 3_600_000;
+  function household(movies: StoredMovie[]) {
+    const store = tempStore();
+    store.replaceMovies(movies, Date.now());
+    const person = (name: string, over = {}) => store.profileRow(store.createLocalProfile(name, over))!;
+    return { store, alex: person('Alex', { admin: true }), person };
+  }
+  const long = (over = {}) => movie({ runtime: 150, year: 2024, ...over });
+  const short = (over = {}) => movie({ runtime: 90, year: 2024, ...over });
+  const ids = (movies: StoredMovie[]) => movies.map((m) => m.id);
+
+  it('offers a reason while three picks they have not passed on are left', () => {
+    const passed = [long(), long(), long()];
+    const others = [short(), short(), short()];
+    const { store, alex } = household([...passed, ...others]);
+    const wrong = (passedIds: number[]) => wrongFor(store, [alex], {}, { passedIds });
+    expect(wrong(ids(passed))).toEqual([{ id: 'long', limits: { under: 'standard' } }]);
+    // One of the short ones was passed on as well: just now, or earlier this evening on other picks.
+    expect(wrong(ids([...passed, others[0]!]))).toEqual([]);
+    store.addFeedback(alex.id, others[0]!.id, 'skipped');
+    expect(wrong(ids(passed))).toEqual([]);
+  });
+
+  it('counts only what the answers and the limits already set would still bring', () => {
+    const passed = [long({ genres: ['Comedy'] }), long({ genres: ['Comedy'], moods: { dark: 4 } })];
+    // Without the dark one that's three, without the long ones two.
+    const comedies = [short, short, long].map((make) => make({ genres: ['Comedy'] }));
+    const { store, alex } = household([...passed, ...comedies, short(), short(), short({ year: 1970 })]);
+    const wrong = (c: Criteria) => wrongFor(store, [alex], c, { passedIds: ids(passed) }).map((r) => r.id);
+    expect(wrong({})).toContain('long');
+    expect(wrong({ genre: 'Comedy' })).toEqual(['heavy']);
+    expect(wrong({ genre: 'Comedy', under: 'standard' })).toEqual([]);
+  });
+
+  it('goes by what everyone picking may be offered', () => {
+    const passed = [long({ certification: 'R' }), long({ certification: 'R' })];
+    // Enough for the child as well, or there would be nothing to offer them anyway.
+    const { store, alex, person } = household([...passed, ...[1, 2, 3].map(() => short({ certification: 'G' }))]);
+    const kid = person('Kid', { restriction: 'little_kid' });
+    const wrong = (...rows: ProfileRow[]) => wrongFor(store, rows, {}, { passedIds: ids(passed) }).map((r) => r.id);
+    expect(wrong(alex)).toEqual(['long']);
+    // Their limits keep both from them, so nothing is said about either.
+    expect(wrong(kid)).toEqual([]);
+    expect(wrong(alex, kid)).toEqual([]);
+  });
+
+  it('works for "Something like…", from a movie they may see', async () => {
+    const liked = short({ title: 'Liked', themes: { heist: 6 } });
+    const like = (over: object) => ({ themes: { heist: 6 }, ...over });
+    const passed = [long(like({})), long(like({}))];
+    const others = [short(like({})), short(like({})), short(like({}))];
+    const { store, alex, person } = household([liked, ...passed, ...others]);
+    const at = { likedId: liked.id, passedIds: ids(passed) };
+    expect(wrongFor(store, [alex], {}, at)).toEqual([{ id: 'long', limits: { under: 'standard' } }]);
+    const picks = (await similarFor(store, [alex], liked.id, { under: 'standard' })).picks.map((p) => p.movie.id);
+    expect(picks.sort()).toEqual(ids(others).sort());
+
+    const kid = person('Kid', { restriction: 'little_kid' });
+    store.replaceMovies([{ ...liked, certification: 'R' }, ...passed, ...others], Date.now());
+    expect(() => wrongFor(store, [kid], {}, at)).toThrow('Movie not found');
+  });
+
+  it('knows the movies on Watch again, which they have seen', () => {
+    const seen = [long(), long(), short(), short(), short()];
+    const { store, alex } = household(seen);
+    store.replaceWatched(alex.id, seen.map((m) => ({ movieId: m.id, viewedAt: Date.now() - 400 * 24 * HOUR })), Date.now());
+    const passedIds = ids(seen.slice(0, 2));
+    expect(wrongFor(store, [alex], { shelf: 'again' }, { passedIds }).map((r) => r.id)).toEqual(['long']);
+    expect(wrongFor(store, [alex], {}, { passedIds })).toEqual([]);
   });
 });
