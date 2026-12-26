@@ -115,7 +115,7 @@ function wording({ people }: WhyAnswer, { movie, me, server, now = Date.now(), l
         const lines = r.people.map(seenBy);
         if (r.from != null) lines.push({ text: `It can come back${r.all ? ' on Watch again' : ''} from ${day(r.from)}.` });
         else if (r.on) {
-          lines.push({ text: `After ten months it's back on ${shelfLabel(r.on)}, but not in the usual picks.` });
+          lines.push({ text: `It can come up on ${shelfLabel(r.on)}, but not in the usual picks.` });
         }
         return lines;
       }

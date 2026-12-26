@@ -71,6 +71,8 @@ describe('toAsk', () => {
     expect(asked([viewer(2, [], [started])], library)).toEqual([]);
     // Nor for a "Seen it" from before, which says nothing of last night.
     expect(asked([viewer(2, [], [did(heat, 'seen', 28 * HOUR), started])], library)).toEqual([]);
+    // Nor for a tick in "Which have you seen?", which doesn't say it was last night.
+    expect(asked([viewer(2, [], [started, did(heat, 'seen', HOUR, { longAgo: true })])], library)).toEqual([]);
     // Marked "Seen it" two hours later, and Plex says so with that date.
     const marked = [started, did(heat, 'seen', 25 * HOUR, { serverSynced: true })];
     expect(asked([viewer(2, [watch(heat, 25 * HOUR)], marked)], library)).toEqual([[2, 'Heat', 1]]);

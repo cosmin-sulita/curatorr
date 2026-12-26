@@ -66,6 +66,17 @@ describe('seenBefore', () => {
     expect(rested([viewer('Alex', [watch(heat, null)])])).toBe(true);
   });
 
+  it('takes one ticked in "Which have you seen?" as seen long ago, also once the server has its copy of that', () => {
+    const ticked = did(heat, 'seen', 1, { longAgo: true, serverSynced: true });
+    expect(before([viewer('Alex', [], [ticked])])).toMatchObject({ rested: true, at: null, favourite: true });
+    expect(before([viewer('Alex', [watch(heat, 1)], [ticked])])).toMatchObject({ rested: true, at: null });
+    // The server had it watched already, so that's a watch of its own.
+    expect(rested([viewer('Alex', [watch(heat, 1)], [{ ...ticked, serverSynced: false }])])).toBe(false);
+    // Watched, or marked "Seen it" on a pick, after that.
+    expect(rested([viewer('Alex', [watch(heat, 0)], [did(heat, 'seen', 5, { longAgo: true, serverSynced: true })])])).toBe(false);
+    expect(rested([viewer('Alex', [], [ticked, did(heat, 'seen', 0)])])).toBe(false);
+  });
+
   it('goes by a movie started in Curatorr only without a media server, which would know if it was watched', () => {
     const alex = [viewer('Alex', [watch(heat, 900)], [did(heat, 'accepted', 2)])];
     expect([rested(alex), rested(alex, { server: null })]).toEqual([true, false]);

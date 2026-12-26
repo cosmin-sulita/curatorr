@@ -1,14 +1,16 @@
 import { fold, type ListedMovie } from '@curatorr/shared';
 import clsx from 'clsx';
+import { Plus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { errorMessage, useHidden, useStatus } from '../lib/api';
 import { plural } from '../lib/format';
 import type { ProfileList } from '../lib/marks';
+import { Link } from '../lib/router';
 import { ENTERED, ENTRANCE_SPRING, useEntrance } from '../lib/wizard';
 import { BackButton, Shell } from './Shell';
 import { focusTitle, Title } from './Title';
-import { Button, Notice, SearchField, Spinner } from './ui';
+import { Button, buttonClass, Notice, SearchField, Spinner } from './ui';
 
 /** Movies shown at a time: each poster is fetched as soon as it's on the page, and a list can grow to hundreds. */
 const PAGE = 30;
@@ -58,6 +60,13 @@ export function ListPage<T extends { movie: ListedMovie }>({
           <p className="mt-3 text-muted">
             {movies.length ? list.lede(server, status?.watchAgain ?? false) : `Nothing here. ${list.hint(server)}.`}
           </p>
+        )}
+
+        {marked.data && list.addAt && (
+          <Link to={list.addAt} className={buttonClass('secondary', 'md', 'mt-5')}>
+            <Plus className="size-4" aria-hidden />
+            Add movies
+          </Link>
         )}
 
         {(movies.length > SEARCH_FROM || query) && (

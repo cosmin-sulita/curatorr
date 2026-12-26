@@ -76,6 +76,12 @@ export function navigate(to: string, opts: { replace?: boolean; back?: boolean; 
   window.scrollTo({ top: 0 });
 }
 
+/** Back to the screen before, or to the first question when the app was opened on this one. */
+export function leave() {
+  if (place > 0) window.history.back();
+  else navigate('/', { back: true });
+}
+
 export function useLocation() {
   const href = useSyncExternalStore(subscribe, snapshot);
   const url = new URL(href, window.location.origin);

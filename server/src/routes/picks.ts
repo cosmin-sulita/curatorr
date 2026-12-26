@@ -18,7 +18,9 @@ import {
   type ListedMovie,
   type UndoResponse,
   type WatchlistRemoval,
+  type WhichSeenMovie,
   type WhyResponse,
+  type WizardOptionsResponse,
 } from '@curatorr/shared';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -37,6 +39,7 @@ import {
   toListed,
 } from '../services/recommend.ts';
 import { startedTogether } from '../services/together.ts';
+import { offersWhichSeen, whichSeenFor } from '../services/whichSeen.ts';
 import { whyFor, whySearch } from '../services/why.ts';
 import { isAdmin, requireGroup, requireProfile } from '../session.ts';
 import type { ProfileRow, StoredMovie, Store } from '../store.ts';
@@ -92,13 +95,14 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     if (!store.get('setupComplete')) throw new HttpError(409, 'Setup is not complete', { needSetup: true });
   };
 
-  app.get('/api/wizard/:step', async (req) => {
+  app.get('/api/wizard/:step', async (req): Promise<WizardOptionsResponse> => {
     ready();
     // Picks are for the device's profile and anyone watching with it.
     const group = requireGroup(req, store);
     const { step } = parse(z.object({ step: z.enum(STEP_ORDER) }), req.params);
     const criteria: Criteria = parse(criteriaSchema, req.query);
-    return optionsFor(store, group, step, criteria);
+    const options = optionsFor(store, group, step, criteria);
+    return step === 'genre' && offersWhichSeen(store, group, options) ? { ...options, whichSeen: true } : options;
   });
 
   app.get('/api/recommendations', async (req) => {
@@ -121,16 +125,20 @@ export const pickRoutes: RouteModule = (app, { store }) => {
   /**
    * Shown, skipped and played picks count for everyone watching; Seen it, Never and Watchlist, and what "How was it?"
    * gets back, for whoever `profileIds` names among them (the device's profile when it's on its own). Every row is
-   * saved at the same moment, so ranking for the group counts a shared one once.
+   * saved at the same moment, so ranking for the group counts a shared one once. `longAgo` is for a Seen it from
+   * "Which have you seen?", which doesn't say when.
    */
   app.post('/api/feedback', async (req): Promise<FeedbackResponse> => {
     const group = requireGroup(req, store);
     const body = parse(
-      z.object({
-        movieId: z.number().int(),
-        kind: z.enum(FEEDBACK_KINDS),
-        profileIds: z.array(z.number().int()).max(20).optional(),
-      }),
+      z
+        .object({
+          movieId: z.number().int(),
+          kind: z.enum(FEEDBACK_KINDS),
+          profileIds: z.array(z.number().int()).max(20).optional(),
+          longAgo: z.boolean().optional(),
+        })
+        .refine((b) => !b.longAgo || b.kind === 'seen', 'longAgo is for "seen"'),
       req.body,
     );
     const movie = store.movie(body.movieId);
@@ -141,7 +149,7 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     const at = Date.now();
     // Played on one account, so the others get it marked watched once that account shows it (together.ts).
     if (body.kind === 'accepted' && group.length > 1) startedTogether(store, movie.id, targets.map((r) => r.id), at);
-    const { ids, server } = await saveFeedback(store, targets, movie, body.kind, req.log, at);
+    const { ids, server } = await saveFeedback(store, targets, movie, body.kind, req.log, at, { longAgo: body.longAgo });
     return { id: ids[0]!, ids, ...(server && { server }) };
   });
 
@@ -193,6 +201,20 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     );
     store.setRuledOut(profile.id, genre, ruledOut);
     return genresFor(store, profile);
+  });
+
+  /** The movies this profile may have seen before Curatorr, the best known first, or a title search of the library. */
+  app.get('/api/which-seen', async (req): Promise<WhichSeenMovie[]> => {
+    ready();
+    const profile = requireProfile(req, store);
+    const { q } = parse(z.object({ q: z.string().max(100).optional() }), req.query);
+    return whichSeenFor(store, profile, q);
+  });
+
+  /** Keeps its card off this profile's first question. */
+  app.post('/api/which-seen/close', async (req) => {
+    store.closeWhichSeen(requireProfile(req, store).id);
+    return { ok: true };
   });
 
   /**

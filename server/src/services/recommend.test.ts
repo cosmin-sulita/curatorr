@@ -280,6 +280,18 @@ describe('what they said of a movie ("How was it?")', () => {
     expect(seeds([alex])).toEqual(['Part 2', 'Part 1']);
   });
 
+  it('starts "Something like…" from what they ticked in "Which have you seen?" only after the rest', () => {
+    const { store, one, two, other, alex } = home({ plex: true });
+    store.addFeedback(alex.id, one.id, 'seen', Date.now() - 200 * DAY);
+    for (const m of [two, other]) store.addFeedback(alex.id, m.id, 'seen', Date.now(), true);
+    const seeds = () => likeSeeds(store, [alex]).map((s) => s.title);
+    expect(seeds()).toEqual(['Part 1', 'Other', 'Part 2']);
+    // Plex dated its copy of a tick today.
+    store.db.exec('UPDATE feedback SET plex_synced = 1 WHERE long_ago = 1');
+    store.replaceWatched(alex.id, [{ movieId: two.id, viewedAt: Date.now() }], Date.now());
+    expect(seeds()).toEqual(['Part 1', 'Other', 'Part 2']);
+  });
+
   it('is asked on the first question only, about movies everyone picking may see', () => {
     const { store, one, other, alex } = home();
     const teen = store.profileRow(store.createLocalProfile('Teen', { restriction: 'teen' }))!;

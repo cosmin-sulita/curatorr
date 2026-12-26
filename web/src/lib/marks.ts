@@ -52,6 +52,13 @@ export function markMessage(
   return `Marked ${title} as seen`;
 }
 
+/** Toast the first time a tick in "Which have you seen?" reaches the media server, or doesn't; null when it has no say. */
+export function tickedMessage(result: ServerSyncResult | undefined, server: MediaServer | null) {
+  if (result === 'synced') return `What you tick is marked ${serverCopy(server).watched} in ${serverName(server)} too`;
+  if (result === 'failed') return `Ticked here, but couldn't update ${serverName(server)}`;
+  return null;
+}
+
 /** Toast after an Undo the media server didn't answer: the mark stays, so it can be undone again. */
 export function stillMarkedMessage(kind: Decline, title: string, server: MediaServer | null) {
   const still = kind === 'later' ? 'on your watchlist' : 'marked as seen';
@@ -128,7 +135,12 @@ export interface ProfileList {
   lede: (server: MediaServer | null, watchAgain: boolean) => string;
   /** How a movie gets on the list, for an empty one. */
   hint: (server: MediaServer | null) => string;
+  /** Where to add movies to it. */
+  addAt?: string;
 }
+
+/** "Which have you seen?", which adds to the Seen it list. */
+export const WHICH_SEEN = '/settings/seen/add';
 
 export type MarkListId = 'watchlist' | 'seen' | 'never';
 
@@ -166,9 +178,10 @@ export const MARK_LISTS: MarkList[] = [
     Icon: Eye,
     lede: (_server, watchAgain) =>
       watchAgain
-        ? 'Movies you marked as seen. They can come up to watch again ten months later. Restore one to see it in picks now.'
+        ? 'Movies you marked as seen. Ones from a pick can come up to watch again after ten months, ones you add here at any time. Restore one to see it in your usual picks.'
         : 'Movies you marked as seen. Restore one to see it in picks again.',
-    hint: () => "Tap Seen it on a pick you've watched",
+    hint: () => "Tick the movies you've already seen",
+    addAt: WHICH_SEEN,
     action: 'Restore',
     ActionIcon: RotateCcw,
   },

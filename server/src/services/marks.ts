@@ -25,8 +25,9 @@ export function overall(results: ServerSyncResult[]): ServerSyncResult {
 /**
  * Saves `kind` for each of `rows`, together and at one moment, so ranking for a group counts a shared row once. What
  * "How was it?" gets back takes the place of what they said of the movie before. Seen it and Watchlist then go to each
- * one's media server account, remembering where Curatorr changed it so Undo changes it back. Answers the rows' ids, in
- * the order of `rows`, and what the media server did, for the kinds it hears of.
+ * one's media server account, remembering where Curatorr changed it so Undo changes it back. `longAgo` is for a Seen it
+ * from "Which have you seen?". Answers the rows' ids, in the order of `rows`, and what the media server did, for the
+ * kinds it hears of.
  */
 export async function saveFeedback(
   store: Store,
@@ -35,9 +36,10 @@ export async function saveFeedback(
   kind: FeedbackKind,
   log: FastifyBaseLogger,
   at = Date.now(),
+  { longAgo = false } = {},
 ): Promise<{ ids: number[]; server?: ServerSyncResult }> {
   const save = (row: ProfileRow) =>
-    isReply(kind) ? store.saveReply(row.id, movie.id, kind, at) : store.addFeedback(row.id, movie.id, kind, at);
+    isReply(kind) ? store.saveReply(row.id, movie.id, kind, at) : store.addFeedback(row.id, movie.id, kind, at, longAgo);
   const ids = transaction(store.db, () => rows.map(save));
   if (!isServerMark(kind)) return { ids };
   const results = await Promise.all(
@@ -54,13 +56,14 @@ export async function saveFeedback(
  * Undoes one row of `row`'s feedback. A shown, skipped or played pick just goes, and so does what they said of a movie,
  * so "How was it?" may ask again. A mark goes with the others of its kind made for the movie that evening, or with `all`
  * of them (Restore, in Settings): a movie to watch again can be marked Seen it a second time, and undoing that leaves
- * it seen as it was. The media server is changed back only where those marks changed it: answers what it did then. When
- * that failed the marks stay, since the server still has it, and so does the way to undo it later.
+ * it seen as it was, also when it was ticked in "Which have you seen?" that same evening. The media server is changed
+ * back only where those marks changed it: answers what it did then. When that failed the marks stay, since the server
+ * still has it, and so does the way to undo it later.
  */
 export async function undoFeedback(
   store: Store,
   row: ProfileRow,
-  entry: { id: number; movieId: number; kind: FeedbackKind; createdAt: number },
+  entry: { id: number; movieId: number; kind: FeedbackKind; createdAt: number; longAgo: boolean },
   log: FastifyBaseLogger,
   { all = false } = {},
 ): Promise<ServerSyncResult | undefined> {
@@ -69,11 +72,11 @@ export async function undoFeedback(
     return undefined;
   }
   const { movieId, kind } = entry;
-  const since = all ? 0 : dayStart(entry.createdAt);
+  const which = all ? {} : { since: dayStart(entry.createdAt), longAgo: entry.longAgo };
   const movie = store.movie(movieId);
-  const changed = movie && isServerMark(kind) && store.serverSynced(row.id, movieId, kind, since);
+  const changed = movie && isServerMark(kind) && store.serverSynced(row.id, movieId, kind, which);
   const result = changed ? await revertMark(store, row, movie, kind, log) : 'skipped';
-  if (result !== 'failed') store.deleteMarks(row.id, movieId, kind, since);
+  if (result !== 'failed') store.deleteMarks(row.id, movieId, kind, which);
   return result;
 }
 

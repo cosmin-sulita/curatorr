@@ -23,6 +23,7 @@ import {
   type SettingsResponse,
   type UndoResponse,
   type WatchlistRemoval,
+  type WhichSeenMovie,
   type WhyResponse,
   type WizardOptionsResponse,
   type WizardStep,
@@ -166,6 +167,7 @@ export const keys = {
   hidden: ['hidden'],
   genres: ['genres'],
   why: ['why'],
+  whichSeen: ['which-seen'],
 } as const;
 
 /**
@@ -314,13 +316,15 @@ export function useLikeSeeds(q: string, enabled = true) {
 /**
  * `keepalive` lets the request finish while the page is being left (e.g. opening the media server).
  * Watching together, `profileIds` says who Seen it, Never or Watchlist is for, and who said how a movie was; the rest
- * is for everyone. `ids` are the rows saved, one per person.
+ * is for everyone. `longAgo` is for a Seen it that doesn't say when. `ids` are the rows saved, one per person.
  */
-export function sendFeedback(movieId: number, kind: FeedbackKind, opts: { keepalive?: boolean; profileIds?: number[] } = {}) {
-  return api<FeedbackResponse>('/api/feedback', {
-    json: opts.profileIds ? { movieId, kind, profileIds: opts.profileIds } : { movieId, kind },
-    keepalive: opts.keepalive,
-  });
+export function sendFeedback(
+  movieId: number,
+  kind: FeedbackKind,
+  { keepalive, ...opts }: { keepalive?: boolean; profileIds?: number[]; longAgo?: boolean } = {},
+) {
+  // What's left out, or undefined, isn't sent.
+  return api<FeedbackResponse>('/api/feedback', { json: { movieId, kind, ...opts }, keepalive });
 }
 
 export function undoFeedback(id: number) {
@@ -386,6 +390,24 @@ export function useWhySearch(q: string) {
 export function useWhy(movieId: number) {
   return useQuery({ queryKey: [...keys.why, movieId], queryFn: () => api<WhyResponse>(`/api/why/${movieId}`) });
 }
+
+/**
+ * The movies to tick in "Which have you seen?", or those matching `q`. The list stays as it was while the page is open,
+ * so nothing moves under the finger, and the next visit starts from the movies that are left.
+ */
+export function useWhichSeen(q: string, enabled = true) {
+  return useQuery({
+    queryKey: [...keys.whichSeen, q],
+    queryFn: () => api<WhichSeenMovie[]>(withQuery('/api/which-seen', { q })),
+    staleTime: Infinity,
+    gcTime: 0,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** Keeps the card for "Which have you seen?" off the profile's first question. */
+export const closeWhichSeen = () => api<{ ok: true }>('/api/which-seen/close', { method: 'POST', json: {} });
 
 /** Everything below depends on who is watching. */
 function newViewers(qc: QueryClient) {

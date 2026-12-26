@@ -6,6 +6,8 @@ import { PLEX_HOSTS } from '../integrations/plex.ts';
 import type { RadarrMovie } from '../integrations/radarr.ts';
 import type { Store } from '../store.ts';
 import { syncServerState } from './mediaServer.ts';
+import { pickingFor } from './recommend.ts';
+import { whichSeenFor } from './whichSeen.ts';
 import { cookieOf, listen, silentLog, tempApp } from '../testing.ts';
 
 const RADARR_KEY = 'radarr-key';
@@ -145,8 +147,8 @@ describe('two-way Plex sync over the API', () => {
     }[])
       .filter((h) => h.kind === 'later')
       .map((h) => ({ movieId: h.movie.id, id: h.id }));
-  const mark = async (who: string, movieId: number, kind: string) =>
-    (await app.inject({ method: 'POST', url: '/api/feedback', headers: { cookie: cookies[who]! }, payload: { movieId, kind } })).json() as {
+  const mark = async (who: string, movieId: number, kind: string, extra = {}) =>
+    (await app.inject({ method: 'POST', url: '/api/feedback', headers: { cookie: cookies[who]! }, payload: { movieId, kind, ...extra } })).json() as {
       id: number;
       server?: string;
     };
@@ -203,6 +205,26 @@ describe('two-way Plex sync over the API', () => {
     expect((await restore('Member', (await mark('Member', 2, 'seen')).id)).server).toBe('synced');
     expect(calls.map((c) => c.action)).toEqual(['scrobble', 'unscrobble']);
     expect(store.feedback(profileId('Member')).filter((e) => e.kind === 'seen')).toEqual([]);
+  });
+
+  it('marks a movie ticked in "Which have you seen?" watched too, and still takes it as seen long ago after a sync', async () => {
+    const row = store.profileRow(profileId('Member'))!;
+    const seenLongAgo = () => pickingFor(store, [row], Date.now()).picking.opts.again!.map((m) => m.id);
+    const ticked = await mark('Member', 2, 'seen', { longAgo: true });
+    expect(ticked.server).toBe('synced');
+    expect(calls).toEqual([{ action: 'scrobble', key: '102', token: MEMBER }]);
+    expect(seenLongAgo()).toEqual([2]);
+    // As the next sync reads it back.
+    store.replaceWatched(row.id, [{ movieId: 2, viewedAt: Date.now() }], Date.now());
+    expect(seenLongAgo()).toEqual([2]);
+    expect((await picks('Member')).picks.map((p) => p.movie.id)).not.toContain(2);
+    // So it's still a tick on the page, where unticking takes both back.
+    expect(whichSeenFor(store, row, 'heat')).toMatchObject([{ id: 2, mark: ticked.id, watched: false }]);
+    expect((await restore('Member', ticked.id)).server).toBe('synced');
+    expect(calls[1]).toEqual({ action: 'unscrobble', key: '102', token: MEMBER });
+    expect(whichSeenFor(store, row, 'heat')).toMatchObject([{ id: 2, mark: null, watched: false }]);
+    // The owner did watch Heat, in Plex.
+    expect(whichSeenFor(store, store.profileRow(profileId('Owner'))!, 'heat')).toMatchObject([{ mark: null, watched: true }]);
   });
 
   it("keeps a mark Plex couldn't take back, so Undo works once it answers again", async () => {

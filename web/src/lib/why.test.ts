@@ -66,7 +66,7 @@ describe('what keeps a movie out, in words', () => {
     ]);
     expect(say({ reasons: [seen([by({ at })], { on: 'christmas' })] })).toMatchObject({
       verdict: 'Only on Christmas',
-      lines: [{}, { text: "After ten months it's back on Christmas, but not in the usual picks." }],
+      lines: [{}, { text: "It can come up on Christmas, but not in the usual picks." }],
     });
   });
 

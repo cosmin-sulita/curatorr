@@ -62,6 +62,21 @@ describe('marks, without a media server', () => {
     expect(store.feedbackEntryOf([a.id], first!)).toBeUndefined();
   });
 
+  it('undoes a "Seen it" without unticking the movie in "Which have you seen?" the same evening, and the other way', async () => {
+    const tick = async () => (await saveFeedback(store, [a], up, 'seen', silentLog, Date.now(), { longAgo: true })).ids[0]!;
+    const mark = async () => (await saveFeedback(store, [a], up, 'seen', silentLog)).ids[0]!;
+    const left = () => store.feedback(a.id).map((e) => Boolean(e.longAgo));
+    await tick();
+    await undo(await mark());
+    expect(left()).toEqual([true]);
+    await mark();
+    await undo(await tick());
+    expect(left()).toEqual([false]);
+    // Unticking takes back everything that says they've seen it.
+    await undo(await tick(), { all: true });
+    expect(left()).toEqual([]);
+  });
+
   it('keeps one answer to "How was it?" for each person, the last, with the date of the first', async () => {
     const reply = async (kind: FeedbackKind, at: number) =>
       (await saveFeedback(store, [a], up, kind, silentLog, at)).ids[0]!;

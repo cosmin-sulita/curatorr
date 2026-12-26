@@ -49,6 +49,7 @@ describe('compressed answers', () => {
       '/api/wizard/theme?genre=Drama',
       '/api/recommendations?like=3',
       '/api/like?q=heat',
+      '/api/which-seen',
       '/api/hidden',
     ];
     for (const url of picking) {

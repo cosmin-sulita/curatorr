@@ -29,6 +29,7 @@ export function movieMaker(defaults: MovieFields = {}) {
       keywords: [],
       themes: {},
       moods: {},
+      votes: null,
       posterUrl: `poster-${id}`,
       fanartUrl: `fanart-${id}`,
       trailerId: null,

@@ -154,6 +154,7 @@ export function fromRadarr(r: RadarrMovie, stored?: StoredMovie): StoredMovie {
       tmdb: rating(r.ratings?.tmdb),
       metacritic: rating(r.ratings?.metacritic),
     },
+    votes: r.ratings?.imdb?.votes || null,
     posterUrl: tmdbSized(poster?.remoteUrl, 'w500') ?? posterProxy,
     fanartUrl: tmdbSized(fanart?.remoteUrl, 'w1280') ?? fanartProxy,
     posterPath: poster?.url ?? null,

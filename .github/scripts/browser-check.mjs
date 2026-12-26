@@ -1,6 +1,6 @@
 // Uses a running demo in a real browser, on a phone's screen: from "Who's watching?" to "How was it?", a pick, Not
-// tonight, Undo, Something like this, Back, and without a connection. Fails on anything the browser complains about
-// too, such as the Content-Security-Policy.
+// tonight, Undo, Something like this, Back, "Which have you seen?", and without a connection. Fails on anything the
+// browser complains about too, such as the Content-Security-Policy.
 //   node .github/scripts/browser-check.mjs http://localhost:7979
 // It takes the Chrome that's installed; BROWSER=msedge takes Edge instead.
 import assert from 'node:assert/strict';
@@ -96,6 +96,22 @@ try {
     await settle();
     await page.goBack();
     await page.waitForURL(/\/ask\//);
+    await title.waitFor();
+  });
+
+  await step('ticks a movie Alex has seen, which Settings then lists', async () => {
+    const seenIt = (says) => page.getByRole('link', { name: new RegExp(`^Seen it.*${says}`) });
+    const question = page.url();
+    await page.goto(`${at}/settings`);
+    await settle();
+    await seenIt('Tick the movies').tap();
+    await titleIs('Which have you seen?');
+    await page.locator('li button').first().waitFor();
+    await settle();
+    await page.locator('li button').first().tap();
+    await tap('Done, 1 ticked');
+    await seenIt('1 movie').waitFor();
+    await page.goto(question);
     await title.waitFor();
   });
 

@@ -1,4 +1,4 @@
-import { isRested } from '@curatorr/shared';
+import { isRested, lastSeen } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Store } from '../store.ts';
 import { saveFeedback } from './marks.ts';
@@ -52,10 +52,10 @@ export async function settleTogether(store: Store, log: FastifyBaseLogger, now =
 
     const marked: string[] = [];
     for (const m of members) {
-      const marks = store.feedback(m.id).filter((e) => e.kind === 'seen' && e.movieId === movie.id);
-      const lastSeen = Math.max(watchedAt(m.id) ?? 0, ...marks.map((e) => e.createdAt));
+      const past = { profileId: m.id, watched: store.watchHistory(m.id), feedback: store.feedback(m.id) };
+      const seenAt = lastSeen(past, store.mediaServer()).get(movie.id);
       // While watched movies may come up anyway, a mark would take it out of the picks of someone who had watched it.
-      if (lastSeen && (!isRested(lastSeen, now) || store.get('app').includeWatched)) continue;
+      if (seenAt && (!isRested(seenAt, now) || store.get('app').includeWatched)) continue;
       await saveFeedback(store, [m], movie, 'seen', log, now);
       marked.push(m.name);
     }

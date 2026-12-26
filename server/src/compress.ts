@@ -10,10 +10,10 @@ const MIN_BYTES = 1024;
 
 /**
  * The answers the app loads while picking, often several ahead of a tap: the questions, the picks, "Something like…"
- * and the profile's lists. They hold no secrets, so compressing them can't leak one (BREACH). Settings, setup and the
+ * "Which have you seen?" and the profile's lists. They hold no secrets, so compressing them can't leak one (BREACH). Settings, setup and the
  * sign-ins never are.
  */
-export const compressible = (url: string) => /^\/api\/(wizard\/\w+|recommendations|like|hidden)(\?|$)/.test(url);
+export const compressible = (url: string) => /^\/api\/(wizard\/\w+|recommendations|like|which-seen|hidden)(\?|$)/.test(url);
 
 /** Compresses the picking answers for browsers that accept it: brotli (offered over HTTPS), else gzip. */
 export function compressAnswers(app: FastifyInstance) {

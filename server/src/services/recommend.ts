@@ -14,6 +14,7 @@ import {
   rankSimilar,
   sagaState,
   seenBefore,
+  seenEchoes,
   surpriseOrder,
   tasteEvents,
   tasteProfile,
@@ -420,15 +421,16 @@ export async function similarFor(store: Store, rows: ProfileRow[], likedId: numb
  * Movies to start "Something like…" from: without a query, what the profile (or anyone watching
  * together) watched on the media server, marked "Seen it" or said how it was, most recent first, without those that
  * weren't for one of them, or are of a genre one of them ruled out; with one, matching titles in the library, watched
- * first. Only movies everyone may see.
+ * first. What they ticked in "Which have you seen?" has no date, so it comes last. Only movies everyone may see.
  */
 export function likeSeeds(store: Store, rows: ProfileRow[], q = ''): LikeSeed[] {
   const { group, picking: { ctx } } = pickingFor(store, rows, Date.now());
   const watchedAt = new Map<number, number>();
   const latest = (id: number, at: number) => watchedAt.set(id, Math.max(watchedAt.get(id) ?? 0, at));
   for (const d of group) {
-    for (const w of d.watched) latest(w.movieId, w.viewedAt ?? 0);
-    for (const e of d.feedback) if (e.kind === 'seen') latest(e.movieId, e.createdAt);
+    const ticked = seenEchoes(d.feedback.filter((e) => e.longAgo));
+    for (const w of d.watched) latest(w.movieId, ticked(w) ? 0 : (w.viewedAt ?? 0));
+    for (const e of d.feedback) if (e.kind === 'seen') latest(e.movieId, e.longAgo ? 0 : e.createdAt);
   }
   const verdicts = group.flatMap((d) => d.feedback.filter((e) => isVerdict(e.kind)));
   for (const e of verdicts) if (!watchedAt.has(e.movieId)) latest(e.movieId, e.createdAt);

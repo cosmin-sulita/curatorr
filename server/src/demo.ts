@@ -174,6 +174,7 @@ function demoMovies(now = Date.now()): StoredMovie[] {
       keywords,
       ...tagMovie({ genres, keywords, overview, runtime }),
       ratings: { rt, imdb, tmdb: Math.round((imdb - 0.3) * 10) / 10, metacritic: null },
+      votes: null,
       posterUrl: `/api/demo/art/${id}/poster.svg`,
       fanartUrl: `/api/demo/art/${id}/fanart.svg`,
       posterPath: null,

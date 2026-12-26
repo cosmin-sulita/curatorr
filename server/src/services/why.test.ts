@@ -145,6 +145,13 @@ describe('what keeps a movie out', () => {
     expect(why(heat, alex, sam, nora).place).not.toBeNull();
   });
 
+  it('says a movie ticked in "Which have you seen?" can come up on Watch again now', () => {
+    const films = ['Heat', 'Up', 'Coco'].map((title) => movie({ title }));
+    const { store, alex, why } = household([...films, movie({ title: 'Elf' })]);
+    for (const m of films) store.addFeedback(alex.id, m.id, 'seen', NOW - DAY, true);
+    expect(why(films[0]!, alex).reasons).toMatchObject([{ kind: 'seen', all: true, from: null, on: 'again' }]);
+  });
+
   it('tells a watch from a mark, and from the server\'s copy of one', () => {
     const [heat, up, coco] = [movie({ title: 'Heat' }), movie({ title: 'Up' }), movie({ title: 'Coco' })];
     const { store, alex, mark, why } = household([heat, up, coco]);
