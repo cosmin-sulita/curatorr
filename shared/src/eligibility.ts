@@ -34,7 +34,7 @@ export function excludedIds(ctx: Pick<ProfileContext, 'watched' | 'feedback' | '
 }
 
 /** Whether the profile's parental restrictions allow the movie. */
-function certAllowed(m: Movie, allowedCerts: Set<string> | null) {
+export function certAllowed(m: Pick<Movie, 'certification'>, allowedCerts: Set<string> | null) {
   return !allowedCerts || (Boolean(m.certification) && allowedCerts.has(m.certification!.toUpperCase()));
 }
 

@@ -1,6 +1,7 @@
 import { isRested, lastSeen } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Store } from '../store.ts';
+import { watchedAlong } from './diary.ts';
 import { saveFeedback } from './marks.ts';
 import { syncServerState } from './mediaServer.ts';
 
@@ -40,18 +41,19 @@ export async function settleTogether(store: Store, log: FastifyBaseLogger, now =
     const members = pending.profileIds.flatMap((id) => store.profileRow(id) ?? []);
     const watchedAt = (profileId: number) => store.watchHistory(profileId).find((w) => w.movieId === pending.movieId)?.viewedAt;
     // Not a watch from before, nor from another evening, after Curatorr was off for a while.
-    const together = members.some((m) => {
-      const after = (watchedAt(m.id) ?? 0) - pending.startedAt;
+    const together = members.map((m) => watchedAt(m.id) ?? 0).find((at) => {
+      const after = at - pending.startedAt;
       return after >= 0 && after <= SETTLE_WINDOW_MS;
     });
     const gone = !movie || members.length < 2;
-    if (gone || !together) {
+    if (gone || together == null) {
       if (gone || now - pending.startedAt > SETTLE_WINDOW_MS) store.closeTogether(pending.id, now);
       continue;
     }
 
     const marked: string[] = [];
     for (const m of members) {
+      watchedAlong(store, m.id, movie, together);
       const past = { profileId: m.id, watched: store.watchHistory(m.id), feedback: store.feedback(m.id) };
       const seenAt = lastSeen(past, store.mediaServer()).get(movie.id);
       // While watched movies may come up anyway, a mark would take it out of the picks of someone who had watched it.

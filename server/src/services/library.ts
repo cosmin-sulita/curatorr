@@ -4,6 +4,7 @@ import { UpstreamError } from '../http.ts';
 import { assignSagas, fromRadarr, RadarrClient } from '../integrations/radarr.ts';
 import { JellyfinClient } from '../integrations/jellyfin.ts';
 import type { StoredMovie, Store } from '../store.ts';
+import { keepDiaries } from './diary.ts';
 import { JELLYFIN_SIGNED_OUT, signedOut } from './jellyfin.ts';
 import { findByIds, indexByIds } from './matching.ts';
 import { refreshProfiles, syncEveryone } from './mediaServer.ts';
@@ -109,6 +110,8 @@ export class LibrarySync {
       }
 
       const listed = raw.map((m) => ({ id: m.id, tmdbId: m.tmdbId ?? null }));
+      // While the movies that leave now are still known.
+      keepDiaries(this.store);
       this.store.replaceMovies(movies, startedAt, listed);
       this.store.set('sync', { at: startedAt, movies: movies.length, matched, error: null });
       this.failed.times = 0;

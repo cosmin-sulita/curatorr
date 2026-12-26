@@ -23,6 +23,7 @@ import {
   type WhyResponse,
   type WizardOptionsResponse,
   type WrongReason,
+  type YearReviewResponse,
 } from '@curatorr/shared';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -44,6 +45,7 @@ import {
 import { startedTogether } from '../services/together.ts';
 import { offersWhichSeen, whichSeenFor } from '../services/whichSeen.ts';
 import { whyFor, whySearch } from '../services/why.ts';
+import { offersYearReview, yearReviewFor } from '../services/yearReview.ts';
 import { isAdmin, requireGroup, requireProfile } from '../session.ts';
 import type { ProfileRow, StoredMovie, Store } from '../store.ts';
 
@@ -108,6 +110,8 @@ const passedSchema = z.object({
     .transform((ids) => ids.split(',').map(Number)),
 });
 
+const yearSchema = z.coerce.number().int().min(1900).max(2999);
+
 export const pickRoutes: RouteModule = (app, { store }) => {
   const ready = () => {
     if (!store.get('setupComplete')) throw new HttpError(409, 'Setup is not complete', { needSetup: true });
@@ -120,7 +124,9 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     const { step } = parse(z.object({ step: z.enum(STEP_ORDER) }), req.params);
     const criteria: Criteria = parse(criteriaSchema, req.query);
     const options = optionsFor(store, group, step, criteria);
-    return step === 'genre' && offersWhichSeen(store, group, options) ? { ...options, whichSeen: true } : options;
+    if (step !== 'genre') return options;
+    const yearReview = offersYearReview(store, group);
+    return { ...options, ...(offersWhichSeen(store, group, options) && { whichSeen: true }), ...(yearReview && { yearReview }) };
   });
 
   app.get('/api/recommendations', async (req) => {
@@ -241,6 +247,22 @@ export const pickRoutes: RouteModule = (app, { store }) => {
   /** Keeps its card off this profile's first question. */
   app.post('/api/which-seen/close', async (req) => {
     store.closeWhichSeen(requireProfile(req, store).id);
+    return { ok: true };
+  });
+
+  /** What the device's profile watched in a year, or in the latest one there's enough of. */
+  app.get('/api/year-review', async (req): Promise<YearReviewResponse> => {
+    ready();
+    const profile = requireProfile(req, store);
+    const { year } = parse(z.object({ year: yearSchema.optional() }), req.query);
+    return yearReviewFor(store, profile, year);
+  });
+
+  /** They opened a year's review, or closed its card, which then stays off this profile's first question. */
+  app.post('/api/year-review/seen', async (req) => {
+    const profile = requireProfile(req, store);
+    const { year } = parse(z.object({ year: yearSchema }), req.body);
+    store.setYearSeen(profile.id, year);
     return { ok: true };
   });
 

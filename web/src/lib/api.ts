@@ -29,6 +29,7 @@ import {
   type WizardOptionsResponse,
   type WizardStep,
   type WrongReason,
+  type YearReviewResponse,
 } from '@curatorr/shared';
 import { PICTURE, sized, warmImages } from './pictures';
 import { readStored, writeStored } from './storage';
@@ -171,13 +172,15 @@ export const keys = {
   why: ['why'],
   whichSeen: ['which-seen'],
   wrong: ['wrong'],
+  yearReview: ['year-review'],
 } as const;
 
 /**
  * What the profile picks from, besides the picks themselves: the questions, "Something like…"'s seeds, its lists, the
- * genres it ruled out, why a movie isn't offered, and what else there is once they say what's wrong with the picks.
+ * genres it ruled out, why a movie isn't offered, and what else there is once they say what's wrong with the picks. And
+ * its year in review, which what it says of a movie changes too.
  */
-const QUESTION_KEYS = [keys.wizard, keys.like, keys.hidden, keys.genres, keys.why, keys.wrong];
+const QUESTION_KEYS = [keys.wizard, keys.like, keys.hidden, keys.genres, keys.why, keys.wrong, keys.yearReview];
 
 /**
  * After a mark (Seen it, Never, Watchlist) or its Undo, or on a new evening: the questions' counts, "Something like…"'s
@@ -424,6 +427,26 @@ export function useWhichSeen(q: string, enabled = true) {
 
 /** Keeps the card for "Which have you seen?" off the profile's first question. */
 export const closeWhichSeen = () => api<{ ok: true }>('/api/which-seen/close', { method: 'POST', json: {} });
+
+/** What the profile watched in `year`, or in the latest year there's a review of. */
+export function useYearReview(year?: number) {
+  const qc = useQueryClient();
+  const latest = [...keys.yearReview, 'latest'];
+  return useQuery({
+    queryKey: year ? [...keys.yearReview, year] : latest,
+    queryFn: () => api<YearReviewResponse>(withQuery('/api/year-review', { year })),
+    staleTime: FRESH_QUESTIONS,
+    // Settings has the latest year already, so it opens at once from there.
+    placeholderData: () => {
+      const there = qc.getQueryData<YearReviewResponse>(latest);
+      return year && there?.review?.year === year ? there : undefined;
+    },
+  });
+}
+
+/** Keeps the card for this year's review off the profile's first question. */
+export const sawYearReview = (year: number) =>
+  api<{ ok: true }>('/api/year-review/seen', { method: 'POST', json: { year } });
 
 /** Everything below depends on who is watching. */
 function newViewers(qc: QueryClient) {

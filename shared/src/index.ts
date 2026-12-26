@@ -10,4 +10,5 @@ export * from './howWasIt.ts';
 export * from './again.ts';
 export * from './why.ts';
 export * from './wrong.ts';
+export * from './yearReview.ts';
 export * from './text.ts';

@@ -116,11 +116,22 @@ describe('marking a movie watched for everyone who watched it together', () => {
     expect(asked()).toEqual([[alex, 'The Matrix']]);
   });
 
+  it("writes it in everyone's diary, also of who saw it lately and gets no mark", async () => {
+    const { store, alex, sam, startedAt, seenBy } = pickedTogether();
+    store.addFeedback(sam, 1, 'seen', startedAt - 60 * 24 * HOUR);
+    viewedAt = { 'alex-token': plexSeconds(startedAt + 2 * HOUR) };
+    await settleTogether(store, silentLog);
+    expect(seenBy(sam)).toHaveLength(1);
+    const watched = [[603, plexSeconds(startedAt + 2 * HOUR)]];
+    for (const id of [alex, sam]) expect(store.diaryDates(id).map((e) => [e.tmdbId, plexSeconds(e.at)])).toEqual(watched);
+  });
+
   it("doesn't count a watch from before the pick", async () => {
     const { store, sam, startedAt, seenBy } = pickedTogether();
     viewedAt = { 'alex-token': plexSeconds(startedAt - 24 * HOUR) };
     await settleTogether(store, silentLog);
     expect(seenBy(sam)).toEqual([]);
+    expect(store.diary(sam)).toEqual([]);
     expect(store.pendingTogether()).toHaveLength(1);
   });
 

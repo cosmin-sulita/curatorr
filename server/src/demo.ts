@@ -1,4 +1,5 @@
 import { genreById, tagMovie } from '@curatorr/shared';
+import { diaryMovie } from './services/diary.ts';
 import type { StoredMovie, Store } from './store.ts';
 
 /**
@@ -132,6 +133,48 @@ const SAGAS: Record<string, [number, string, number, number]> = {
   'Avengers: Endgame': [86311, 'The Avengers', 4, 4],
 };
 
+/**
+ * Watched and deleted from Radarr since, so they're only in the diary behind the year in review. Numbered from
+ * `FIRST_GONE`, with room for more movies in the library.
+ */
+const GONE: Fixture[] = [
+  ['Ratatouille', 2007, ['Animation', 'Comedy', 'Family'], 111, 'G', 96, 8.1, ['cooking', 'paris, france', 'rat', 'heartwarming', 'friendship'], 'A rat with a gift for cooking teams up with a kitchen boy in Paris.'],
+  ['Sicario', 2015, ['Action', 'Crime', 'Thriller'], 121, 'R', 92, 7.6, ['drug cartel', 'fbi', 'tense', 'dark', 'suspenseful'], 'An FBI agent joins a shadowy task force fighting a cartel across the border.'],
+  ['The Truman Show', 1998, ['Comedy', 'Drama'], 103, 'PG', 94, 8.2, ['satire', 'reality tv', 'escape', 'thought-provoking'], 'A man finds out that his whole life is a television show.'],
+  ['Casino Royale', 2006, ['Action', 'Adventure', 'Thriller'], 144, 'PG-13', 94, 8.0, ['spy', 'poker', 'secret agent', 'suspenseful', 'intense'], 'On his first mission, James Bond plays a banker to terrorists for everything he has.'],
+  ['Paddington', 2014, ['Comedy', 'Family', 'Adventure'], 95, 'PG', 97, 7.3, ['bear', 'london, england', 'heartwarming', 'playful'], 'A young bear from Peru looks for a home in London.'],
+  ['Heat', 1995, ['Crime', 'Drama', 'Action'], 170, 'R', 88, 8.3, ['heist', 'detective', 'bank robbery', 'tense', 'intense'], 'A detective and a master thief find how much alike they are.'],
+  ['Moonrise Kingdom', 2012, ['Comedy', 'Drama', 'Romance'], 94, 'PG-13', 93, 7.8, ['first love', 'summer camp', 'island', 'whimsical', 'coming of age'], 'Two twelve-year-olds run away together, and a whole island goes looking for them.'],
+  ['Zodiac', 2007, ['Crime', 'Mystery', 'Thriller'], 157, 'R', 90, 7.7, ['serial killer', 'journalist', 'investigation', 'suspenseful', 'dark'], 'A cartoonist cannot let go of the killer who writes to the newspapers.'],
+  ['The Incredibles', 2004, ['Animation', 'Action', 'Family'], 115, 'PG', 97, 8.0, ['superhero', 'family', 'secret identity', 'playful'], 'A family of retired superheroes is called back to work.'],
+  ['About Time', 2013, ['Romance', 'Drama', 'Comedy'], 123, 'R', 70, 7.8, ['time travel', 'father son relationship', 'heartwarming', 'love'], 'A young man who can travel in time uses it to get the ordinary days right.'],
+  ['Minority Report', 2002, ['Science Fiction', 'Action', 'Thriller'], 145, 'PG-13', 90, 7.6, ['future', 'dystopia', 'police', 'chase', 'suspenseful'], 'A policeman who arrests murderers before they kill is next on the list.'],
+  ['Apollo 13', 1995, ['Drama', 'History', 'Adventure'], 140, 'PG', 96, 7.7, ['astronaut', 'nasa', 'based on true story', 'survival', 'tense'], 'Three astronauts and everyone on the ground try to get a broken ship home.'],
+  ['No Country for Old Men', 2007, ['Crime', 'Thriller', 'Drama'], 122, 'R', 93, 8.2, ['hitman', 'texas', 'drug money', 'violence', 'dark', 'bleak'], 'A hunter takes a case of money, and a killer who never gives up comes after it.'],
+  ['Klaus', 2019, ['Animation', 'Family', 'Comedy'], 96, 'PG', 95, 8.2, ['christmas', 'postman', 'friendship', 'heartwarming'], 'A lazy postman and a lonely toymaker bring Christmas to a town that only fights.'],
+];
+const FIRST_GONE = 901;
+
+/** When Alex watched them, in days before the server started, and who watched along. */
+const GONE_WATCHED: [title: string, daysAgo: number[], along?: string[]][] = [
+  ['Ratatouille', [33, 171], ['Sam', 'Kids']],
+  ['Sicario', [41]],
+  ['The Truman Show', [55], ['Sam', 'Kids']],
+  ['Casino Royale', [68]],
+  ['Paddington', [76], ['Sam', 'Kids']],
+  ['Heat', [97]],
+  ['Moonrise Kingdom', [118], ['Sam']],
+  ['Zodiac', [139]],
+  ['The Incredibles', [153], ['Kids']],
+  ['About Time', [196], ['Sam']],
+  ['Minority Report', [223]],
+  ['Apollo 13', [251], ['Sam', 'Kids']],
+  ['No Country for Old Men', [288]],
+  ['Klaus', [366], ['Sam', 'Kids']],
+];
+/** Those Alex said they loved. */
+const GONE_LOVED = ['Ratatouille', 'Heat', 'About Time'];
+
 const demoId = (title: string) => FIXTURES.findIndex((f) => f[0] === title) + 1;
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -153,10 +196,10 @@ const DEMO_REQUESTS: [profile: string, title: string][] = [
 /** The requests were made this many days before the server started, which is when Radarr added them. */
 const REQUESTED_DAYS_AGO = 30;
 
-function demoMovies(now = Date.now()): StoredMovie[] {
+function demoMovies(now = Date.now(), fixtures = FIXTURES, firstId = 1): StoredMovie[] {
   const daysAgo = (days: number | undefined) => (days != null ? new Date(now - days * DAY).toISOString() : null);
-  return FIXTURES.map(([title, year, genres, runtime, cert, rt, imdb, keywords, overview], i) => {
-    const id = i + 1;
+  return fixtures.map(([title, year, genres, runtime, cert, rt, imdb, keywords, overview], i) => {
+    const id = firstId + i;
     const saga = SAGAS[title];
     const arrivedDaysAgo = ARRIVED_DAYS_AGO[title];
     // A movie requested before its release was in Radarr weeks before its file arrived.
@@ -222,6 +265,7 @@ export function seedDemo(store: Store) {
       titles.forEach((t, i) => store.addFeedback(profileId, demoId(t), 'later', now - (i + 3) * DAY));
     save(alex, ['The Grand Budapest Hotel', 'Parasite', 'Whiplash', 'Spirited Away']);
     save(sam, ['Parasite', 'Gladiator', 'Hidden Figures']);
+    seedYear(store, alex, now);
   }
   // What each profile asked for in Seerr. Rebuilt every start, so older demo databases get them too.
   const profileIds = new Map(store.profileRows({ includeHidden: true }).map((p) => [p.name, p.id]));
@@ -233,6 +277,25 @@ export function seedDemo(store: Store) {
   );
   store.set('setupComplete', true);
   store.set('sync', { at: now, movies: FIXTURES.length, matched: 0, error: null });
+}
+
+/** A year of movies for the year in review, most of them no longer in the library. */
+function seedYear(store: Store, alex: number, now: number) {
+  const library = store.movies();
+  const gone = demoMovies(now, GONE, FIRST_GONE);
+  const byTitle = new Map(gone.map((m) => [m.title, m]));
+  const profiles = store.profileRows();
+  for (const { id } of profiles) store.startDiary(id, now - 2 * 365 * DAY);
+  for (const [title, days, along = []] of GONE_WATCHED) {
+    const m = byTitle.get(title)!;
+    for (const { id } of profiles.filter((p) => p.id === alex || along.includes(p.name))) {
+      for (const d of days) store.addToDiary(id, { tmdbId: m.tmdbId!, at: now - d * DAY, movie: diaryMovie(m) }, false);
+    }
+  }
+  // What was said of a movie stays when it leaves the library, so these are in it for a moment.
+  store.replaceMovies([...library, ...gone], now);
+  for (const title of GONE_LOVED) store.addFeedback(alex, byTitle.get(title)!.id, 'loved', now - 30 * DAY);
+  store.replaceMovies(library, now);
 }
 
 // ---------------------------------------------------------------------------
@@ -257,7 +320,7 @@ function wrap(text: string, max: number): string[] {
 }
 
 export function demoArt(id: number, kind: 'poster' | 'fanart'): string | null {
-  const fixture = FIXTURES[id - 1];
+  const fixture = FIXTURES[id - 1] ?? GONE[id - FIRST_GONE];
   if (!fixture) return null;
   const [title, year, genres] = fixture;
   const c1 = genreById.get(genres[0]!)?.color ?? '#4f46e5';

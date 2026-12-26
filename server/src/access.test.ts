@@ -47,6 +47,8 @@ const PROFILE_ROUTES: [Method, string][] = [
   ['GET', '/api/why/1'],
   ['GET', '/api/which-seen'],
   ['POST', '/api/which-seen/close'],
+  ['GET', '/api/year-review'],
+  ['POST', '/api/year-review/seen'],
   ['GET', '/api/image/1/poster'],
 ];
 

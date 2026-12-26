@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { HttpError, UpstreamError } from '../http.ts';
 import { JellyfinClient, jellyfinRestriction, type JellyfinUser } from '../integrations/jellyfin.ts';
 import type { ProfileRow, StoredMovie, Store } from '../store.ts';
+import { keepDiary } from './diary.ts';
 import { copiesOf, indexByIds } from './matching.ts';
 import type { ServerMark, ServerSyncResult } from './mediaServer.ts';
 
@@ -65,13 +66,17 @@ async function readState(
     const index = indexByIds(items);
     const watched: { movieId: number; viewedAt: number | null }[] = [];
     const watchlist: number[] = [];
+    const unwatched: number[] = [];
     for (const movie of store.movies()) {
       const copies = copiesOf(index, movie);
       const played = copies.filter((c) => c.played);
       if (played.length) watched.push({ movieId: movie.id, viewedAt: Math.max(...played.map((c) => c.lastPlayedAt ?? 0)) || null });
+      // Started again, a movie loses its mark until it's finished again, but it has the date.
+      else if (copies.length && !copies.some((c) => c.lastPlayedAt)) unwatched.push(movie.id);
       if (copies.some((c) => c.favorite)) watchlist.push(movie.id);
     }
     store.replaceServerState(row.id, { watched, watchlist, available: items }, Date.now());
+    keepDiary(store, row, { unwatched });
     log.info(
       { profile: row.name, watched: watched.length, watchlist: watchlist.length, movies: items.length },
       'Jellyfin state synced',

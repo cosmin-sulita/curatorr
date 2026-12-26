@@ -18,6 +18,7 @@ import {
 } from './lib/api';
 import { useLocation } from './lib/router';
 import { isStep } from './lib/wizard';
+import { yearFrom } from './lib/year';
 import { GenresScreen } from './screens/Genres';
 import { LikeScreen } from './screens/Like';
 import { isMarkList, VERDICT_LIST, WHICH_SEEN } from './lib/marks';
@@ -30,6 +31,7 @@ import { VerdictsScreen } from './screens/Verdicts';
 import { WhichSeenScreen } from './screens/WhichSeen';
 import { WhyMovieScreen, WhyScreen } from './screens/Why';
 import { WizardScreen } from './screens/Wizard';
+import { YearReviewScreen } from './screens/YearReview';
 
 export function App() {
   const { path, search } = useLocation();
@@ -77,10 +79,10 @@ export function App() {
     );
   }
 
-  const { screen, bare } = screenFor(path, search, status.data);
+  const { screen, bare, covered } = screenFor(path, search, status.data);
   return (
     <>
-      <Frame bare={bare}>
+      <Frame bare={bare} covered={covered}>
         {/* The proxy's sign-in ran out with the app open: what's on screen stays, but nothing else will load. */}
         {proxied && (
           <div role="alert" className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-safe-4 pb-4 sm:px-safe-6">
@@ -205,14 +207,20 @@ function useOpening(path: string, status: AppStatus | undefined) {
   return waiting;
 }
 
-/** The screen for this address, and whether the top bar leaves out Settings and the profile. */
-function screenFor(path: string, search: URLSearchParams, s: AppStatus): { screen: ReactNode; bare?: boolean } {
+/** The screen for this address, and whether the top bar leaves out Settings and the profile, or is out of sight. */
+function screenFor(
+  path: string,
+  search: URLSearchParams,
+  s: AppStatus,
+): { screen: ReactNode; bare?: boolean; covered?: boolean } {
   if (!s.setupComplete) return { screen: <SetupScreen />, bare: true };
   if (path === '/settings') return { screen: <SettingsScreen /> };
   if (!s.profile || path === '/profiles') return { screen: <ProfilesScreen />, bare: true };
   // Each set of picks gets a screen of its own, so "Something like this" from a pick's poster starts afresh.
   if (path === '/pick') return { screen: <PickScreen key={search.toString()} search={search} /> };
   if (path === '/like') return { screen: <LikeScreen search={search} /> };
+  const year = yearFrom(path);
+  if (year) return { screen: <YearReviewScreen key={year} year={year} />, covered: true };
   // The profile's lists, opened from Settings.
   const list = /^\/settings\/([a-z]+)$/.exec(path)?.[1];
   if (isMarkList(list)) return { screen: <MarksScreen list={list} /> };

@@ -16,8 +16,9 @@ import {
   type WhyResponse,
   type WizardOptionsResponse,
   type WrongReason,
+  type YearReviewResponse,
 } from '@curatorr/shared';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from './app.ts';
 import { config } from './config.ts';
 import { cookieOf, cookiesOf, tempApp } from './testing.ts';
@@ -619,6 +620,68 @@ describe("a profile's parental limits in its marks and lists (demo data)", () =>
     const res = await app.inject({ method: 'DELETE', url: `/api/watchlist/${alien}`, headers: { cookie: cookies.Kids! } });
     expect(res.statusCode).toBe(404);
     expect(ctx.store.watchlistIds(ids.Kids!).has(alien)).toBe(true);
+  });
+});
+
+describe('the year in review (demo data)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** The demo on a pretend evening, with Alex picked, or Alex and Sam together. */
+  const demoOn = async (evening: string, together = false) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(evening) });
+    const { app, close } = await tempApp('test');
+    const ids = Object.fromEntries((await app.inject('/api/profiles')).json<Profile[]>().map((p) => [p.name, p.id]));
+    const picked = await app.inject(
+      together
+        ? { method: 'POST', url: '/api/profiles/together', payload: { ids: [ids.Alex, ids.Sam] } }
+        : { method: 'POST', url: `/api/profiles/${ids.Alex}/select` },
+    );
+    expect(picked.statusCode).toBe(200);
+    const headers = { cookie: cookiesOf(picked) };
+    return {
+      close,
+      get: (url: string) => app.inject({ url, headers }),
+      seen: (year: unknown) => app.inject({ method: 'POST', url: '/api/year-review/seen', headers, payload: { year } }),
+      offered: async (step = 'genre') =>
+        (await app.inject({ url: `/api/wizard/${step}`, headers })).json<WizardOptionsResponse>().yearReview,
+    };
+  };
+
+  it('is offered on the first question around New Year, until it was opened or closed', async () => {
+    const alex = await demoOn('2026-12-28T20:00:00');
+    expect(await alex.offered()).toBe(2026);
+    expect(await alex.offered('theme')).toBeUndefined();
+    expect((await alex.seen(2026)).json()).toEqual({ ok: true });
+    expect(await alex.offered()).toBeUndefined();
+    // Opening an earlier year afterwards doesn't bring it back.
+    await alex.seen(2025);
+    expect(await alex.offered()).toBeUndefined();
+    expect((await alex.seen('soon')).statusCode).toBe(400);
+    await alex.close();
+  });
+
+  it('waits for the end of the year, and for someone picking alone', async () => {
+    const early = await demoOn('2026-12-20T20:00:00');
+    expect(await early.offered()).toBeUndefined();
+    await early.close();
+    const group = await demoOn('2026-12-28T20:00:00', true);
+    expect(await group.offered()).toBeUndefined();
+    await group.close();
+  });
+
+  it("tells the profile's own year, the latest unless it's asked for another", async () => {
+    const alex = await demoOn('2026-12-28T20:00:00');
+    const { years, review } = (await alex.get('/api/year-review')).json<YearReviewResponse>();
+    expect(years.map((y) => y.year)).toEqual([2026, 2025]);
+    expect(review).toMatchObject({ year: 2026, soFar: true, movies: years[0]!.movies });
+    expect(review!.months.flatMap((m) => m.movies).length).toBeGreaterThanOrEqual(review!.movies);
+    expect(review!.together.map((t) => t.profile.name)).toEqual(['Sam', 'Kids']);
+    expect(review!.loved.length).toBeGreaterThan(0);
+
+    expect((await alex.get('/api/year-review?year=2025')).json()).toMatchObject({ review: { year: 2025, soFar: false } });
+    expect((await alex.get('/api/year-review?year=2020')).json()).toEqual({ years, review: null });
+    expect((await alex.get('/api/year-review?year=soon')).statusCode).toBe(400);
+    await alex.close();
   });
 });
 

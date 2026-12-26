@@ -52,13 +52,14 @@ const radarrMovies: RadarrMovie[] = [
 // What each Plex user sees in the movie library: same items, different watch state.
 // The Matrix carries its slug in the listing; Heat only in its full metadata; Alien
 // (legacy agent) has none at all.
+const memberMatrix = { viewCount: 1, lastViewedAt: 1_700_000_000 };
 const plexItems = (token: string | undefined) => [
   {
     ratingKey: '101',
     title: 'The Matrix',
     slug: 'the-matrix',
-    viewCount: token === MEMBER_TOKEN ? 1 : 0,
-    lastViewedAt: 1_700_000_000,
+    ...memberMatrix,
+    ...(token !== MEMBER_TOKEN && { viewCount: 0 }),
     Guid: [{ id: 'imdb://tt0133093' }, { id: 'tmdb://603' }],
   },
   { ratingKey: '102', title: 'Heat', viewCount: token === OWNER_TOKEN ? 3 : 0, Guid: [{ id: 'tmdb://949' }] },
@@ -178,6 +179,7 @@ describe('library sync against fake Radarr and Plex servers', () => {
     store.set('setupComplete', true);
     metadataLookups.length = 0;
     inRadarr = radarrMovies;
+    Object.assign(memberMatrix, { viewCount: 1, lastViewedAt: 1_700_000_000 });
   });
 
   afterEach(() => closeStore());
@@ -288,6 +290,33 @@ describe('library sync against fake Radarr and Plex servers', () => {
 
     expect([...store.watchedIds(owner.id)]).toEqual([2]);
     expect([...store.watchedIds(member.id)]).toEqual([1]);
+  });
+
+  it('keeps a diary from each read, without a movie marked unwatched again', async () => {
+    await sync();
+    const id = store.createLocalProfile('Member');
+    store.setProfileTokens(id, MEMBER_TOKEN, MEMBER_TOKEN);
+    const lately = Math.floor(Date.now() / 1000) - 3600;
+    const diary = async () => {
+      await syncServerState(store, store.profileRow(id)!, silentLog, { force: true });
+      return store.diary(id).map((e) => [e.movie.title, e.at / 1000]);
+    };
+    expect(await diary()).toEqual([['The Matrix', 1_700_000_000]]);
+    memberMatrix.lastViewedAt = lately;
+    expect(await diary()).toEqual([['The Matrix', 1_700_000_000], ['The Matrix', lately]]);
+    memberMatrix.viewCount = 0;
+    expect(await diary()).toEqual([['The Matrix', 1_700_000_000]]);
+  });
+
+  it('writes down a movie started without a media server before it leaves the library', async () => {
+    store.update('plex', { adminToken: null, serverUrl: null });
+    await sync();
+    const id = store.createLocalProfile('Alex');
+    store.addFeedback(id, 2, 'accepted', Date.now() - 24 * 60 * 60 * 1000);
+    inRadarr = radarrMovies.filter((m) => m.title !== 'Heat');
+    await sync();
+    expect(store.movie(2)).toBeUndefined();
+    expect(store.diary(id).map((e) => e.movie.title)).toEqual(['Heat']);
   });
 
   it('reads a member’s history from the libraries shared with them', async () => {
