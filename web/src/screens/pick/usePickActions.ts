@@ -45,6 +45,9 @@ export function usePickActions({
   const acted = useRef(-Infinity);
   const doubleTap = () => justArrived() || performance.now() - acted.current < DOUBLE_TAP_MS;
 
+  // The movies passed on here, by id, minus the ones undone: what "What's wrong with these?" goes by.
+  const [passed, setPassed] = useState<number[]>([]);
+
   // `target`: a pick from "Other good picks", marked from its poster's menu; otherwise the pick on screen.
   const decline = (kind: Decline, profileIds?: number[], target?: Pick) => {
     const pick = target ?? queue.current;
@@ -56,8 +59,18 @@ export function usePickActions({
     acted.current = performance.now();
     const who = profileIds?.flatMap((id) => people.find((p) => p.id === id)?.name ?? []);
     vibrate();
+    const take = () => {
+      const back = queue.take(pick);
+      if (kind !== 'skipped') return back;
+      const others = (ids: number[]) => ids.filter((id) => id !== pick.movie.id);
+      setPassed((ids) => [...others(ids), pick.movie.id]);
+      return () => {
+        back();
+        setPassed(others);
+      };
+    };
     // Undo puts it back where it was.
-    let putBack = queue.take(pick);
+    let putBack = take();
     // A skip only demotes the movie; the other marks change what the questions can offer
     // (and Seen it adds to "Something like…"'s recently watched), and so does undoing them.
     const refresh = () => {
@@ -73,7 +86,7 @@ export function usePickActions({
           if (!left.length) return;
           const why = error ? errorMessage(error) : stillMarkedMessage(kind, pick.movie.title, server);
           const some = left.length < ids.length;
-          if (!some) putBack = queue.take(pick);
+          if (!some) putBack = take();
           toast({ message: some ? `Undone, but not for everyone. ${why}` : why, action: undo(left) });
         });
       },
@@ -191,5 +204,5 @@ export function usePickActions({
     if (link.fallback) fallBackIfStillHere(link.fallback);
   };
 
-  return { people, decline, unwatchlist, watch, watching, toggleWatching };
+  return { people, passed, decline, unwatchlist, watch, watching, toggleWatching };
 }

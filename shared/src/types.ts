@@ -183,8 +183,24 @@ export interface WhyResponse {
   answers: WhyAnswer[];
 }
 
+/** What was wrong with the picks before ("What's wrong with these?"), which the next ones leave out (see wrong.ts). */
+export interface PickLimits {
+  /** Too long: no longer than this answer to the time question. */
+  under?: string | null;
+  /** Too heavy. */
+  heavy?: 'no' | null;
+  /** Too old: nothing from before this year. */
+  from?: number | null;
+}
+
+/** Something that was wrong with the picks, and what saying so sets. */
+export interface WrongReason {
+  id: 'long' | 'heavy' | 'old';
+  limits: PickLimits;
+}
+
 /** Answers collected by the wizard. `null`/undefined means "any". */
-export interface Criteria {
+export interface Criteria extends PickLimits {
   genre?: string | null;
   theme?: string | null;
   mood?: string | null;

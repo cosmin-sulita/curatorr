@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SURPRISE_URL, answersBefore, criteriaFrom, isStep, nextUrl } from './criteria';
+import { SURPRISE_URL, answersBefore, criteriaFrom, isStep, limitLabels, limitedUrl, nextUrl, wrongCopy } from './criteria';
 import { withQuery } from './url';
 
 describe('answers in the address', () => {
@@ -10,6 +10,9 @@ describe('answers in the address', () => {
       mood: 'light',
       time: null,
       shelf: null,
+      under: null,
+      heavy: null,
+      from: null,
     });
   });
 
@@ -42,5 +45,33 @@ describe('answers in the address', () => {
   it('leaves empty values out of an address', () => {
     expect(withQuery('/like', { q: '', id: null, page: '2' })).toBe('/like?page=2');
     expect(withQuery('/pick', {})).toBe('/pick');
+  });
+});
+
+describe("what was wrong with the picks, in the address", () => {
+  it('adds up, on top of the answers, a shortcut or a movie', () => {
+    const first = limitedUrl(new URLSearchParams('genre=Drama&theme=any'), { under: 'standard' });
+    expect(first).toBe('/pick?genre=Drama&theme=any&under=standard');
+    const next = (limits: object) => limitedUrl(new URL(first, 'http://x').searchParams, limits);
+    expect(next({ from: 2000 })).toBe('/pick?genre=Drama&theme=any&under=standard&from=2000');
+    // A stricter length takes the place of the one before.
+    expect(next({ under: 'quick' })).toBe('/pick?genre=Drama&theme=any&under=quick');
+    expect(limitedUrl(new URLSearchParams('like=12'), { heavy: 'no' })).toBe('/pick?like=12&heavy=no');
+  });
+
+  it('is read back, and forgotten by the questions', () => {
+    const criteria = criteriaFrom(new URLSearchParams('genre=Drama&under=quick&heavy=no&from=2010'));
+    expect(criteria).toMatchObject({ under: 'quick', heavy: 'no', from: 2010 });
+    expect(answersBefore('time', criteria)).toEqual({ genre: 'Drama', theme: null, mood: null });
+    expect(criteriaFrom(new URLSearchParams('heavy=yes&from=long+ago'))).toMatchObject({ heavy: null, from: null });
+  });
+
+  it('is said over the pick, and under each reason', () => {
+    expect(limitLabels({ under: 'standard', heavy: 'no', from: 2000 })).toEqual(['up to 2h15', 'nothing heavy', 'from 2000 on']);
+    expect(limitLabels({ under: null, heavy: null, from: null })).toEqual([]);
+    expect(limitLabels({ under: 'nope' })).toEqual([]);
+    expect(wrongCopy({ id: 'long', limits: { under: 'quick' } })).toEqual({ label: 'Too long', effect: 'Under 1h45' });
+    expect(wrongCopy({ id: 'heavy', limits: { heavy: 'no' } })).toEqual({ label: 'Too heavy', effect: 'Nothing dark or sad' });
+    expect(wrongCopy({ id: 'old', limits: { from: 2000 } })).toEqual({ label: 'Too old', effect: 'From 2000 on' });
   });
 });

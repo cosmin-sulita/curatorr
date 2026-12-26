@@ -1,6 +1,16 @@
 import { JUST_ARRIVED, WATCHLIST, WATCH_AGAIN, shelfById, type Pick } from '@curatorr/shared';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
-import { Ban, BookmarkCheck, BookmarkMinus, BookmarkPlus, Clapperboard, Eye, Heart, SkipForward } from 'lucide-react';
+import {
+  Ban,
+  BookmarkCheck,
+  BookmarkMinus,
+  BookmarkPlus,
+  Clapperboard,
+  Eye,
+  Heart,
+  SkipForward,
+  ThumbsDown,
+} from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotionConfig, type PanInfo } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ForWhom, type ForWhomKind } from '../components/ForWhom';
@@ -8,6 +18,7 @@ import { PosterMenu, type MenuAction } from '../components/PosterMenu';
 import { PosterShuffle } from '../components/PosterShuffle';
 import { CenteredState, Shell } from '../components/Shell';
 import { useToast } from '../components/Toast';
+import { WhatsWrong } from '../components/WhatsWrong';
 import { Button, Img, Notice, Spinner, warmImages } from '../components/ui';
 import {
   errorMessage,
@@ -16,6 +27,7 @@ import {
   sendFeedback,
   useRecommendations,
   useStatus,
+  useWrongReasons,
   wizardQuery,
 } from '../lib/api';
 import { serverName, watchLink } from '../lib/format';
@@ -23,7 +35,7 @@ import { useLongPress } from '../lib/longPress';
 import { readStored, writeStored } from '../lib/storage';
 import { withQuery } from '../lib/router';
 import { clearSurprise, surprisePending } from '../lib/surprise';
-import { criteriaFrom, tapped, useAdvance } from '../lib/wizard';
+import { criteriaFrom, limitLabels, limitedUrl, tapped, useAdvance } from '../lib/wizard';
 import { Backdrop } from './pick/Backdrop';
 import { NoPicks } from './pick/NoPicks';
 import { OtherPicks } from './pick/OtherPicks';
@@ -59,6 +71,8 @@ const likeKey = (p: Pick) => `like:${p.movie.id}`;
 /** The quiet links under the pick's plot. */
 const LINK = 'press-dim inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted transition hover:text-fg';
 
+const WHATS_WRONG = "What's wrong with these?";
+
 export function PickScreen({ search }: { search: URLSearchParams }) {
   const criteria = criteriaFrom(search);
   // "Something like…": picks resemble this movie instead of matching answers.
@@ -72,7 +86,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
   const { current, rest } = queue;
   // Watching together: Seen it, Watchlist and Never first ask who they're for, and so does taking a movie off.
   const [asking, setAsking] = useState<{ kind: ForWhomKind; pick: Pick } | null>(null);
-  const { people, decline, unwatchlist, watch, watching, toggleWatching } = usePickActions({
+  const { people, passed, decline, unwatchlist, watch, watching, toggleWatching } = usePickActions({
     queue,
     status,
     ask: (kind, pick) => setAsking({ kind, pick }),
@@ -82,6 +96,10 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
   const chosen = useRef<MenuAction | null>(null);
   const hold = useLongPress();
   const { go, going, warm } = useAdvance();
+  // After a few passes: too long, too heavy or too old, for other picks without it.
+  const wrong = useWrongReasons(criteria, like, passed);
+  const [telling, setTelling] = useState(false);
+  const limits = limitLabels(criteria);
   const toast = useToast();
   const shown = useRef(new Set<number>());
   const [swiped, setSwiped] = useState(hasSwiped);
@@ -175,19 +193,39 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
     );
   }
 
+  const wrongSheet = (
+    <AnimatePresence>
+      {telling && wrong.length > 0 && (
+        <WhatsWrong
+          reasons={wrong}
+          going={going}
+          onPress={(r) => warm(limitedUrl(search, r.limits))}
+          onChoose={(r) => go(r.id, limitedUrl(search, r.limits))}
+          onClose={() => setTelling(false)}
+        />
+      )}
+    </AnimatePresence>
+  );
+
   if (!current) {
     return (
-      <NoPicks
-        hadPicks={Boolean(data?.picks.length)}
-        like={Boolean(like)}
-        likeTitle={data?.like?.title}
-        shortcut={Boolean(shelf)}
-        // Skips only demote a movie, so a fresh list brings them back, or the next best ones.
-        lookAgain={() =>
-          refetch().then((r) => (r.isError ? toast({ message: errorMessage(r.error) }) : queue.reset(r.data?.picks ?? [])))
-        }
-        looking={isFetching}
-      />
+      <>
+        <NoPicks
+          hadPicks={Boolean(data?.picks.length)}
+          like={Boolean(like)}
+          likeTitle={data?.like?.title}
+          shortcut={Boolean(shelf)}
+          limited={limits.length > 0}
+          // Skips only demote a movie, so a fresh list brings them back, or the next best ones.
+          lookAgain={() =>
+            refetch().then((r) => (r.isError ? toast({ message: errorMessage(r.error) }) : queue.reset(r.data?.picks ?? [])))
+          }
+          looking={isFetching}
+        >
+          {wrong.length > 0 && <Button onClick={() => setTelling(true)}>{WHATS_WRONG}</Button>}
+        </NoPicks>
+        {wrongSheet}
+      </>
     );
   }
 
@@ -289,15 +327,33 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
             </motion.div>
           </AnimatePresence>
 
-          <div className="min-w-0">
+          <div className="relative min-w-0">
             <PickDetails
               pick={current}
               heading={heading}
+              limits={limits}
+              besideWrong={wrong.length > 0}
               showEndTime={status?.showEndTime ?? false}
               startedAt={startedAt}
               shuffling={shuffling}
               libraryTotal={libraryTotal}
             />
+            {/* Not part of the details, which are new with each pick: it keeps keyboard focus. Its touch area is taller
+                than the heading's line, into the space around it. */}
+            {wrong.length > 0 && (
+              <button
+                onClick={() => setTelling(true)}
+                className="press-dim absolute -top-3 right-0 flex h-11 items-center md:hidden"
+              >
+                <motion.span
+                  className="rounded-full bg-white/8 px-3 py-1 text-[13px] font-medium text-fg ring-1 ring-line"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                >
+                  {WHATS_WRONG}
+                </motion.span>
+              </button>
+            )}
             {!shuffling && (
               <>
                 <DesktopActions watch={watchButton} actions={actions} />
@@ -315,6 +371,11 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
                   >
                     {liking === 'slow' ? <Spinner className="size-4" /> : <Heart className="size-4" />} Something like this
                   </button>
+                  {wrong.length > 0 && (
+                    <button onClick={() => setTelling(true)} className={`${LINK} max-md:hidden`}>
+                      <ThumbsDown className="size-4" /> {WHATS_WRONG}
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -352,6 +413,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
           />
         )}
       </AnimatePresence>
+      {wrongSheet}
       {/* The chosen action runs once the menu has gone. */}
       <AnimatePresence
         onExitComplete={() => {

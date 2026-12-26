@@ -5,6 +5,7 @@ import {
   dayStart,
   eligibleMovies,
   excludedIds,
+  fitsLimits,
   isRuledOut,
   isSurprise,
   isVerdict,
@@ -21,6 +22,7 @@ import {
   toAsk,
   wantedIds,
   wizardOptions,
+  wrongReasons,
   type Criteria,
   type FeedbackEvent,
   type GenreChoice,
@@ -29,6 +31,7 @@ import {
   type MediaServer,
   type Movie,
   type MovieDTO,
+  type PickLimits,
   type ProfileContext,
   type RankOptions,
   type RankedMovie,
@@ -37,6 +40,7 @@ import {
   type WantedBy,
   type WizardOptionsResponse,
   type WizardStep,
+  type WrongReason,
   fold,
 } from '@curatorr/shared';
 import { HttpError } from '../http.ts';
@@ -408,13 +412,51 @@ export async function recommendFor(store: Store, rows: ProfileRow[], criteria: C
   return toResponse(store, group, isSurprise(criteria) ? surpriseOrder(ranked, opts) : ranked);
 }
 
-/** "Something like…": the eligible movies that share the most with one the profile loved. */
-export async function similarFor(store: Store, rows: ProfileRow[], likedId: number): Promise<RecommendationsResponse> {
-  const { group, picking: { ctx, eligible, opts } } = pickingFor(store, rows, Date.now());
-  const liked = store.movie(likedId);
+/** The movie "Something like…" starts from: one everyone picking may see. */
+function likedBy({ ctx }: Picking, store: Store, id: number): StoredMovie {
+  const liked = store.movie(id);
   if (!liked || !allowedFor(liked, ctx)) throw new HttpError(404, 'Movie not found');
-  const ranked = rankSimilar(eligible, liked, store.movies(), ctx.feedback, opts);
+  return liked;
+}
+
+const rankLike = (store: Store, { ctx, eligible, opts }: Picking, liked: StoredMovie, limits: PickLimits) =>
+  rankSimilar(eligible.filter((m) => fitsLimits(m, limits)), liked, store.movies(), ctx.feedback, opts);
+
+/** "Something like…": the eligible movies that share the most with one the profile loved. */
+export async function similarFor(
+  store: Store,
+  rows: ProfileRow[],
+  likedId: number,
+  limits: PickLimits = {},
+): Promise<RecommendationsResponse> {
+  const { group, picking } = pickingFor(store, rows, Date.now());
+  const liked = likedBy(picking, store, likedId);
+  const ranked = rankLike(store, picking, liked, limits);
   return { ...(await toResponse(store, group, ranked)), like: { id: liked.id, title: liked.title } };
+}
+
+/**
+ * "What's wrong with these?": what they may say of the picks for these answers, or like that movie, after passing on the
+ * ones in `passedIds`. Each reason leaves enough picks they haven't passed on tonight, also counting a pass that is
+ * still being saved.
+ */
+export function wrongFor(
+  store: Store,
+  rows: ProfileRow[],
+  c: Criteria,
+  { likedId, passedIds }: { likedId?: number; passedIds: number[] },
+): WrongReason[] {
+  const { picking } = pickingFor(store, rows, Date.now());
+  const { ctx, eligible, opts } = picking;
+  const liked = likedId ? likedBy(picking, store, likedId) : null;
+  const ids = new Set(passedIds);
+  // Only movies they may be offered: Watch again and a season also offer ones they have seen.
+  const passed = [...new Set([...eligible, ...(opts.again ?? [])])].filter((m) => ids.has(m.id));
+  return wrongReasons(passed, c, (limits) => {
+    const next = { ...c, ...limits };
+    const ranked = liked ? rankLike(store, picking, liked, next) : rankMovies(eligible, next, ctx.feedback, opts);
+    return ranked.filter((r) => !r.passed && !ids.has(r.movie.id)).length;
+  });
 }
 
 /**
