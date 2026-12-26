@@ -272,12 +272,23 @@ export interface WatchlistRemoval {
 }
 
 /**
- * GET /api/hidden: a movie on one of the profile's lists. `id` is its mark's, for Restore. A movie that's only on the
+ * A movie on the profile's Watchlist, Seen it or Never. `id` is its mark's, for Restore. A movie that's only on the
  * media server's watchlist has no mark, so no `id`; its `createdAt` is when Curatorr first saw it there, if it knows.
  */
-export type HiddenMovie =
+export type MarkedMovie =
   | { id: number; kind: MarkKind; createdAt: number; movie: ListedMovie }
   | { id: null; kind: 'later'; createdAt: number | null; movie: ListedMovie };
+
+/** What the profile said when asked "How was it?" about a movie, and when it first did. */
+export interface AnsweredMovie {
+  id: number;
+  kind: VerdictKind;
+  createdAt: number;
+  movie: ListedMovie;
+}
+
+/** GET /api/hidden: a movie on one of the profile's lists. */
+export type HiddenMovie = MarkedMovie | AnsweredMovie;
 
 /** GET /api/profiles. `locked`: the profile has a PIN this device hasn't entered yet. */
 export interface ProfileChoice extends Profile {

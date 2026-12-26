@@ -1,13 +1,15 @@
-import type { Pick, Profile } from '@curatorr/shared';
+import { MARK_KINDS, VERDICT_KINDS, type Pick, type Profile } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
 import {
   howWas,
   isMarkList,
   markMessage,
+  PROFILE_LISTS,
   putBackAt,
   replyMessage,
   stillMarkedMessage,
   unwatchlistMessage,
+  VERDICT_LIST,
   withWatchlist,
 } from './marks';
 
@@ -125,4 +127,11 @@ describe('a pick taken off watchlists', () => {
 it("knows the profile's lists by their address", () => {
   expect(isMarkList('watchlist')).toBe(true);
   expect(isMarkList('later')).toBe(false);
+  // What they said of movies has a page of its own.
+  expect(isMarkList(VERDICT_LIST.id)).toBe(false);
+});
+
+it('has every mark and answer on one of the lists, and only one', () => {
+  const listed = PROFILE_LISTS.flatMap((l) => l.kinds);
+  expect([...listed].sort()).toEqual([...MARK_KINDS, ...VERDICT_KINDS].sort());
 });

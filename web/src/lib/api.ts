@@ -27,7 +27,7 @@ import {
 import { PICTURE, sized, warmImages } from './pictures';
 import { readStored, writeStored } from './storage';
 
-export type { HiddenMovie, PlexServerOption, ServerLibrary, ServerSyncResult, SettingsResponse } from '@curatorr/shared';
+export type { PlexServerOption, ServerLibrary, ServerSyncResult, SettingsResponse } from '@curatorr/shared';
 import { withQuery } from './url';
 
 export class ApiError extends Error {

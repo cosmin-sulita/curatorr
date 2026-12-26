@@ -171,9 +171,9 @@ export const pickRoutes: RouteModule = (app, { store }) => {
   });
 
   /**
-   * Settings' lists, newest first: movies this profile marked "seen" or "never", and its watchlist. The watchlist is
-   * what it saved with "Watchlist" in Curatorr plus what's on its media server's (the Plex Watchlist, Jellyfin
-   * favourites), as for picks. A movie only the server has on it has no mark, so no `id`.
+   * Settings' lists, newest first: movies this profile marked "seen" or "never", what it said when asked "How was it?",
+   * and its watchlist. The watchlist is what it saved with "Watchlist" in Curatorr plus what's on its media server's
+   * (the Plex Watchlist, Jellyfin favourites), as for picks. A movie only the server has on it has no mark, so no `id`.
    */
   app.get('/api/hidden', async (req): Promise<HiddenMovie[]> => {
     const profile = requireProfile(req, store);

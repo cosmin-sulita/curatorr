@@ -19,12 +19,13 @@ import {
 import { useLocation } from './lib/router';
 import { isStep } from './lib/wizard';
 import { LikeScreen } from './screens/Like';
-import { isMarkList } from './lib/marks';
+import { isMarkList, VERDICT_LIST } from './lib/marks';
 import { MarksScreen } from './screens/Marks';
 import { PickScreen } from './screens/Pick';
 import { ProfilesScreen } from './screens/Profiles';
 import { SettingsScreen } from './screens/Settings';
 import { SetupScreen } from './screens/Setup';
+import { VerdictsScreen } from './screens/Verdicts';
 import { WizardScreen } from './screens/Wizard';
 
 export function App() {
@@ -212,6 +213,7 @@ function screenFor(path: string, search: URLSearchParams, s: AppStatus): { scree
   // The profile's lists, opened from Settings.
   const list = /^\/settings\/([a-z]+)$/.exec(path)?.[1];
   if (isMarkList(list)) return { screen: <MarksScreen list={list} /> };
+  if (list === VERDICT_LIST.id) return { screen: <VerdictsScreen /> };
 
   const step = /^\/ask\/([a-z]+)$/.exec(path)?.[1];
   if (isStep(step)) return { screen: <WizardScreen step={step} search={search} /> };

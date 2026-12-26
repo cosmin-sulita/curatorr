@@ -1,24 +1,27 @@
 import type { ListedMovie, VerdictKind } from '@curatorr/shared';
+import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useId } from 'react';
+import { useId, type MouseEventHandler } from 'react';
 import { VERDICTS } from '../lib/marks';
 import { Button, Img, PICTURE, sized } from './ui';
 
-/** A movie with what they can say of it, Loved it, Fine or Not for me, and ✕. */
+/** A movie with what they can say of it, Loved it, Fine or Not for me, and ✕. `chosen` is what they said. */
 export function VerdictCard({
   movie,
   title,
   subtitle,
+  chosen,
   onAnswer,
   onClose,
   closeLabel,
 }: {
   movie: ListedMovie;
   title: string;
-  subtitle: string;
+  subtitle: string | number | null;
+  chosen?: VerdictKind;
   onAnswer: (kind: VerdictKind) => void;
-  onClose: () => void;
+  onClose: MouseEventHandler<HTMLButtonElement>;
   closeLabel: string;
 }) {
   const id = useId();
@@ -55,8 +58,15 @@ export function VerdictCard({
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
         {VERDICTS.map(({ kind, label }) => (
-          // On a narrow phone a label may use the button's padding, but never a second line.
-          <Button key={kind} onClick={() => onAnswer(kind)} className="whitespace-nowrap">
+          // On a narrow phone a label may use the button's padding, but never a second line. So there's no room for an
+          // icon on the chosen one either: a ring that stands out says which it is.
+          <Button
+            key={kind}
+            variant={kind === chosen ? 'selected' : 'secondary'}
+            aria-pressed={chosen && kind === chosen}
+            onClick={() => onAnswer(kind)}
+            className={clsx('whitespace-nowrap', kind === chosen && 'inset-ring inset-ring-indigo-400')}
+          >
             {label}
           </Button>
         ))}

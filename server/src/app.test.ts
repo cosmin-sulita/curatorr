@@ -2,7 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
-import type { AppStatus, LikeSeed, Profile, RecommendationsResponse, WizardOptionsResponse } from '@curatorr/shared';
+import {
+  FEEDBACK_KINDS,
+  type AppStatus,
+  type HiddenMovie,
+  type LikeSeed,
+  type Profile,
+  type RecommendationsResponse,
+  type WizardOptionsResponse,
+} from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
 import { config } from './config.ts';
@@ -189,6 +197,26 @@ describe('API (demo data)', () => {
     await say(movieId, 'dismissed');
     expect((await asked()).map((q) => q.movie.title)).not.toContain(title);
     expect(await tasteChips()).toContain('Because you watched The Dark Knight');
+  });
+
+  it('lists what they said of each movie, to change or take back', async () => {
+    const me = (await get<AppStatus>('/api/status')).body.profile!.id;
+    const movieId = (title: string) => ctx.store.movies().find((m) => m.title === title)!.id;
+    const answers = async () => (await get<HiddenMovie[]>('/api/hidden')).body.map((h) => `${h.kind} ${h.movie.title}`);
+    const say = (title: string, kind: string) =>
+      app.inject({ method: 'POST', url: '/api/feedback', headers: { cookie }, payload: { movieId: movieId(title), kind } });
+
+    ctx.store.saveReply(me, movieId('The Dark Knight'), 'loved', Date.now() - 60_000);
+    ctx.store.saveReply(me, movieId('Inception'), 'loved', Date.now() - 30_000);
+    expect(await answers()).toEqual(['loved Inception', 'loved The Dark Knight']);
+
+    // Another answer keeps its place, and so does one that's taken back and given again.
+    await say('The Dark Knight', 'fine');
+    expect(await answers()).toEqual(['loved Inception', 'fine The Dark Knight']);
+    await say('The Dark Knight', 'dismissed');
+    expect(await answers()).toEqual(['loved Inception']);
+    await say('The Dark Knight', 'fine');
+    expect(await answers()).toEqual(['loved Inception', 'fine The Dark Knight']);
   });
 
   const cookieFor = async (name: string) => {
@@ -387,10 +415,10 @@ describe("a profile's parental limits in its marks and lists (demo data)", () =>
     return (res.json() as { kind: string; movie: { title: string } }[]).map((h) => `${h.kind} ${h.movie.title}`).sort();
   };
 
-  it("won't mark a movie outside the profile's parental limits", async () => {
+  it("won't mark a movie outside the profile's parental limits, or hear how it was", async () => {
     // Kids may see G and PG; The Godfather is R.
     const godfather = movieId('The Godfather');
-    for (const kind of ['shown', 'skipped', 'seen', 'never', 'accepted', 'later']) {
+    for (const kind of FEEDBACK_KINDS) {
       const res = await app.inject({
         method: 'POST',
         url: '/api/feedback',
@@ -415,9 +443,11 @@ describe("a profile's parental limits in its marks and lists (demo data)", () =>
     ctx.store.addFeedback(ids.Kids!, movieId('Finding Nemo'), 'later');
     ctx.store.addFeedback(ids.Kids!, movieId('The Godfather'), 'never');
     ctx.store.addFeedback(ids.Kids!, movieId('Up'), 'seen');
+    ctx.store.saveReply(ids.Kids!, movieId('Up'), 'loved');
+    ctx.store.saveReply(ids.Kids!, movieId('Inception'), 'loved');
     ctx.store.addToWatchlist(ids.Kids!, movieId('Alien'));
     ctx.store.addFeedback(ids.Alex!, movieId('The Godfather'), 'never');
-    expect(await lists('Kids')).toEqual(['later Finding Nemo', 'seen Up']);
+    expect(await lists('Kids')).toEqual(['later Finding Nemo', 'loved Up', 'seen Up']);
     expect(await lists('Alex')).toEqual(['never The Godfather']);
 
     const alien = movieId('Alien');
