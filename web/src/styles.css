@@ -1,5 +1,7 @@
 @import '@fontsource-variable/archivo/wdth.css';
 @import 'tailwindcss';
+/* Notes for coding agents: the words in them aren't class names. */
+@source not '../CLAUDE.md';
 
 @theme {
   --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;

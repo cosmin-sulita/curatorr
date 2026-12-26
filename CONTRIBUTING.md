@@ -20,7 +20,7 @@ The demo library has about 95 movies and three profiles (Alex, Sam and Kids). In
 npm test           # vitest, for shared/, server/ and web's lib/ (not its screens)
 npm run typecheck  # tsc on shared, server, web, web's config files and the tests
 npm run build      # web/dist, then server/dist
-npm run icons      # regenerates the committed icons from web/public/logo.svg and app-icon.svg
+npm run icons      # regenerates the committed icons and iPhone startup images from the SVGs in web/public
 ```
 
 The repo is an npm workspace:
@@ -29,14 +29,20 @@ The repo is an npm workspace:
 - `server/`: the Fastify API, the Radarr, Plex, Jellyfin and Seerr clients, SQLite storage and the library sync.
 - `web/`: the React + Vite + Tailwind PWA.
 
-[CLAUDE.md](CLAUDE.md) maps the code in more detail and records the reasons behind its less obvious decisions. It's written for AI coding agents, but it works for people too.
+Node runs the server's TypeScript as it is, leaving the types out, with no build step in development. So in `server/` and `shared/`:
+
+- relative imports name the `.ts` file (`./clock.ts`);
+- syntax that isn't only types is out: enums, namespaces and `private` or `readonly` constructor parameters. The typecheck refuses it;
+- phones run `shared/` too, so built-ins newer than ES2023 (`Set.prototype.union`, say) can only go in `server/`.
+
+[CLAUDE.md](CLAUDE.md) covers the workflow, the feedback model and the releases in more detail. [shared/CLAUDE.md](shared/CLAUDE.md), [server/CLAUDE.md](server/CLAUDE.md) and [web/CLAUDE.md](web/CLAUDE.md) map the code of each part and record the reasons behind its less obvious decisions. They're written for AI coding agents, but they work for people too.
 
 ## Before you open a pull request
 
-- `npm run typecheck`, `npm test` and `npm run build` pass. CI runs all three for every pull request, builds and starts the Docker image too, and uses the app in it with a browser (`.github/scripts/browser-check.mjs`).
+- `npm run typecheck`, `npm test` and `npm run build` pass. CI runs all three for every pull request, builds and starts the Docker image too, and uses the app in it with a browser. It also runs the tests in New Zealand's time zone: `TZ=Pacific/Auckland npm test`.
 - New behaviour in `shared/` or `server/` comes with tests. When you fix a mis-tagged movie, add it to `shared/src/tagger.fixtures.ts`.
 - Database changes go in a new migration at the end of the list in `server/src/db.ts`. Never edit an old one.
-- UI changes work on a phone (390×844) and on a desktop (1440×900), and touch targets stay at least 44pt. The demo library is the quickest way to check.
+- UI changes work on a phone (390×844) and on a desktop (1440×900), and touch targets stay at least 44pt. The demo library is the quickest way to check. CI's browser check runs against a built demo (`CURATORR_DEMO=1 CONFIG_DIR=<a temporary folder> node server/dist/index.js`) with `node .github/scripts/browser-check.mjs http://localhost:7979`. It takes the Chrome you have installed, or Edge with `BROWSER=msedge`.
 - There's no linter or formatter, so match the surrounding code: 2-space indent, single quotes, lines up to about 120 characters, and sparse comments that explain why.
 - If you change how picks are scored, update "How picks work" in the README as well, since it quotes the numbers.
 
@@ -55,7 +61,7 @@ The demo library's keywords are tidy, and real TMDB keywords aren't. To tune the
 
 Measure a ranking change rather than tuning it by feel: save a run with `npm run eval -- --save run.json` before the change, then compare with `npm run eval -- --compare run.json` after it.
 
-To find where the ranking falls short, `npm run eval -- --parts` shows what each part of the score does: its spread, how well it alone picks out what was watched, and how often it decides the first pick. `npm run eval -- --weights taste=0 --compare run.json` measures a change of weight without touching the code, and `npm run eval -- --watch <title>` replays the evenings a movie was watched, with every part of its questions' top 12. These reports show your profiles' names and what they watched: keep both out of commits and issues.
+To find where the ranking falls short, `npm run eval -- --parts` shows what each part of the score does: its spread, how well it alone picks out what was watched, and how often it decides the first pick. `npm run eval -- --weights taste=0 --compare run.json` measures a change of weight without touching the code, and `npm run eval -- --watch <title>` replays the evenings a movie was watched, with every part of its questions' top 12. `npm run eval -- --like <title>` explains a movie's "Something like…" list: what each pick shares with it. The comments at the top of `server/src/scripts/tags.ts` and `eval.ts` list every option. These reports show your profiles' names and what they watched: keep both out of commits and issues.
 
 ## Releases
 
