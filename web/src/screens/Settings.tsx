@@ -22,6 +22,7 @@ import { useToast } from '../components/Toast';
 import { Title } from '../components/Title';
 import { Avatar, Button, buttonClass, Notice, Spinner, Toggle } from '../components/ui';
 import { WhatsNewDialog } from '../components/WhatsNew';
+import { useAsk } from '../lib/action';
 import {
   afterAccessChange,
   afterLibraryChange,
@@ -354,7 +355,8 @@ const breakable = (url: string) =>
 function RadarrWebhook({ webhook }: { webhook: SettingsResponse['webhook'] }) {
   const { toast, refresh } = useSettingsChanges();
   const field = useRef<HTMLParagraphElement>(null);
-  const [renewing, setRenewing] = useState<'ask' | 'busy' | null>(null);
+  const [renewing, setRenewing] = useState(false);
+  const { asking, setAsking, trigger } = useAsk(renewing);
   const address = `${window.location.origin}/api/radarr/webhook?token=${webhook.token}`;
   const called = lastCall(webhook);
   // Once Radarr has called, the steps are done with: they fold away until asked for. A new address, which has to be
@@ -383,14 +385,15 @@ function RadarrWebhook({ webhook }: { webhook: SettingsResponse['webhook'] }) {
   };
 
   const renew = async () => {
-    setRenewing('busy');
+    setAsking(false);
+    setRenewing(true);
     try {
       await renewWebhook();
       toast({ message: 'Made a new address. Paste it into Radarr again.' });
     } catch (err) {
       toast({ message: errorMessage(err) });
     }
-    setRenewing(null);
+    setRenewing(false);
     refresh();
   };
 
@@ -443,13 +446,13 @@ function RadarrWebhook({ webhook }: { webhook: SettingsResponse['webhook'] }) {
         </p>
       )}
       {/* Keyed, so each row gets buttons of its own instead of the others fading into them. */}
-      {renewing === 'ask' ? (
+      {asking ? (
         <div key="ask" className="mt-4 flex flex-wrap items-center gap-3">
           <p className="w-full text-sm">The current address will stop working.</p>
           <Button variant="danger" onClick={renew}>
             Make a new address
           </Button>
-          <Button variant="ghost" onClick={() => setRenewing(null)} autoFocus>
+          <Button variant="ghost" onClick={() => setAsking(false)} autoFocus>
             Cancel
           </Button>
         </div>
@@ -458,7 +461,7 @@ function RadarrWebhook({ webhook }: { webhook: SettingsResponse['webhook'] }) {
           <Button onClick={copy}>
             <Copy className="size-4" /> Copy address
           </Button>
-          <Button variant="ghost" loading={renewing === 'busy'} onClick={() => setRenewing('ask')}>
+          <Button ref={trigger} variant="ghost" loading={renewing} onClick={() => setAsking(true)}>
             New address
           </Button>
         </div>
@@ -517,7 +520,7 @@ const rowOf = (e: Editing) => (e === 'radarr' || e === 'seerr' ? e : 'server');
  * away from the form's own buttons.
  */
 function DisconnectSeerr({ onConfirm }: { onConfirm: () => void }) {
-  const [asking, setAsking] = useState(false);
+  const { asking, setAsking, trigger } = useAsk();
   // Keyed, so each row gets buttons of its own instead of the others fading into them.
   return asking ? (
     <div key="ask" className="mt-5 flex flex-wrap items-center gap-3">
@@ -531,7 +534,7 @@ function DisconnectSeerr({ onConfirm }: { onConfirm: () => void }) {
     </div>
   ) : (
     <div key="start" className="mt-5">
-      <Button variant="ghost" className="-ml-4" onClick={() => setAsking(true)}>
+      <Button ref={trigger} variant="ghost" className="-ml-4" onClick={() => setAsking(true)}>
         Disconnect Seerr
       </Button>
     </div>
@@ -543,7 +546,7 @@ function DisconnectSeerr({ onConfirm }: { onConfirm: () => void }) {
  * like disconnecting Seerr.
  */
 function SignOutEverywhere({ onConfirm }: { onConfirm: () => void }) {
-  const [asking, setAsking] = useState(false);
+  const { asking, setAsking, trigger } = useAsk();
   return asking ? (
     <div key="ask" className="flex flex-wrap items-center justify-center gap-3 px-4 pb-2 text-center">
       <p className="w-full text-sm">
@@ -564,7 +567,7 @@ function SignOutEverywhere({ onConfirm }: { onConfirm: () => void }) {
       </Button>
     </div>
   ) : (
-    <Button key="start" variant="ghost" className="w-full" onClick={() => setAsking(true)}>
+    <Button key="start" ref={trigger} variant="ghost" className="w-full" onClick={() => setAsking(true)}>
       <MonitorSmartphone className="size-4" /> Sign out all other devices
     </Button>
   );
@@ -713,13 +716,16 @@ function PickSwitch({
   onChange: (on: boolean) => void;
   children: ReactNode;
 }) {
+  const id = useId();
   return (
     <div className="flex items-center justify-between gap-4">
       <span>
         <span className="block font-medium">{label}</span>
-        <span className="block text-sm text-muted">{children}</span>
+        <span id={id} className="block text-sm text-muted">
+          {children}
+        </span>
       </span>
-      <Toggle label={label} checked={checked} onChange={onChange} />
+      <Toggle label={label} checked={checked} onChange={onChange} describedBy={id} />
     </div>
   );
 }

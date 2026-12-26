@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from './api';
 
 /**
@@ -22,4 +22,24 @@ export function useAction() {
     }
   }, []);
   return { busy, error, setError, run };
+}
+
+/**
+ * A button that asks before it does something: the question takes its place while `asking`, and takes focus with it.
+ * Once the question is gone, focus is back on the button (`trigger`), not at the top of the page. `busy`: what it does is
+ * under way, and the button can't take focus yet.
+ */
+export function useAsk(busy = false) {
+  const [asking, setAsking] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asking) asked.current = true;
+    else if (asked.current && !busy) {
+      asked.current = false;
+      // Unless they've moved on to something else meanwhile.
+      if (!document.activeElement || document.activeElement === document.body) trigger.current?.focus({ preventScroll: true });
+    }
+  }, [asking, busy]);
+  return { asking, setAsking, trigger };
 }
