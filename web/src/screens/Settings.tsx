@@ -38,6 +38,7 @@ import { useDeferUpdates } from '../lib/appUpdate';
 import { plural, relativeTime, serverCopy } from '../lib/format';
 import {
   importUsers,
+  missingMovies,
   removeSeerr,
   renewWebhook,
   saveAppSettings,
@@ -616,6 +617,7 @@ function LibrarySection({ data, demo }: { data: SettingsResponse; demo: boolean 
   const { run, updateApp } = useSettingsChanges();
   const { sync } = data;
   const { name, connected } = serverState(data);
+  const missing = connected && missingMovies(sync, name);
   return (
     <Section title="Library">
       <dl className="grid grid-cols-2 gap-4 text-sm">
@@ -630,6 +632,7 @@ function LibrarySection({ data, demo }: { data: SettingsResponse; demo: boolean 
           </div>
         )}
       </dl>
+      {missing && <p className="mt-3 text-sm text-muted">{missing}</p>}
       {sync.error && (
         <div className="mt-4">
           <Notice>The latest sync failed: {sync.error}</Notice>
