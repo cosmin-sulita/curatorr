@@ -62,6 +62,8 @@ export const settingsRoutes: RouteModule = (app, { store, library }) => {
         includeWatched: z.boolean().optional(),
         syncToServer: z.boolean().optional(),
         boostRequests: z.boolean().optional(),
+        watchAgain: z.boolean().optional(),
+        showEndTime: z.boolean().optional(),
         syncIntervalHours: z
           .number()
           .refine((h) => (SYNC_INTERVAL_HOURS as readonly number[]).includes(h), 'Choose one of the intervals offered')

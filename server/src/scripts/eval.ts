@@ -225,6 +225,7 @@ function dataAt(profileId: number, at: number, extraFeedback: FeedbackEvent[] = 
     available: availableFor(profile),
     includeWatched: false,
     boostRequests: true,
+    watchAgain: true,
   };
 }
 

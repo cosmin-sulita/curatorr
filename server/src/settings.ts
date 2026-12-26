@@ -48,6 +48,10 @@ export interface AppSettings {
   syncToServer: boolean;
   /** Unwatched Seerr requests rank higher for whoever made them. */
   boostRequests: boolean;
+  /** Movies someone saw over ten months ago may come back (see shared's again.ts). */
+  watchAgain: boolean;
+  /** A pick says when the movie would be over. */
+  showEndTime: boolean;
 }
 
 export interface SyncInfo {
@@ -125,7 +129,14 @@ export const DEFAULTS: { [K in SettingKey]: () => Settings[K] } = {
     sectionIds: [],
   }),
   jellyfin: () => null,
-  app: () => ({ includeWatched: false, syncIntervalHours: 6, syncToServer: true, boostRequests: true }),
+  app: () => ({
+    includeWatched: false,
+    syncIntervalHours: 6,
+    syncToServer: true,
+    boostRequests: true,
+    watchAgain: true,
+    showEndTime: true,
+  }),
   sync: () => ({ at: null, movies: 0, matched: 0, error: null }),
   seerr: () => null,
   seerrSync: () => ({ at: null, requests: 0, profiles: 0, error: null }),

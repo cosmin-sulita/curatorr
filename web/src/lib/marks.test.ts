@@ -4,6 +4,7 @@ import {
   howWas,
   isMarkList,
   markMessage,
+  MARK_LISTS,
   PROFILE_LISTS,
   putBackAt,
   replyMessage,
@@ -129,6 +130,12 @@ it("knows the profile's lists by their address", () => {
   expect(isMarkList('later')).toBe(false);
   // What they said of movies has a page of its own.
   expect(isMarkList(VERDICT_LIST.id)).toBe(false);
+});
+
+it('only says that seen movies can come back while they do', () => {
+  const seen = MARK_LISTS.find((l) => l.id === 'seen')!;
+  expect(seen.lede('plex', true)).toContain('ten months');
+  expect(seen.lede('plex', false)).not.toContain('ten months');
 });
 
 it('has every mark and answer on one of the lists, and only one', () => {

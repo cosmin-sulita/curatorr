@@ -17,6 +17,7 @@ function EndsAt({ minutes, startedAt }: { minutes: number; startedAt: number | n
 export function PickDetails({
   pick,
   heading,
+  showEndTime,
   startedAt,
   shuffling,
   libraryTotal,
@@ -24,6 +25,8 @@ export function PickDetails({
   pick: Pick;
   /** "Tonight's pick", "Close match", "Something like …", a shortcut's own. */
   heading: string;
+  /** Whether the pick says when the movie would be over (Settings → Picks). */
+  showEndTime: boolean;
   /** When they said "We're watching this", while that's on. */
   startedAt: number | null;
   /** "Surprise me" is dealing posters: only that shows, so the pick isn't given away. */
@@ -56,12 +59,8 @@ export function PickDetails({
           {/* On phones the genres take a line of their own, and the space around it is tight for the ratings' sake too. */}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-muted sm:mt-4 sm:gap-y-2">
             {m.year && <span>{m.year}</span>}
-            {m.runtime ? (
-              <>
-                <span>{runtime(m.runtime)}</span>
-                <EndsAt minutes={m.runtime} startedAt={startedAt} />
-              </>
-            ) : null}
+            {runtime(m.runtime) && <span>{runtime(m.runtime)}</span>}
+            {m.runtime && showEndTime ? <EndsAt minutes={m.runtime} startedAt={startedAt} /> : null}
             {m.certification && (
               <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold ring-1 ring-white/25">{m.certification}</span>
             )}

@@ -629,6 +629,29 @@ function LibrarySection({ data, demo }: { data: SettingsResponse; demo: boolean 
   );
 }
 
+/** One of the Picks card's switches, with what it does under its name. */
+function PickSwitch({
+  label,
+  checked,
+  onChange,
+  children,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span>
+        <span className="block font-medium">{label}</span>
+        <span className="block text-sm text-muted">{children}</span>
+      </span>
+      <Toggle label={label} checked={checked} onChange={onChange} />
+    </div>
+  );
+}
+
 function PicksSection({ data, demo }: { data: SettingsResponse; demo: boolean }) {
   const { updateApp } = useSettingsChanges();
   const { name, copy, connected } = serverState(data);
@@ -643,51 +666,47 @@ function PicksSection({ data, demo }: { data: SettingsResponse; demo: boolean })
             purpose, set <code className="font-mono text-[13px]">TZ={elsewhere.zone}</code> for the container.
           </Notice>
         )}
-        <div className="flex items-center justify-between gap-4">
-          <span>
-            <span className="block font-medium">Include movies already watched</span>
-            <span className="block text-sm text-muted">
-              Off: what a profile watched in {name} stays out of its usual picks. After ten months it can come up to
-              watch again.
-            </span>
-          </span>
-          <Toggle
-            label="Include movies already watched"
-            checked={data.app.includeWatched}
-            onChange={(v) => updateApp({ includeWatched: v })}
-          />
-        </div>
+        <PickSwitch
+          label="Include movies already watched"
+          checked={data.app.includeWatched}
+          onChange={(v) => updateApp({ includeWatched: v })}
+        >
+          Off: what a profile watched in {name} stays out of its usual picks.
+        </PickSwitch>
+        <PickSwitch
+          label="Offer movies to watch again"
+          checked={data.app.watchAgain}
+          onChange={(v) => updateApp({ watchAgain: v })}
+        >
+          Movies seen over ten months ago come back: on a tile of their own, in season, and when someone with you hasn't
+          seen them.
+        </PickSwitch>
+        <PickSwitch
+          label="Show when a movie would end"
+          checked={data.app.showEndTime}
+          onChange={(v) => updateApp({ showEndTime: v })}
+        >
+          Beside its length, each pick says when it would be over if you started it now.
+        </PickSwitch>
         {!demo && connected && (
-          <div className="flex items-center justify-between gap-4">
-            <span>
-              <span className="block font-medium">Update {name} when you mark movies</span>
-              <span className="block text-sm text-muted">
-                Seen it marks the movie {copy.watched} in {name}. Watchlist adds it to your {copy.watchlist}, and a movie
-                taken off there leaves Curatorr's watchlist too.
-              </span>
-            </span>
-            <Toggle
-              label={`Update ${name} when you mark movies`}
-              checked={data.app.syncToServer}
-              onChange={(v) => updateApp({ syncToServer: v })}
-            />
-          </div>
+          <PickSwitch
+            label={`Update ${name} when you mark movies`}
+            checked={data.app.syncToServer}
+            onChange={(v) => updateApp({ syncToServer: v })}
+          >
+            Seen it marks the movie {copy.watched} in {name}. Watchlist adds it to your {copy.watchlist}, and a movie taken
+            off there leaves Curatorr's watchlist too.
+          </PickSwitch>
         )}
         {/* The demo has requests built in. */}
         {(demo || data.seerr) && (
-          <div className="flex items-center justify-between gap-4">
-            <span>
-              <span className="block font-medium">Favour movies people requested</span>
-              <span className="block text-sm text-muted">
-                Unwatched Seerr requests rank higher for whoever asked, and say so.
-              </span>
-            </span>
-            <Toggle
-              label="Favour movies people requested"
-              checked={data.app.boostRequests}
-              onChange={(v) => updateApp({ boostRequests: v })}
-            />
-          </div>
+          <PickSwitch
+            label="Favour movies people requested"
+            checked={data.app.boostRequests}
+            onChange={(v) => updateApp({ boostRequests: v })}
+          >
+            Unwatched Seerr requests rank higher for whoever asked, and say so.
+          </PickSwitch>
         )}
       </div>
     </Section>

@@ -4,6 +4,7 @@ import { openDb } from '../db.ts';
 import { PLEX_HOSTS } from '../integrations/plex.ts';
 import { fromRadarr, type RadarrMovie } from '../integrations/radarr.ts';
 import type { SeerrRequest, SeerrUser } from '../integrations/seerr.ts';
+import { DEFAULTS } from '../settings.ts';
 import { Store } from '../store.ts';
 import { LibrarySync } from './library.ts';
 import { syncServerState } from './mediaServer.ts';
@@ -319,7 +320,7 @@ describe('library sync against fake Radarr and Plex servers', () => {
   it('fills settings added by newer versions into settings saved by older ones', () => {
     // As saved by 0.2.x, before syncToPlex (now syncToServer) existed.
     store.set('app', { includeWatched: true, syncIntervalHours: 3 } as never);
-    expect(store.get('app')).toEqual({ includeWatched: true, syncIntervalHours: 3, syncToServer: true, boostRequests: true });
+    expect(store.get('app')).toEqual({ ...DEFAULTS.app(), includeWatched: true, syncIntervalHours: 3 });
   });
 
   const plexProfile = (plexUserId: number, name: string) =>
@@ -524,7 +525,7 @@ describe('a database from an older version', () => {
 
     using db = openDb(folder.dir);
     const store = new Store(db);
-    expect(store.get('app')).toEqual({ includeWatched: false, syncIntervalHours: 6, syncToServer: false, boostRequests: true });
+    expect(store.get('app')).toEqual({ ...DEFAULTS.app(), syncToServer: false });
     expect(store.get('sync')).toEqual({ at: 1, movies: 20, matched: 12, error: null });
     // And it has room for Jellyfin.
     store.replaceMovies([{ ...fromRadarr(radarrMovies[1]!), jellyfinId: 'item-2' }], Date.now());

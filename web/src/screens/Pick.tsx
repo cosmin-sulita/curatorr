@@ -281,6 +281,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
             <PickDetails
               pick={current}
               heading={heading}
+              showEndTime={status?.showEndTime ?? false}
               startedAt={startedAt}
               shuffling={shuffling}
               libraryTotal={libraryTotal}

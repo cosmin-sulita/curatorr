@@ -242,6 +242,10 @@ export interface AppStatus {
    * groups end. The app goes by this rather than the phone's own 4 am, which may be in another time zone.
    */
   turnover: number;
+  /** Movies seen over ten months ago may come back (Settings → Picks). */
+  watchAgain: boolean;
+  /** Picks say when the movie would be over (Settings → Picks). */
+  showEndTime: boolean;
 }
 
 // ---- What the API answers, besides the above. The server's handlers declare these, so a change on either side
@@ -334,7 +338,14 @@ export interface SettingsResponse {
     ownerName: string;
     libraryIds: string[];
   } | null;
-  app: { includeWatched: boolean; syncIntervalHours: number; syncToServer: boolean; boostRequests: boolean };
+  app: {
+    includeWatched: boolean;
+    syncIntervalHours: number;
+    syncToServer: boolean;
+    boostRequests: boolean;
+    watchAgain: boolean;
+    showEndTime: boolean;
+  };
   sync: { at: number | null; movies: number; matched: number; error: string | null; syncing: boolean };
   /** Radarr's webhook: the secret in its address, and when Radarr last called, with what. */
   webhook: { token: string; at: number | null; event: string | null; title: string | null };
