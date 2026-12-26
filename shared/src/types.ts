@@ -32,6 +32,8 @@ export interface Movie {
   themes: TagScores;
   moods: TagScores;
   ratings: Ratings;
+  /** How many people rated it on IMDb, which says how well known it is. */
+  votes: number | null;
   posterUrl: string | null;
   fanartUrl: string | null;
   trailerId: string | null;
@@ -83,6 +85,8 @@ export interface FeedbackEvent {
   createdAt: number; // epoch ms
   /** Curatorr made the mark on the media server too, e.g. "Seen it" marked the movie watched there at this moment. */
   serverSynced?: boolean;
+  /** A "Seen it" from "Which have you seen?": it says they've seen the movie, but not when, so it was long ago. */
+  longAgo?: boolean;
 }
 
 export type RestrictionProfile = 'little_kid' | 'older_kid' | 'teen' | null;
@@ -213,6 +217,8 @@ export interface WizardOptionsResponse {
   shelves?: WizardOption[];
   /** On the first question, whom to ask about which movie they just watched, in the order to ask. */
   howWasIt?: HowWasIt[];
+  /** On the first question, whether to offer "Which have you seen?" to someone Curatorr knows little of. */
+  whichSeen?: boolean;
 }
 
 /** "How was Heat?", for one of those picking. */
@@ -296,6 +302,14 @@ export interface ListedMovie {
   posterUrl: string | null;
 }
 
+/** A movie on "Which have you seen?". */
+export interface WhichSeenMovie extends ListedMovie {
+  /** Their latest "Seen it" mark, which unticking it takes back. */
+  mark: number | null;
+  /** They've watched it, so there's nothing to tick. */
+  watched: boolean;
+}
+
 export interface AppStatus {
   version: string;
   /** A newer release on GitHub. Only admins are told, since they're the ones who can update. */
@@ -358,7 +372,8 @@ export interface WatchlistRemoval {
  * media server's watchlist has no mark, so no `id`; its `createdAt` is when Curatorr first saw it there, if it knows.
  */
 export type MarkedMovie =
-  | { id: number; kind: MarkKind; createdAt: number; movie: ListedMovie }
+  /** `longAgo`: all that says they've seen it is a tick in "Which have you seen?". */
+  | { id: number; kind: MarkKind; createdAt: number; longAgo?: boolean; movie: ListedMovie }
   | { id: null; kind: 'later'; createdAt: number | null; movie: ListedMovie };
 
 /** What the profile said when asked "How was it?" about a movie, and when it first did. */

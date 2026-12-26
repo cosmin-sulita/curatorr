@@ -148,8 +148,16 @@ const profiles = all<{
 const watched = all<{ profile_id: number; movie_id: number; viewed_at: number | null }>(
   'SELECT profile_id, movie_id, viewed_at FROM watched',
 );
-const feedback = all<{ profile_id: number; movie_id: number; kind: FeedbackKind; created_at: number; plex_synced: number }>(
-  'SELECT profile_id, movie_id, kind, created_at, plex_synced FROM feedback',
+const feedback = all<{
+  profile_id: number;
+  movie_id: number;
+  kind: FeedbackKind;
+  created_at: number;
+  plex_synced: number;
+  long_ago: number;
+}>(
+  `SELECT profile_id, movie_id, kind, created_at, plex_synced,
+     ${columns('feedback').has('long_ago') ? 'long_ago' : '0 AS long_ago'} FROM feedback`,
 );
 const requests = all<{ profile_id: number; movie_id: number; requested_at: number | null }>(
   'SELECT profile_id, movie_id, requested_at FROM requests',
@@ -169,6 +177,7 @@ const toEvent = (f: (typeof feedback)[number]): FeedbackEvent => ({
   kind: f.kind,
   createdAt: f.created_at,
   serverSynced: Boolean(f.plex_synced),
+  longAgo: Boolean(f.long_ago),
 });
 const marksOf = (profileId: number) => feedback.filter((f) => f.profile_id === profileId).map(toEvent);
 const arrived = (m: Movie) => arrivalTime(m) ?? 0;

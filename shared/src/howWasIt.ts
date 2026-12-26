@@ -58,7 +58,7 @@ const hasSaid = (v: Viewer, movieId: number) =>
  * When someone last watched each movie, as far as Curatorr can tell: on the media server, where a "Seen it" mark's own
  * copy isn't a watch, or started in Curatorr, once it should be over. With a media server, one started in Curatorr only
  * counts when it was marked "Seen it" since, as it is for whoever watched along on another account. Without one,
- * nothing else tells. "Seen it" alone doesn't count: that may have been years ago.
+ * nothing else tells. "Seen it" alone doesn't count: that may have been years ago, as in "Which have you seen?".
  */
 export function watchTimes(v: Viewer, movies: Map<number, Movie>, now: number, server: MediaServer | null) {
   const times = new Map<number, number>();
@@ -68,7 +68,7 @@ export function watchTimes(v: Viewer, movies: Map<number, Movie>, now: number, s
 
   const markedSeen = new Map<number, number>();
   for (const e of v.feedback) {
-    if (e.kind === 'seen') markedSeen.set(e.movieId, Math.max(markedSeen.get(e.movieId) ?? 0, e.createdAt));
+    if (e.kind === 'seen' && !e.longAgo) markedSeen.set(e.movieId, Math.max(markedSeen.get(e.movieId) ?? 0, e.createdAt));
   }
   for (const e of v.feedback) {
     if (e.kind !== 'accepted') continue;

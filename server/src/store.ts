@@ -34,6 +34,7 @@ interface MovieRow {
   imdb: number | null;
   tmdb: number | null;
   metacritic: number | null;
+  votes: number | null;
   poster_url: string | null;
   fanart_url: string | null;
   poster_path: string | null;
@@ -73,6 +74,8 @@ export interface ProfileRow {
   /** When what they can open on the media server was last read; null while it isn't known. */
   available_at: number | null;
   hidden: number;
+  /** When they closed the card for "Which have you seen?". */
+  which_seen_closed_at: number | null;
 }
 
 /** A movie plus the Radarr MediaCover paths used by the image proxy. */
@@ -83,6 +86,12 @@ export interface StoredMovie extends Movie {
 
 /** How long the profile of a user the media server no longer has is kept, with its marks, in case they return. */
 const KEPT_WHEN_GONE_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** Marks of one kind for a movie: those made at `since` or later, and only the ones that are `longAgo`, or aren't. */
+interface WhichMarks {
+  since?: number;
+  longAgo?: boolean;
+}
 
 /** Feedback kinds as a list in SQL. */
 const kindsIn = (kinds: readonly FeedbackKind[]) => kinds.map((k) => `'${k}'`).join(', ');
@@ -184,8 +193,8 @@ export class Store {
       INSERT INTO movies (id, tmdb_id, imdb_id, title, year, overview, runtime, certification, genres, keywords,
         themes, moods, rt, imdb, tmdb, metacritic, poster_url, fanart_url, poster_path, fanart_path,
         trailer_id, plex_rating_key, plex_slug, plex_guid, jellyfin_id, saga_id, saga_title, saga_part, saga_parts,
-        added_at, arrived_at, synced_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        added_at, arrived_at, synced_at, votes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET
         tmdb_id = excluded.tmdb_id, imdb_id = excluded.imdb_id, title = excluded.title, year = excluded.year,
         overview = excluded.overview, runtime = excluded.runtime, certification = excluded.certification,
@@ -197,7 +206,7 @@ export class Store {
         synced_at = excluded.synced_at,
         saga_id = excluded.saga_id, saga_title = excluded.saga_title, saga_part = excluded.saga_part,
         saga_parts = excluded.saga_parts, plex_slug = excluded.plex_slug, plex_guid = excluded.plex_guid,
-        arrived_at = excluded.arrived_at
+        arrived_at = excluded.arrived_at, votes = excluded.votes
     `);
     transaction(this.db, () => {
       for (const m of movies) {
@@ -213,7 +222,7 @@ export class Store {
           // Ids looked up earlier, when the library listing doesn't include them.
           m.plexSlug ?? was?.plexSlug ?? null, m.plexGuid ?? was?.plexGuid ?? null,
           m.jellyfinId, m.saga?.id ?? null, m.saga?.title ?? null, m.saga?.part ?? null, m.saga?.parts ?? null,
-          m.addedAt, arrivals[0] ?? null, syncedAt,
+          m.addedAt, arrivals[0] ?? null, syncedAt, m.votes,
         );
       }
       this.db
@@ -449,6 +458,11 @@ export class Store {
     this.db.prepare(sql).run(profileId, genre);
   }
 
+  /** Remembers that the profile closed the card for "Which have you seen?". */
+  closeWhichSeen(profileId: number, at = Date.now()) {
+    this.db.prepare('UPDATE profiles SET which_seen_closed_at = ? WHERE id = ?').run(at, profileId);
+  }
+
   // ---- watched ------------------------------------------------------------
 
   watchedIds(profileId: number): Set<number> {
@@ -628,23 +642,25 @@ export class Store {
 
   feedback(profileId: number): FeedbackEvent[] {
     const rows = this.db
-      .prepare('SELECT movie_id, kind, created_at, plex_synced FROM feedback WHERE profile_id = ?')
-      .all(profileId) as { movie_id: number; kind: FeedbackKind; created_at: number; plex_synced: number }[];
+      .prepare('SELECT movie_id, kind, created_at, plex_synced, long_ago FROM feedback WHERE profile_id = ?')
+      .all(profileId) as { movie_id: number; kind: FeedbackKind; created_at: number; plex_synced: number; long_ago: number }[];
     return rows.map((r) => ({
       movieId: r.movie_id,
       kind: r.kind,
       createdAt: r.created_at,
       serverSynced: Boolean(r.plex_synced),
+      ...(r.long_ago && { longAgo: true }),
     }));
   }
 
-  addFeedback(profileId: number, movieId: number, kind: FeedbackKind, at = Date.now()): number {
+  /** `longAgo` is for a "seen" that doesn't say when (see `FeedbackEvent.longAgo`). */
+  addFeedback(profileId: number, movieId: number, kind: FeedbackKind, at = Date.now(), longAgo = false): number {
     const row = this.db
       .prepare(`
-        INSERT INTO feedback (profile_id, movie_id, kind, created_at, tmdb_id)
-        VALUES (?1, ?2, ?3, ?4, (SELECT tmdb_id FROM movies WHERE id = ?2)) RETURNING id
+        INSERT INTO feedback (profile_id, movie_id, kind, created_at, tmdb_id, long_ago)
+        VALUES (?1, ?2, ?3, ?4, (SELECT tmdb_id FROM movies WHERE id = ?2), ?5) RETURNING id
       `)
-      .get(profileId, movieId, kind, at) as { id: number };
+      .get(profileId, movieId, kind, at, Number(longAgo)) as { id: number };
     return row.id;
   }
 
@@ -664,8 +680,10 @@ export class Store {
 
   /** A feedback row, if it belongs to one of these profiles (the device's, and anyone watching with it). */
   feedbackEntryOf(profileIds: number[], id: number) {
-    const row = this.db.prepare('SELECT id, profile_id, movie_id, kind, created_at, plex_synced FROM feedback WHERE id = ?').get(id) as
-      | { id: number; profile_id: number; movie_id: number; kind: FeedbackKind; created_at: number; plex_synced: number }
+    const row = this.db
+      .prepare('SELECT id, profile_id, movie_id, kind, created_at, plex_synced, long_ago FROM feedback WHERE id = ?')
+      .get(id) as
+      | { id: number; profile_id: number; movie_id: number; kind: FeedbackKind; created_at: number; plex_synced: number; long_ago: number }
       | undefined;
     if (!row || !profileIds.includes(row.profile_id)) return undefined;
     return {
@@ -675,6 +693,7 @@ export class Store {
       kind: row.kind,
       createdAt: row.created_at,
       serverSynced: Boolean(row.plex_synced),
+      longAgo: Boolean(row.long_ago),
     };
   }
 
@@ -686,24 +705,26 @@ export class Store {
     this.db.prepare('UPDATE feedback SET plex_synced = 1 WHERE id = ?').run(id);
   }
 
-  /** Whether a "seen" or "later" mark for a movie, made at `since` or later, changed the media server, so that Undo
-   * changes it back. */
-  serverSynced(profileId: number, movieId: number, kind: FeedbackKind, since = 0): boolean {
+  /** Whether one of these "seen" or "later" marks for a movie changed the media server, so that Undo changes it back. */
+  serverSynced(profileId: number, movieId: number, kind: FeedbackKind, { since = 0, longAgo }: WhichMarks = {}): boolean {
     const { synced } = this.db
       .prepare(`
         SELECT COALESCE(MAX(plex_synced), 0) AS synced FROM feedback
-        WHERE profile_id = ? AND movie_id = ? AND kind = ? AND created_at >= ?
+        WHERE profile_id = ?1 AND movie_id = ?2 AND kind = ?3 AND created_at >= ?4 AND (?5 IS NULL OR long_ago = ?5)
       `)
-      .get(profileId, movieId, kind, since) as { synced: number };
+      .get(profileId, movieId, kind, since, longAgo == null ? null : Number(longAgo)) as { synced: number };
     return Boolean(synced);
   }
 
   /** Removes the "seen" / "never" / "later" marks of one kind for a movie, which can be marked on several nights: all
-   * of them, or those made at `since` or later. */
-  deleteMarks(profileId: number, movieId: number, kind: FeedbackKind, since = 0) {
+   * of them, or these. */
+  deleteMarks(profileId: number, movieId: number, kind: FeedbackKind, { since = 0, longAgo }: WhichMarks = {}) {
     this.db
-      .prepare('DELETE FROM feedback WHERE profile_id = ? AND movie_id = ? AND kind = ? AND created_at >= ?')
-      .run(profileId, movieId, kind, since);
+      .prepare(`
+        DELETE FROM feedback
+        WHERE profile_id = ?1 AND movie_id = ?2 AND kind = ?3 AND created_at >= ?4 AND (?5 IS NULL OR long_ago = ?5)
+      `)
+      .run(profileId, movieId, kind, since, longAgo == null ? null : Number(longAgo));
   }
 
   deleteFeedback(profileId: number, id: number): boolean {
@@ -713,14 +734,15 @@ export class Store {
 
   /** Movies marked "seen", "never" or saved for "later", and those it said how they were, for the settings screen. */
   markedMovies(profileId: number) {
-    return this.db
+    const rows = this.db
       .prepare(`
-        SELECT MAX(f.id) AS id, f.movie_id AS movieId, f.kind, MAX(f.created_at) AS createdAt
+        SELECT MAX(f.id) AS id, f.movie_id AS movieId, f.kind, MAX(f.created_at) AS createdAt, MIN(f.long_ago) AS longAgo
         FROM feedback f WHERE f.profile_id = ? AND f.kind IN (${kindsIn([...MARK_KINDS, ...VERDICT_KINDS])})
         GROUP BY f.movie_id, f.kind
         ORDER BY createdAt DESC
       `)
-      .all(profileId) as { id: number; movieId: number; kind: MarkKind | VerdictKind; createdAt: number }[];
+      .all(profileId) as { id: number; movieId: number; kind: MarkKind | VerdictKind; createdAt: number; longAgo: number }[];
+    return rows.map(({ longAgo, ...mark }) => ({ ...mark, ...(longAgo && { longAgo: true }) }));
   }
 
   // ---- watching together --------------------------------------------------
@@ -792,6 +814,8 @@ function rowToMovie(r: MovieRow): StoredMovie {
     themes: JSON.parse(r.themes),
     moods: JSON.parse(r.moods),
     ratings: { rt: r.rt, imdb: r.imdb, tmdb: r.tmdb, metacritic: r.metacritic },
+    // Nor do those from before v17.
+    votes: r.votes ?? null,
     posterUrl: r.poster_url,
     fanartUrl: r.fanart_url,
     posterPath: r.poster_path,

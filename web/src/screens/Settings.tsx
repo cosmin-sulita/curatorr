@@ -215,14 +215,14 @@ function ProfileLists({ server }: { server: MediaServer | null }) {
     <section>
       <h2 className="text-lg font-semibold">Your lists</h2>
       <div className="mt-3 grid gap-3">
-        {PROFILE_LISTS.map(({ id, kinds, title, Icon, hint }) => {
+        {PROFILE_LISTS.map(({ id, kinds, title, Icon, hint, addAt }) => {
           const movies = marked.data?.filter((m) => kinds.includes(m.kind)) ?? [];
           const posters = movies.flatMap((m) => (m.movie.posterUrl ? [m.movie.posterUrl] : [])).slice(0, 3);
           return (
             <FanCard
               key={id}
-              // An empty list has nothing to open: its card says how to add to it instead.
-              to={movies.length ? `/settings/${id}` : undefined}
+              // An empty list has nothing to open: its card says how to add to it instead, or opens where to.
+              to={movies.length ? `/settings/${id}` : marked.data && addAt}
               // As tall as a card with posters, so the sections below stay put when the lists arrive.
               className="min-h-20 sm:min-h-22"
               icon={<Icon className="size-5" strokeWidth={1.75} aria-hidden />}

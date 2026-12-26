@@ -20,13 +20,14 @@ import { useLocation } from './lib/router';
 import { isStep } from './lib/wizard';
 import { GenresScreen } from './screens/Genres';
 import { LikeScreen } from './screens/Like';
-import { isMarkList, VERDICT_LIST } from './lib/marks';
+import { isMarkList, VERDICT_LIST, WHICH_SEEN } from './lib/marks';
 import { MarksScreen } from './screens/Marks';
 import { PickScreen } from './screens/Pick';
 import { ProfilesScreen } from './screens/Profiles';
 import { SettingsScreen } from './screens/Settings';
 import { SetupScreen } from './screens/Setup';
 import { VerdictsScreen } from './screens/Verdicts';
+import { WhichSeenScreen } from './screens/WhichSeen';
 import { WhyMovieScreen, WhyScreen } from './screens/Why';
 import { WizardScreen } from './screens/Wizard';
 
@@ -216,6 +217,7 @@ function screenFor(path: string, search: URLSearchParams, s: AppStatus): { scree
   const list = /^\/settings\/([a-z]+)$/.exec(path)?.[1];
   if (isMarkList(list)) return { screen: <MarksScreen list={list} /> };
   if (list === VERDICT_LIST.id) return { screen: <VerdictsScreen /> };
+  if (path === WHICH_SEEN) return { screen: <WhichSeenScreen search={search} /> };
   if (list === 'genres') return { screen: <GenresScreen /> };
   if (list === 'why') return { screen: <WhyScreen search={search} /> };
   const why = /^\/settings\/why\/(\d+)$/.exec(path)?.[1];

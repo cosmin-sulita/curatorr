@@ -10,6 +10,7 @@ import {
   putBackAt,
   replyMessage,
   stillMarkedMessage,
+  tickedMessage,
   unwatchlistMessage,
   VERDICT_LIST,
   withWatchlist,
@@ -131,6 +132,13 @@ it("knows the profile's lists by their address", () => {
   expect(isMarkList('later')).toBe(false);
   // What they said of movies has a page of its own.
   expect(isMarkList(VERDICT_LIST.id)).toBe(false);
+});
+
+it('says what the media server does with the ticks of "Which have you seen?"', () => {
+  expect(tickedMessage('synced', 'plex')).toBe('What you tick is marked watched in Plex too');
+  expect(tickedMessage('synced', 'jellyfin')).toBe('What you tick is marked played in Jellyfin too');
+  expect(tickedMessage('failed', 'plex')).toBe("Ticked here, but couldn't update Plex");
+  expect([tickedMessage('already', 'plex'), tickedMessage('skipped', null), tickedMessage(undefined, null)]).toEqual([null, null, null]);
 });
 
 it('only says that seen movies can come back while they do', () => {

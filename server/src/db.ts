@@ -185,6 +185,12 @@ export const migrations: string[] = [
     PRIMARY KEY (profile_id, genre)
   );
   `,
+  // v17: "Which have you seen?", for the movies someone saw long before Curatorr.
+  `
+  ALTER TABLE movies ADD COLUMN votes INTEGER;  -- how many people rated it on IMDb; NULL until the next library sync
+  ALTER TABLE feedback ADD COLUMN long_ago INTEGER NOT NULL DEFAULT 0;  -- 1 for a "seen" that doesn't say when
+  ALTER TABLE profiles ADD COLUMN which_seen_closed_at INTEGER;  -- when its card was closed; NULL if it wasn't
+  `,
 ];
 
 /** Opens the database, updating an older one: after a copy in config/backups, with `backups`. */

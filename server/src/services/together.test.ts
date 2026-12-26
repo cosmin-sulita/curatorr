@@ -166,6 +166,16 @@ describe('marking a movie watched for everyone who watched it together', () => {
     expect(scrobbled).toEqual([]);
   });
 
+  it('marks it for whoever had only ticked it in "Which have you seen?", also once Plex has its copy of that', async () => {
+    const { store, sam, startedAt } = pickedTogether();
+    const tickedAt = startedAt - 24 * HOUR;
+    const tick = store.addFeedback(sam, 1, 'seen', tickedAt, true);
+    store.setFeedbackSynced(tick);
+    viewedAt = { 'alex-token': plexSeconds(startedAt + HOUR), 'sam-token': plexSeconds(tickedAt) };
+    await settleTogether(store, silentLog);
+    expect(store.feedback(sam).map((e) => Boolean(e.longAgo))).toEqual([true, false]);
+  });
+
   it('marks it again for whoever saw it long ago, so it rests for them too', async () => {
     const { store, alex, sam, startedAt, seenBy } = pickedTogether();
     viewedAt = { 'alex-token': plexSeconds(startedAt + HOUR), 'sam-token': plexSeconds(startedAt - 400 * 24 * HOUR) };

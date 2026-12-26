@@ -40,11 +40,11 @@ export function MarksScreen({ list: id }: { list: MarkListId }) {
       return back;
     });
 
-  // Undo marks the movie again, which puts it back on the page.
+  // Undo marks the movie again, as it was, which puts it back on the page.
   const undo = (h: MarkedMovie): ToastAction => ({
     kind: 'undo',
     run: () =>
-      sendFeedback(h.movie.id, h.kind)
+      sendFeedback(h.movie.id, h.kind, { longAgo: h.id != null && h.longAgo })
         .then((r) => {
           bringBack(h.movie.id);
           if (r.server === 'failed') toast({ message: `Undone here, but ${server} couldn't be updated` });

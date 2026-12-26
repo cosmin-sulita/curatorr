@@ -11,6 +11,7 @@ import {
   type ListedMovie,
   type Profile,
   type RecommendationsResponse,
+  type WhichSeenMovie,
   type WhyResponse,
   type WizardOptionsResponse,
 } from '@curatorr/shared';
@@ -522,6 +523,34 @@ describe("a profile's parental limits in its marks and lists (demo data)", () =>
     const res = await app.inject({ method: 'GET', url: '/api/hidden', headers: { cookie: cookies[name]! } });
     return (res.json() as { kind: string; movie: { title: string } }[]).map((h) => `${h.kind} ${h.movie.title}`).sort();
   };
+
+  it('offers someone new to tick what they have seen, on the first question until they do or close it', async () => {
+    const as = { cookie: cookies.Kids! };
+    const get = async <T>(url: string) => (await app.inject({ method: 'GET', url, headers: as })).json() as T;
+    const send = (method: 'POST' | 'DELETE', url: string, payload = {}) => app.inject({ method, url, headers: as, payload });
+    const offered = async () => (await get<WizardOptionsResponse>('/api/wizard/genre')).whichSeen;
+    expect(await offered()).toBe(true);
+    // Only the first question asks.
+    expect((await get<WizardOptionsResponse>('/api/wizard/theme')).whichSeen).toBeUndefined();
+
+    const listed = await get<WhichSeenMovie[]>('/api/which-seen');
+    expect(listed.map((m) => m.title)).toContain('Up');
+    expect(listed.map((m) => m.title)).not.toContain('The Godfather');
+    const up = movieId('Up');
+    const { id } = (await send('POST', '/api/feedback', { movieId: up, kind: 'seen', longAgo: true })).json() as { id: number };
+    expect(await offered()).toBeUndefined();
+    expect(await get('/api/which-seen?q=up')).toEqual([{ ...listed.find((m) => m.id === up), mark: id }]);
+    expect((await get<WhichSeenMovie[]>('/api/which-seen')).map((m) => m.id)).not.toContain(up);
+    // Restore's Undo in Settings ticks it again, going by this.
+    expect(await get('/api/hidden')).toMatchObject([{ id, kind: 'seen', longAgo: true, movie: { title: 'Up' } }]);
+
+    await send('DELETE', `/api/feedback/${id}?all=1`);
+    expect(await offered()).toBe(true);
+    expect((await send('POST', '/api/which-seen/close')).json()).toEqual({ ok: true });
+    expect(await offered()).toBeUndefined();
+    // Only "Seen it" can be from long ago.
+    expect((await send('POST', '/api/feedback', { movieId: up, kind: 'never', longAgo: true })).statusCode).toBe(400);
+  });
 
   it("won't mark a movie outside the profile's parental limits, or hear how it was", async () => {
     // Kids may see G and PG; The Godfather is R.
