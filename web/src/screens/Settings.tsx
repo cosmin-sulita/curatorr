@@ -919,11 +919,14 @@ function ConnectionsSection({ data }: { data: SettingsResponse }) {
                   {seerr.at && `, read ${relativeTime(seerr.at)}`}
                 </span>
               </>
-            ) : (
+            ) : data.server ? (
               'Optional. Picks favour movies each person requested in Seerr.'
+            ) : (
+              'Needs Plex or Jellyfin first, to tell who requested what.'
             )
           }
-          action={editing !== 'seerr' && change('seerr', 'Seerr', seerr ? 'Change' : 'Connect')}
+          // Requests are matched to profiles by their Plex or Jellyfin account, so setup doesn't offer it without either.
+          action={editing !== 'seerr' && (seerr || data.server) && change('seerr', 'Seerr', seerr ? 'Change' : 'Connect')}
         >
           {editing === 'seerr' ? (
             <>
