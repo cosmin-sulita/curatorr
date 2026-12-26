@@ -868,23 +868,26 @@ function ProfilesSection({ data, onPin }: { data: SettingsResponse; onPin: (prof
         {data.profiles.map((p) => (
           <li key={p.id} className="flex items-center gap-3 py-3">
             <Avatar name={p.name} src={p.avatarUrl} className="size-10" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{p.name}</span>
-              <span className="block text-xs text-muted">
-                {p.isAdmin
-                  ? copy.adminTitle
-                  : p.restrictionProfile
-                    ? `Restricted to ${RESTRICTION_LABEL[p.restrictionProfile]} by ${name}`
-                    : 'Member'}
-                {p.serverUser && !p.linked && ', waiting for PIN'}
+            {/* Phones: the PIN button goes under the name, which would have little room left beside it. */}
+            <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+              <span className="block min-w-0 sm:flex-1">
+                <span className="block truncate font-medium">{p.name}</span>
+                <span className="block text-xs text-muted">
+                  {p.isAdmin
+                    ? copy.adminTitle
+                    : p.restrictionProfile
+                      ? `Restricted to ${RESTRICTION_LABEL[p.restrictionProfile]} by ${name}`
+                      : 'Member'}
+                  {p.serverUser && !p.linked && ', waiting for PIN'}
+                </span>
               </span>
-            </span>
-            {/* Jellyfin has no PINs, so Curatorr keeps one for whoever needs it. */}
-            {data.server === 'jellyfin' && p.serverUser && (
-              <Button variant="ghost" className="shrink-0 px-3" onClick={() => onPin(p)}>
-                {p.pinProtected ? 'Change PIN' : 'Set PIN'}
-              </Button>
-            )}
+              {/* Jellyfin has no PINs, so Curatorr keeps one for whoever needs it. */}
+              {data.server === 'jellyfin' && p.serverUser && (
+                <Button variant="ghost" className="-ml-4 shrink-0 sm:ml-0" onClick={() => onPin(p)}>
+                  {p.pinProtected ? 'Change PIN' : 'Set PIN'}
+                </Button>
+              )}
+            </div>
             {/* The Plex owner always shows. A Jellyfin administrator may be an account nobody watches with. */}
             {(!p.isAdmin || data.server === 'jellyfin') && (
               <Toggle
