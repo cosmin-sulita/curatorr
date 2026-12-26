@@ -12,6 +12,13 @@ import type { PickQueue } from './usePickQueue';
 /** After one of the pick's buttons, the others wait this long: the next pick is under the finger at once. */
 const DOUBLE_TAP_MS = 300;
 
+/** The movie "We're watching this" is on for, since when, and what was saved, to take it back. */
+interface Watching {
+  movieId: number;
+  at: number;
+  ids: number[];
+}
+
 /**
  * What a pick's buttons do: each mark takes effect on screen at once, is saved, says how it went in a toast with Undo,
  * and refreshes what it changes. Watching together, Seen it, Watchlist and Never first `ask` who they're for, and so
@@ -137,8 +144,8 @@ export function usePickActions({
 
   // Without a media server there's nowhere to open the movie, and no history that would show it was watched: "We're
   // watching this" is saved the way a tap on Watch is, stays on, and a second tap takes it back.
-  const [watching, setWatching] = useState<{ movieId: number; ids: number[] } | null>(null);
-  const stopWatching = (was: { movieId: number; ids: number[] }) => {
+  const [watching, setWatching] = useState<Watching | null>(null);
+  const stopWatching = (was: Watching) => {
     setWatching(null);
     void undoAll(was.ids).then(({ left, error }) => {
       if (!left.length) return;
@@ -156,10 +163,11 @@ export function usePickActions({
       return;
     }
     vibrate();
-    setWatching({ movieId: movie.id, ids: [] });
+    const started: Watching = { movieId: movie.id, at: Date.now(), ids: [] };
+    setWatching(started);
     sendFeedback(movie.id, 'accepted')
       .then(({ ids }) => {
-        const now = { movieId: movie.id, ids };
+        const now = { ...started, ids };
         setWatching(now);
         toast({
           message: `Enjoy ${movie.title}! Say how it was afterwards, so it doesn't come up again.`,
@@ -183,5 +191,5 @@ export function usePickActions({
     if (link.fallback) fallBackIfStillHere(link.fallback);
   };
 
-  return { people, decline, unwatchlist, watch, watching: watching?.movieId ?? null, toggleWatching };
+  return { people, decline, unwatchlist, watch, watching, toggleWatching };
 }

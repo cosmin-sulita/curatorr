@@ -223,10 +223,11 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
     { key: 'seen', label: 'Seen it', Icon: Eye, run: () => decline('seen') },
     { key: 'never', label: 'Never', Icon: Ban, run: () => decline('never') },
   ];
+  const startedAt = watching?.movieId === m.id ? watching.at : null;
   const watchButton = status?.server ? (
     <WatchButton link={watchLink(m.watchAppUrl, m.watchUrl)} server={name} onWatch={watch} />
   ) : (
-    <WatchingButton on={watching === m.id} onClick={toggleWatching} />
+    <WatchingButton on={startedAt != null} onClick={toggleWatching} />
   );
   const heading = data?.like
     ? `${current.closeMatch ? 'A bit like' : 'Something like'} ${data.like.title}`
@@ -244,7 +245,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
         </p>
         {/* Desktop leaves room for the backdrop above, but little enough to keep the actions on a laptop screen. A phone
             held sideways has none to spare. */}
-        <div className="grid gap-5 pt-[2vh] md:grid-cols-[minmax(0,320px)_1fr] md:items-end md:gap-12 md:pt-[16vh] md:short:grid-cols-[170px_1fr] md:short:items-start md:short:gap-8 md:short:pt-0">
+        <div className="grid gap-4 pt-[2vh] sm:gap-5 md:grid-cols-[minmax(0,320px)_1fr] md:items-end md:gap-12 md:pt-[16vh] md:short:grid-cols-[170px_1fr] md:short:items-start md:short:gap-8 md:short:pt-0">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div
               key={m.id}
@@ -256,8 +257,8 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
               animate={{ y: 0, opacity: 1, rotate: 0, scale: 1 }}
               exit={{ x: -420, opacity: 0, rotate: -12, transition: { duration: 0.28 } }}
               transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-              // Short phones (an iPhone SE) get a smaller poster, so the ratings still clear the action bar.
-              className="mx-auto w-36 cursor-grab touch-pan-y active:cursor-grabbing max-md:[@media(max-height:700px)]:w-28 sm:w-56 md:mx-0 md:w-full"
+              // The shorter the phone, the smaller the poster, so the ratings still clear the action bar.
+              className="mx-auto w-[min(9rem,15.5svh)] cursor-grab touch-pan-y active:cursor-grabbing sm:w-56 sm:max-md:[@media(max-height:700px)]:w-28 md:mx-0 md:w-full"
             >
               {shuffling ? (
                 <PosterShuffle posters={shufflePosters} final={m.posterUrl} onDone={() => setShuffle('done')} />
@@ -277,7 +278,13 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
           </AnimatePresence>
 
           <div className="min-w-0">
-            <PickDetails pick={current} heading={heading} shuffling={shuffling} libraryTotal={libraryTotal} />
+            <PickDetails
+              pick={current}
+              heading={heading}
+              startedAt={startedAt}
+              shuffling={shuffling}
+              libraryTotal={libraryTotal}
+            />
             {!shuffling && (
               <>
                 <DesktopActions watch={watchButton} actions={actions} />
