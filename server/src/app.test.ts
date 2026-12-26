@@ -254,6 +254,15 @@ describe('API (demo data)', () => {
     expect(options.options.find((o) => o.id === 'saga')?.count).toBe(3);
   });
 
+  it('offers what they saw over ten months ago on Watch again', async () => {
+    const alex = await cookieFor('Alex');
+    const first = (await app.inject({ method: 'GET', url: '/api/wizard/genre', headers: { cookie: alex } })).json() as WizardOptionsResponse;
+    expect(first.shelves!.at(-1)).toMatchObject({ id: 'again', label: 'Watch again', count: 4 });
+    const { picks } = await picksFor(alex, 'shelf=again');
+    expect(picks.map((p) => p.movie.title).sort()).toEqual(['Elf', 'Jaws', 'Jurassic Park', 'Raiders of the Lost Ark']);
+    expect(picks.every((p) => p.reasons.some((r) => r.kind === 'again' && /^Watched /.test(r.label)))).toBe(true);
+  });
+
   it('applies Plex parental restrictions', async () => {
     const { body: profiles } = await get<Profile[]>('/api/profiles');
     const kids = profiles.find((p) => p.name === 'Kids')!;
@@ -270,7 +279,17 @@ describe('API (demo data)', () => {
   it('lists watched movies to start "Something like…" from, and searches the library', async () => {
     const alex = await cookieFor('Alex');
     const recent = await likeFor(alex);
-    expect(recent.map((m) => m.title).sort()).toEqual(['Back to the Future', 'Inception', 'The Dark Knight', 'The Godfather']);
+    // The latest first, down to those from over a year ago.
+    expect(recent.map((m) => m.title)).toEqual([
+      'The Dark Knight',
+      'Inception',
+      'The Godfather',
+      'Back to the Future',
+      'Elf',
+      'Raiders of the Lost Ark',
+      'Jurassic Park',
+      'Jaws',
+    ]);
     expect(recent.every((m) => m.watched)).toBe(true);
     const found = await likeFor(alex, 'MATRIX');
     expect(found.map((m) => [m.title, m.watched])).toEqual([['The Matrix', false]]);

@@ -646,7 +646,10 @@ function PicksSection({ data, demo }: { data: SettingsResponse; demo: boolean })
         <div className="flex items-center justify-between gap-4">
           <span>
             <span className="block font-medium">Include movies already watched</span>
-            <span className="block text-sm text-muted">Off: anything a profile watched in {name} is skipped.</span>
+            <span className="block text-sm text-muted">
+              Off: what a profile watched in {name} stays out of its usual picks. After ten months it can come up to
+              watch again.
+            </span>
           </span>
           <Toggle
             label="Include movies already watched"

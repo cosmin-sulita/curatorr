@@ -159,7 +159,8 @@ export interface Reason {
     | 'saga'
     | 'added'
     | 'taste'
-    | 'season';
+    | 'season'
+    | 'again';
   label: string;
 }
 

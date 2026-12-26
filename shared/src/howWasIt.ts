@@ -60,7 +60,7 @@ const hasSaid = (v: Viewer, movieId: number) =>
  * counts when it was marked "Seen it" since, as it is for whoever watched along on another account. Without one,
  * nothing else tells. "Seen it" alone doesn't count: that may have been years ago.
  */
-function watchTimes(v: Viewer, movies: Map<number, Movie>, now: number, server: MediaServer | null) {
+export function watchTimes(v: Viewer, movies: Map<number, Movie>, now: number, server: MediaServer | null) {
   const times = new Map<number, number>();
   const add = (id: number, at: number) => times.set(id, Math.max(times.get(id) ?? 0, at));
   const echo = seenEchoes(v.feedback);

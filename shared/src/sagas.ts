@@ -29,9 +29,16 @@ export const emptySagaState = (): SagaState => ({
  * (only owned parts count: a part 1 you don't have doesn't hold back part 2);
  * `seen` is everything the profile has watched or marked "Seen it", and `disliked`
  * what it said "Not for me" about: the part after one of those may still be
- * offered, but not as the next one to watch.
+ * offered, but not as the next one to watch. `back` is for a group: the parts
+ * only some of them have seen that may come back. Those wait for the parts before
+ * them, but don't hold back a part that's new to everyone.
  */
-export function sagaState(library: Movie[], seen: Set<number>, disliked = new Set<number>()): SagaState {
+export function sagaState(
+  library: Movie[],
+  seen: Set<number>,
+  disliked = new Set<number>(),
+  back = new Set<number>(),
+): SagaState {
   const state = emptySagaState();
   for (const m of library) {
     if (!m.saga || m.saga.parts > MAX_SAGA_PARTS) continue;
@@ -42,16 +49,17 @@ export function sagaState(library: Movie[], seen: Set<number>, disliked = new Se
 
   for (const parts of state.owned.values()) {
     parts.sort((a, b) => a.saga!.part - b.saga!.part);
-    const firstUnwatched = parts.find((m) => !seen.has(m.id));
-    if (!firstUnwatched) continue;
     if (parts.length >= 2 && parts.every((m) => !seen.has(m.id))) state.starters.add(parts[0]!.id);
 
-    parts.forEach((m, i) => {
-      if (i === 0 || seen.has(m.id)) return;
-      const before = parts[i - 1]!.id;
-      if (!seen.has(before)) state.blockedBy.set(m.id, firstUnwatched);
+    const newToAll = parts.filter((m) => !back.has(m.id));
+    for (const m of parts) {
+      const order = back.has(m.id) ? parts : newToAll;
+      const i = order.indexOf(m);
+      if (i === 0 || seen.has(m.id)) continue;
+      const before = order[i - 1]!.id;
+      if (!seen.has(before)) state.blockedBy.set(m.id, order.find((p) => !seen.has(p.id))!);
       else if (!disliked.has(before)) state.next.add(m.id);
-    });
+    }
   }
   return state;
 }

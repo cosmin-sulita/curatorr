@@ -353,7 +353,8 @@ function partRecords(p: Picking, c: Criteria, exact: RankedMovie[], pos: number)
 function questions(p: Picking, m: Movie): { family: Family; c: Criteria }[] {
   const facet = { image: noImage, sagaStarters: p.ctx.sagas?.starters };
   const out: { family: Family; c: Criteria }[] = [{ family: 'Surprise me', c: {} }];
-  const first = wizardOptions(p.eligible, 'genre', {}, { ...facet, now: p.opts.now });
+  const first = wizardOptions(p.eligible, 'genre', {}, { ...facet, now: p.opts.now, seen: p.opts.seen, again: p.opts.again });
+  // Never Watch again's: only the last time each movie was watched is known, so none is replayed as a second time.
   for (const shelf of first.shelves ?? []) {
     if (!matchesShelf(m, shelf.id, p.opts.now)) continue;
     out.push({ family: shelf.id === JUST_ARRIVED.id ? 'Just arrived' : 'Season', c: { shelf: shelf.id } });

@@ -319,6 +319,11 @@ export function undoFeedback(id: number) {
   return api<UndoResponse>('/api/feedback/' + id, { method: 'DELETE' });
 }
 
+/** Takes a movie off Seen it or Never, with every mark of it: Undo leaves the ones from evenings before. */
+export function restoreMark(id: number) {
+  return api<UndoResponse>(`/api/feedback/${id}?all=1`, { method: 'DELETE' });
+}
+
 /**
  * Undoes a mark saved for several people. `left` are the rows still there, to try again: those the media server didn't
  * answer for, and those Curatorr itself didn't, with its `error`.

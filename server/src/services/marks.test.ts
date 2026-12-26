@@ -23,6 +23,10 @@ describe('marks, without a media server', () => {
 
   afterEach(() => close());
 
+  /** Undoes one of A's rows, or with `all` restores the movie. */
+  const undo = (id: number, opts?: { all: boolean }) =>
+    undoFeedback(store, a, store.feedbackEntryOf([a.id], id)!, silentLog, opts);
+
   it('saves a row for each person at one moment, in their order, and tells nothing of a server for a skip', async () => {
     const res = await saveFeedback(store, [a, b], up, 'skipped', silentLog, 1_000);
     expect(res.server).toBeUndefined();
@@ -35,16 +39,27 @@ describe('marks, without a media server', () => {
     expect((await saveFeedback(store, [a], up, 'seen', silentLog)).server).toBe('skipped');
   });
 
-  it("undoes a pick's event row by row, and a mark with every mark of its kind", async () => {
+  it("undoes a pick's event row by row, and a mark with those of its kind from the same evening", async () => {
     const [skip] = (await saveFeedback(store, [a], up, 'skipped', silentLog)).ids;
     await saveFeedback(store, [a], up, 'skipped', silentLog);
-    expect(await undoFeedback(store, a, { id: skip!, movieId: up.id, kind: 'skipped' }, silentLog)).toBeUndefined();
+    expect(await undo(skip!)).toBeUndefined();
     expect(store.feedback(a.id).filter((e) => e.kind === 'skipped')).toHaveLength(1);
 
     const [never] = (await saveFeedback(store, [a], up, 'never', silentLog)).ids;
     await saveFeedback(store, [a], up, 'never', silentLog);
-    expect(await undoFeedback(store, a, { id: never!, movieId: up.id, kind: 'never' }, silentLog)).toBe('skipped');
+    expect(await undo(never!)).toBe('skipped');
     expect(store.feedback(a.id).filter((e) => e.kind === 'never')).toEqual([]);
+  });
+
+  it('leaves a mark from an evening before when undoing another, and restores a movie from all of them', async () => {
+    const longAgo = Date.now() - 400 * 24 * 60 * 60 * 1000;
+    const [first] = (await saveFeedback(store, [a], up, 'seen', silentLog, longAgo)).ids;
+    const markedAgain = async () => (await saveFeedback(store, [a], up, 'seen', silentLog)).ids[0]!;
+    await undo(await markedAgain());
+    expect(store.feedback(a.id).map((e) => e.createdAt)).toEqual([longAgo]);
+    await undo(await markedAgain(), { all: true });
+    expect(store.feedback(a.id)).toEqual([]);
+    expect(store.feedbackEntryOf([a.id], first!)).toBeUndefined();
   });
 
   it('keeps one answer to "How was it?" for each person, the last, with the date of the first', async () => {
@@ -59,7 +74,7 @@ describe('marks, without a media server', () => {
 
     // Undo takes it back whole, and leaves the marks.
     await saveFeedback(store, [a], up, 'seen', silentLog, 4_000);
-    expect(await undoFeedback(store, a, { id, movieId: up.id, kind: 'disliked' }, silentLog)).toBeUndefined();
+    expect(await undo(id)).toBeUndefined();
     expect([said(a), said(b)]).toEqual([[['seen', 4_000]], [['loved', 1_500]]]);
   });
 

@@ -1,5 +1,5 @@
 // What a pick's buttons save, and how each is undone: one place for the rules the routes and watching together share.
-import { isMark, isReply, type FeedbackKind, type ServerSyncResult } from '@curatorr/shared';
+import { dayStart, isMark, isReply, type FeedbackKind, type ServerSyncResult } from '@curatorr/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import { transaction } from '../db.ts';
 import type { ProfileRow, StoredMovie, Store } from '../store.ts';
@@ -52,25 +52,28 @@ export async function saveFeedback(
 
 /**
  * Undoes one row of `row`'s feedback. A shown, skipped or played pick just goes, and so does what they said of a movie,
- * so "How was it?" may ask again. A mark goes with every mark of its kind for the movie, and the media server is
- * changed back only where Curatorr changed it: answers what it did then. When that failed the marks stay, since the
- * server still has it, and so does the way to undo it later.
+ * so "How was it?" may ask again. A mark goes with the others of its kind made for the movie that evening, or with `all`
+ * of them (Restore, in Settings): a movie to watch again can be marked Seen it a second time, and undoing that leaves
+ * it seen as it was. The media server is changed back only where those marks changed it: answers what it did then. When
+ * that failed the marks stay, since the server still has it, and so does the way to undo it later.
  */
 export async function undoFeedback(
   store: Store,
   row: ProfileRow,
-  entry: { id: number; movieId: number; kind: FeedbackKind },
+  entry: { id: number; movieId: number; kind: FeedbackKind; createdAt: number },
   log: FastifyBaseLogger,
+  { all = false } = {},
 ): Promise<ServerSyncResult | undefined> {
   if (!isMark(entry.kind)) {
     store.deleteFeedback(row.id, entry.id);
     return undefined;
   }
   const { movieId, kind } = entry;
+  const since = all ? 0 : dayStart(entry.createdAt);
   const movie = store.movie(movieId);
-  const changed = movie && isServerMark(kind) && store.serverSynced(row.id, movieId, kind);
+  const changed = movie && isServerMark(kind) && store.serverSynced(row.id, movieId, kind, since);
   const result = changed ? await revertMark(store, row, movie, kind, log) : 'skipped';
-  if (result !== 'failed') store.deleteMarks(row.id, movieId, kind);
+  if (result !== 'failed') store.deleteMarks(row.id, movieId, kind, since);
   return result;
 }
 

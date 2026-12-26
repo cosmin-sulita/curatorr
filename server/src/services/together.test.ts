@@ -166,6 +166,23 @@ describe('marking a movie watched for everyone who watched it together', () => {
     expect(scrobbled).toEqual([]);
   });
 
+  it('marks it again for whoever saw it long ago, so it rests for them too', async () => {
+    const { store, alex, sam, startedAt, seenBy } = pickedTogether();
+    viewedAt = { 'alex-token': plexSeconds(startedAt + HOUR), 'sam-token': plexSeconds(startedAt - 400 * 24 * HOUR) };
+    await settleTogether(store, silentLog);
+    expect([seenBy(alex), seenBy(sam)]).toEqual([[], [1]]);
+    // Plex had it watched already.
+    expect(scrobbled).toEqual([]);
+  });
+
+  it('leaves them alone while watched movies may come up anyway, as a mark would hide it', async () => {
+    const { store, alex, sam, startedAt, seenBy } = pickedTogether();
+    store.update('app', { includeWatched: true });
+    viewedAt = { 'alex-token': plexSeconds(startedAt + HOUR), 'sam-token': plexSeconds(startedAt - 400 * 24 * HOUR) };
+    await settleTogether(store, silentLog);
+    expect([seenBy(alex), seenBy(sam)]).toEqual([[], []]);
+  });
+
   it("only marks it in Curatorr when it mustn't update Plex", async () => {
     const { store, alex, sam, startedAt, seenBy } = pickedTogether();
     store.update('app', { syncToServer: false });

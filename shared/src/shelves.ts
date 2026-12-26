@@ -1,6 +1,7 @@
-// The first question's shortcuts: what just arrived, and the season's movies.
+// The first question's shortcuts: what just arrived, the season's movies, and what to watch again.
+import type { ComingBack } from './again.ts';
 import { DAY, daysBefore, pickingDay } from './clock.ts';
-import { JUST_ARRIVED, SEASONS, seasonById, type SeasonDef } from './taxonomy.ts';
+import { JUST_ARRIVED, SEASONS, WATCH_AGAIN, seasonById, type SeasonDef } from './taxonomy.ts';
 import { keywordPhrases } from './tagger.ts';
 import type { Movie } from './types.ts';
 
@@ -67,10 +68,29 @@ export function inSeason(m: Movie, season: SeasonDef) {
   );
 }
 
-/** Whether the movie belongs on the shortcut's shelf; without one, every movie does. */
+/**
+ * Whether a movie that's new to someone picking belongs on the shortcut's shelf; without one, every movie does. None
+ * belongs on Watch again.
+ */
 export function matchesShelf(m: Movie, shelf: string | null | undefined, now: number) {
   if (!shelf) return true;
   if (shelf === JUST_ARRIVED.id) return arrivedLately(m, now);
   const season = seasonById.get(shelf);
   return season ? inSeason(m, season) : false;
+}
+
+/**
+ * The movies a shortcut offers; without one, all of `eligible`. A season also brings back those everyone picking saw
+ * long enough ago, last year's among them, and Watch again offers nothing else, without the ones someone found only
+ * fine.
+ */
+export function shelfMovies(eligible: Movie[], shelf: string | null | undefined, now: number, back: ComingBack): Movie[] {
+  if (!shelf) return eligible;
+  if (shelf === WATCH_AGAIN.id) return (back.again ?? []).filter((m) => back.seen?.get(m.id)?.favourite);
+  const movies = eligible.filter((m) => matchesShelf(m, shelf, now));
+  const season = seasonById.get(shelf);
+  if (!season || !back.again) return movies;
+  // Already among them while watched movies may come up anyway.
+  const known = new Set(movies.map((m) => m.id));
+  return [...movies, ...back.again.filter((m) => !known.has(m.id) && inSeason(m, season))];
 }

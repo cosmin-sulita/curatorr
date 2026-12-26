@@ -663,17 +663,24 @@ export class Store {
     this.db.prepare('UPDATE feedback SET plex_synced = 1 WHERE id = ?').run(id);
   }
 
-  /** Whether a "seen" or "later" mark for a movie changed the media server, so that Undo changes it back. */
-  serverSynced(profileId: number, movieId: number, kind: FeedbackKind): boolean {
+  /** Whether a "seen" or "later" mark for a movie, made at `since` or later, changed the media server, so that Undo
+   * changes it back. */
+  serverSynced(profileId: number, movieId: number, kind: FeedbackKind, since = 0): boolean {
     const { synced } = this.db
-      .prepare('SELECT COALESCE(MAX(plex_synced), 0) AS synced FROM feedback WHERE profile_id = ? AND movie_id = ? AND kind = ?')
-      .get(profileId, movieId, kind) as { synced: number };
+      .prepare(`
+        SELECT COALESCE(MAX(plex_synced), 0) AS synced FROM feedback
+        WHERE profile_id = ? AND movie_id = ? AND kind = ? AND created_at >= ?
+      `)
+      .get(profileId, movieId, kind, since) as { synced: number };
     return Boolean(synced);
   }
 
-  /** Removes every "seen" / "never" / "later" mark of one kind for a movie: it can be marked on several nights. */
-  deleteMarks(profileId: number, movieId: number, kind: FeedbackKind) {
-    this.db.prepare('DELETE FROM feedback WHERE profile_id = ? AND movie_id = ? AND kind = ?').run(profileId, movieId, kind);
+  /** Removes the "seen" / "never" / "later" marks of one kind for a movie, which can be marked on several nights: all
+   * of them, or those made at `since` or later. */
+  deleteMarks(profileId: number, movieId: number, kind: FeedbackKind, since = 0) {
+    this.db
+      .prepare('DELETE FROM feedback WHERE profile_id = ? AND movie_id = ? AND kind = ? AND created_at >= ?')
+      .run(profileId, movieId, kind, since);
   }
 
   deleteFeedback(profileId: number, id: number): boolean {

@@ -199,9 +199,23 @@ export function seedDemo(store: Store) {
     store.createLocalProfile('Kids', { restriction: 'older_kid' });
     // Watched over the past weeks, a week apart, so their taste counts from the start.
     const history = (titles: string[]) => titles.map((t, i) => ({ movieId: demoId(t), viewedAt: now - (i + 1) * 7 * DAY }));
+    // And a year or more ago, two months apart, for Watch again.
+    const longAgo = (titles: string[]) =>
+      titles.map((t, i) => ({ movieId: demoId(t), viewedAt: now - (365 + i * 60) * DAY }));
     // Alex has started Back to the Future, so part II comes up as "Next in".
-    store.replaceWatched(alex, history(['The Dark Knight', 'Inception', 'The Godfather', 'Back to the Future']), now);
-    store.replaceWatched(sam, history(['Paddington 2', 'Toy Story']), now);
+    store.replaceWatched(
+      alex,
+      [
+        ...history(['The Dark Knight', 'Inception', 'The Godfather', 'Back to the Future']),
+        ...longAgo(['Elf', 'Raiders of the Lost Ark', 'Jurassic Park', 'Jaws']),
+      ],
+      now,
+    );
+    store.replaceWatched(
+      sam,
+      [...history(['Paddington 2', 'Toy Story']), ...longAgo(['Elf', 'Raiders of the Lost Ark', 'Jurassic Park', 'Up'])],
+      now,
+    );
   }
   // What each profile asked for in Seerr. Rebuilt every start, so older demo databases get them too.
   const profileIds = new Map(store.profileRows({ includeHidden: true }).map((p) => [p.name, p.id]));

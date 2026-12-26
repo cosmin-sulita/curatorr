@@ -1,4 +1,4 @@
-import { JUST_ARRIVED, shelfById, type Pick } from '@curatorr/shared';
+import { JUST_ARRIVED, WATCH_AGAIN, shelfById, type Pick } from '@curatorr/shared';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
 import { Ban, BookmarkCheck, BookmarkMinus, BookmarkPlus, Clapperboard, Eye, Heart, SkipForward } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotionConfig, type PanInfo } from 'motion/react';
@@ -37,6 +37,7 @@ function shelfCopy(shelf: string | null | undefined): { pick: string; more: stri
   const def = shelf ? shelfById.get(shelf) : undefined;
   if (!def) return null;
   if (def.id === JUST_ARRIVED.id) return { pick: 'Just arrived', more: 'More new arrivals' };
+  if (def.id === WATCH_AGAIN.id) return { pick: def.label, more: 'More to watch again' };
   return { pick: `${def.label} pick`, more: `More for ${def.label}` };
 }
 

@@ -43,3 +43,12 @@ export function daysBefore(at: number, now: number) {
 
 /** A number of days back as people say it: today, yesterday, 3 days ago. */
 export const daysAgoLabel = (days: number) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
+
+/** The same for any number of days, in the unit people would use: 3 days ago, 10 months ago, a year ago. */
+export function agoLabel(days: number) {
+  if (days < 30) return daysAgoLabel(days);
+  const months = Math.round(days / 30.44);
+  if (months < 12) return months === 1 ? 'a month ago' : `${months} months ago`;
+  const years = Math.max(1, Math.round(days / 365.25));
+  return years === 1 ? 'a year ago' : `${years} years ago`;
+}

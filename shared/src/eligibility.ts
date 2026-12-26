@@ -14,16 +14,20 @@ export interface ProfileContext {
   includeWatched: boolean;
   /** Where the profile stands in each saga; blocked sequels aren't offered. */
   sagas?: SagaState;
+  /** Movies seen long enough ago to come back (see again.ts), though they were watched or marked "Seen it". */
+  back?: Set<number>;
 }
 
 /**
- * Movies the profile is never offered: marked Seen it or Never, or "Not for me" after watching, and what it watched
- * unless watched movies may come up.
+ * Movies the profile isn't offered: marked Never, or "Not for me" after watching, and, unless they may come back
+ * (`back`), the ones marked Seen it and what it watched, unless watched movies may come up.
  */
-export function excludedIds(ctx: Pick<ProfileContext, 'watched' | 'feedback' | 'includeWatched'>): Set<number> {
+export function excludedIds(ctx: Pick<ProfileContext, 'watched' | 'feedback' | 'includeWatched' | 'back'>): Set<number> {
   const out = new Set<number>();
-  for (const e of ctx.feedback) if (e.kind === 'seen' || e.kind === 'never' || e.kind === 'disliked') out.add(e.movieId);
+  for (const e of ctx.feedback) if (e.kind === 'seen') out.add(e.movieId);
   if (!ctx.includeWatched) for (const id of ctx.watched) out.add(id);
+  for (const id of ctx.back ?? []) out.delete(id);
+  for (const e of ctx.feedback) if (e.kind === 'never' || e.kind === 'disliked') out.add(e.movieId);
   return out;
 }
 
