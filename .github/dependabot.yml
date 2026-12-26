@@ -1,11 +1,11 @@
 # Grouped pull requests against develop, monthly for npm and the Actions, weekly for the Dockerfile. Their subjects use
 # chore, ci and build, which stay out of What's new. A new version waits a week first, since a hijacked package is
-# usually caught by then.
+# usually caught by then. Security fixes come at once. There's no target-branch on purpose: develop is the default
+# branch anyway, and naming one would keep these settings from the security fixes.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    target-branch: develop
     schedule:
       interval: monthly
     cooldown:
@@ -13,11 +13,14 @@ updates:
     commit-message:
       prefix: chore
       include: scope
-    # Minor and patch updates come together; each major comes on its own.
+    # Minor and patch updates come together; each major comes on its own. Security fixes come together, majors included.
     groups:
       npm:
         patterns: ['*']
         update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ['*']
     ignore:
       # Node's types stay at the image's major, so the typecheck turns down newer APIs.
       - dependency-name: '@types/node'
@@ -25,7 +28,6 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
-    target-branch: develop
     schedule:
       interval: monthly
     cooldown:
@@ -41,7 +43,6 @@ updates:
   # they bring Node's security releases; node-security.yml warns when one is still missing.
   - package-ecosystem: docker
     directory: /
-    target-branch: develop
     schedule:
       interval: weekly
     cooldown:
