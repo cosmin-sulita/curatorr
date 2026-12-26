@@ -9,8 +9,8 @@ import type { useLongPress } from '../../lib/longPress';
 const requested = (p: Pick) => p.reasons.some((r) => r.kind === 'requested');
 
 /**
- * "Other good picks": a rail of posters. A tap makes one the pick; its … button opens its menu, and so does holding the
- * poster down or right-clicking it.
+ * "Other good picks": a rail of posters. A tap makes one the pick; holding it down or right-clicking it opens its menu,
+ * and so does its … button, for a mouse, the keyboard and screen readers.
  * It fades in just after the details when it first appears, not again on each pass.
  */
 export function OtherPicks({
@@ -46,7 +46,7 @@ export function OtherPicks({
       >
         {/* relative: the screen-reader text is absolutely positioned, and the rail only clips it inside its card. */}
         {picks.map((p) => (
-          <li key={p.movie.id} className="relative w-28 shrink-0 snap-start sm:w-36">
+          <li key={p.movie.id} className="group/poster relative w-28 shrink-0 snap-start sm:w-36">
             <button
               // Held down, or with a right click or the menu key, it opens a menu of its own (PosterMenu).
               {...hold((el) => onMenu(p, el))}
@@ -84,14 +84,15 @@ export function OtherPicks({
                 {p.movie.year && <span>{p.movie.year}</span>}
               </span>
             </button>
-            {/* Over the poster's corner, but no part of its button. Drawn small, with 44 points to tap. */}
+            {/* Over the poster's corner, but no part of its button. Only shown to a mouse on the poster or the keyboard's
+                focus, and until then a tap there is the poster's. Always in the page, for screen readers. */}
             <span className="pointer-events-none absolute inset-x-0 top-0 aspect-[2/3]">
               <button
                 type="button"
                 aria-haspopup="menu"
                 aria-label={`More for ${p.movie.title}`}
                 onClick={(e) => onMenu(p, e.currentTarget.closest('li')!)}
-                className="press pointer-events-auto absolute right-1.5 bottom-1.5 grid size-8 place-items-center rounded-full bg-ink/70 text-white ring-1 ring-white/20 transition before:absolute before:-inset-1.5 before:content-[''] hover:bg-ink/90"
+                className="press pointer-events-none absolute right-1.5 bottom-1.5 grid size-8 place-items-center rounded-full bg-ink/70 text-white opacity-0 ring-1 ring-white/20 transition group-hover/poster:pointer-events-auto group-hover/poster:opacity-100 before:absolute before:-inset-1.5 before:content-[''] hover:bg-ink/90 focus-visible:opacity-100"
               >
                 <Ellipsis className="size-4.5" aria-hidden />
               </button>
