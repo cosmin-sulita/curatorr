@@ -27,6 +27,7 @@ import { ProfilesScreen } from './screens/Profiles';
 import { SettingsScreen } from './screens/Settings';
 import { SetupScreen } from './screens/Setup';
 import { VerdictsScreen } from './screens/Verdicts';
+import { WhyMovieScreen, WhyScreen } from './screens/Why';
 import { WizardScreen } from './screens/Wizard';
 
 export function App() {
@@ -216,6 +217,9 @@ function screenFor(path: string, search: URLSearchParams, s: AppStatus): { scree
   if (isMarkList(list)) return { screen: <MarksScreen list={list} /> };
   if (list === VERDICT_LIST.id) return { screen: <VerdictsScreen /> };
   if (list === 'genres') return { screen: <GenresScreen /> };
+  if (list === 'why') return { screen: <WhyScreen search={search} /> };
+  const why = /^\/settings\/why\/(\d+)$/.exec(path)?.[1];
+  if (why) return { screen: <WhyMovieScreen key={why} movieId={Number(why)} /> };
 
   const step = /^\/ask\/([a-z]+)$/.exec(path)?.[1];
   if (isStep(step)) return { screen: <WizardScreen step={step} search={search} /> };

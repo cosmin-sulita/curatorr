@@ -7,7 +7,7 @@ import { Title } from '../components/Title';
 import { Button, Img, Notice, Pending, PICTURE, SearchField, sized, Spinner } from '../components/ui';
 import { errorMessage, useLikeSeeds, useStatus } from '../lib/api';
 import { serverName } from '../lib/format';
-import { navigate, withQuery } from '../lib/router';
+import { useUrlSearch, withQuery } from '../lib/router';
 import { ENTERED, ENTRANCE_SPRING, tapped, useAdvance, useEntrance, useLookAhead } from '../lib/wizard';
 
 /** How long a poster stays on screen before its pick loads ahead. On arrival, taps wait out 300 ms anyway. */
@@ -54,19 +54,10 @@ function usePostersOnScreen(list: RefObject<HTMLUListElement | null>, seeds: Lik
 
 /** "Something like…": pick a movie you loved, then get unwatched ones that resemble it. */
 export function LikeScreen({ search }: { search: URLSearchParams }) {
-  const query = search.get('q') ?? '';
-  const [text, setText] = useState(query);
+  const { query, text, setText, commit } = useUrlSearch('/like', search);
   const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useLikeSeeds(query);
   const { data: status } = useStatus();
   const searching = query !== '';
-
-  // The search lives in the URL, so Back from a pick returns to the same results.
-  const commit = (value: string) => navigate(withQuery('/like', { q: value.trim() }), { replace: true });
-  useEffect(() => {
-    if (text.trim() === query) return;
-    const timer = setTimeout(() => commit(text), 200);
-    return () => clearTimeout(timer);
-  }, [text, query]); // Not `commit`, a new function on every render that only reads its argument
 
   // The pick opens once it has loaded. The picks of the posters on screen load ahead, so a tap moves on at once; any
   // other starts loading as a finger lands on it, and its poster stays pressed until then.
@@ -96,7 +87,7 @@ export function LikeScreen({ search }: { search: URLSearchParams }) {
         <SearchField
           value={text}
           onChange={setText}
-          onSearch={() => commit(text)}
+          onSearch={commit}
           label="Search your library"
           placeholder="Search your library"
           className="mt-6"

@@ -12,7 +12,6 @@ Ideas with no plan yet.
 - **"Which have you seen?"** Someone new taps the posters of movies they've already seen, so those don't fill their first evenings. Reading a Letterboxd export could do the same.
 - **"What's wrong with these?"** After a few passes, say what's wrong (too long, too heavy, too old) and get different picks.
 - **Play on the TV.** Start the pick on a TV that has Jellyfin open. Jellyfin only: as far as we know, Plex has no supported way to do this.
-- **"Why isn't this offered?"** Search for a movie in Settings and see what keeps it out of each person's picks.
 - **4K, HDR and languages.** Ask for a movie in 4K or HDR, or in a certain language.
 - **Year in review.** What you watched, your top moods and who you watched with.
 - **Tonight's pick on a dashboard.** A private address that Home Assistant or Homepage can read it from.

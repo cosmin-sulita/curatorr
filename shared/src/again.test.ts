@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { seenBefore, type PastViewer } from './again.ts';
+import { isRested, restedFrom, seenBefore, type PastViewer } from './again.ts';
 import { agoLabel, eligibleMovies, rankMovies, seenReasons, shelfMovies, wizardOptions, type RankOptions } from './scoring.ts';
 import { rankSimilar } from './similar.ts';
 import { DAY, movieMaker } from './testing.ts';
@@ -42,6 +42,15 @@ describe('seenBefore', () => {
     const at = (now: string) => rested(alex, { now: Date.parse(now) });
     expect([at('2026-12-17T22:30:00Z'), at('2026-12-18T03:30:00Z')]).toEqual([false, false]);
     expect([at('2026-12-18T04:30:00Z'), at('2026-12-18T23:30:00Z')]).toEqual([true, true]);
+  });
+
+  it('says from which evening on, also across the nights the clocks change', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    for (const at of ['2026-01-10T03:59:59-05:00', '2026-01-10T04:00:00-05:00', '2026-05-15T21:00:00-04:00', '2026-05-15T03:30:00-04:00']) {
+      const from = restedFrom(Date.parse(at));
+      expect([isRested(Date.parse(at), from), isRested(Date.parse(at), from - 1)], at).toEqual([true, false]);
+      expect(new Date(from).getHours(), at).toBe(4);
+    }
   });
 
   it('brings back what was watched last December by this one', () => {

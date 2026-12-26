@@ -3,9 +3,12 @@ import {
   eligibleMovies,
   formatRuntime,
   matchesShelf,
+  personalAdjustment,
   pickingDay,
+  profileSignals,
   qualityScore,
   rankMovies,
+  skippedUntil,
   surpriseOrder,
   tastePoints,
   wizardOptions,
@@ -182,6 +185,22 @@ describe('rankMovies', () => {
     const weaker = movie({ ratings: { rt: 60 } });
     const aWeek = [1, 2, 3, 4, 5, 6, 7].map((d) => ({ movieId: strong.id, kind: 'shown' as const, createdAt: NOW - d * DAY }));
     expect(rank([strong, weaker], {}, aWeek)[0]!.movie.id).toBe(weaker.id);
+  });
+
+  it('knows until when skips keep a movie down', () => {
+    const a = movie();
+    const lowered = (skips: number[], now: number) => {
+      const events = skips.map((createdAt) => ({ movieId: a.id, kind: 'skipped' as const, createdAt }));
+      return personalAdjustment(a, profileSignals(events, { now, seed: 's' }), { now, seed: 's' }).parts.skip < 0;
+    };
+    // One, several, and so many that the first are forgotten before the last one's time is up.
+    for (const days of [[0], [3], [40, 5], [60, 30, 1], [80, 75, 70, 60, 50, 40, 2], [89, 88, 87, 86, 85, 84, 10]]) {
+      const skips = days.map((d) => NOW - d * DAY);
+      const until = skippedUntil(skips, NOW);
+      const label = days.join();
+      for (let now = NOW; now < until; now += DAY / 4) expect(lowered(skips, now), label).toBe(true);
+      expect(lowered(skips, until), label).toBe(false);
+    }
   });
 
   it('keeps a movie down longer each time it is skipped', () => {

@@ -110,6 +110,75 @@ export interface GenreChoice {
   ruledOut: boolean;
 }
 
+/**
+ * Something that keeps a movie out of the usual picks. `who` holds the ids of the profiles it goes for, `at` is when
+ * they said or did it, the last time.
+ */
+export type WhyReason =
+  | { kind: 'never' | 'disliked'; who: number[]; at: number }
+  | {
+      kind: 'seen';
+      people: SeenBy[];
+      /** Everyone picking has seen it, so it only ever comes back on a shortcut. */
+      all: boolean;
+      /** When it can come back, if this is all that keeps it out and it does. */
+      from: number | null;
+      /** The shortcut that offers it now. */
+      on: string | null;
+    }
+  | { kind: 'genre'; who: number[]; genre: string }
+  /** An earlier part of its saga that comes first. */
+  | { kind: 'saga'; first: ListedMovie }
+  /**
+   * What they can open on the media server leaves it out, or, while that isn't known, its age rating does. `unread`:
+   * Curatorr hasn't read yet what they can open.
+   */
+  | { kind: 'limits'; who: number[]; limit: 'library' | 'rating' | 'unread' }
+  /** The media server doesn't have it. */
+  | { kind: 'server' };
+
+/** Someone who has seen a movie: whether they watched it, and when if that's known, and when they marked it "Seen it". */
+export interface SeenBy {
+  id: number;
+  watched: boolean;
+  at: number | null;
+  marked: number | null;
+}
+
+/** Something that makes a movie rank lower tonight, though it can come up. */
+export type WhyLower =
+  /** "Not tonight". `tonight`: it waits behind the others until 4 am. */
+  | { kind: 'skipped'; at: number; times: number; until: number; tonight: boolean }
+  | { kind: 'shown'; evenings: number }
+  /** Some of those picking have seen it. */
+  | { kind: 'seen'; who: number[] }
+  | { kind: 'taste' }
+  | { kind: 'ratings'; critics: number | null; audience: { site: 'IMDb' | 'TMDB'; score: number } | null };
+
+/**
+ * Where a movie ranks tonight, from 1, among the ones that can come up, and in the genre where it does best, if picking
+ * that would show it.
+ */
+export interface WhyPlace {
+  at: number;
+  of: number;
+  best: { genre: string; at: number; of: number } | null;
+  lower: WhyLower[];
+}
+
+/** What keeps a movie from these profiles picking together, or from one on its own; its place when nothing does. */
+export interface WhyAnswer {
+  people: { id: number; name: string }[];
+  reasons: WhyReason[];
+  place: WhyPlace | null;
+}
+
+/** GET /api/why/:movieId. The first answer is for whoever is picking on this device; administrators get everyone's. */
+export interface WhyResponse {
+  movie: ListedMovie & { certification: string | null };
+  answers: WhyAnswer[];
+}
+
 /** Answers collected by the wizard. `null`/undefined means "any". */
 export interface Criteria {
   genre?: string | null;

@@ -45,23 +45,24 @@ import type { ProfileRow, StoredMovie, Store } from '../store.ts';
 import { jellyfinCopies } from './jellyfin.ts';
 import { ensurePlexIds } from './plexLibrary.ts';
 
-/** "Something like…" lists this many recently watched movies, or search results. */
+/** "Something like…" lists this many recently watched movies. */
 const LIKE_RECENT = 60;
-const LIKE_SEARCH = 30;
+/** A search of the library finds this many. */
+const SEARCH_RESULTS = 30;
 
 function allowedCerts(restriction: string | null): Set<string> | null {
   const certs = restriction ? RESTRICTION_CERTS[restriction as keyof typeof RESTRICTION_CERTS] : undefined;
   return certs ? new Set(certs) : null;
 }
 
-type Limits = Pick<ProfileContext, 'allowedCerts' | 'available'>;
+export type Limits = Pick<ProfileContext, 'allowedCerts' | 'available'>;
 
 /**
  * What some people may all see, for `allowedFor`. The media server knows best what each can open, so its list decides
  * once Curatorr has read it (`available`). Until then a parental limit's ratings stand in: they're only an estimate,
  * and an account Plex merely calls "restricted" gets the strictest.
  */
-function limitsOf(people: { restriction: string | null; available: Set<number> | null }[]): Limits {
+export function limitsOf(people: { restriction: string | null; available: Set<number> | null }[]): Limits {
   return {
     allowedCerts: intersection(people.map((p) => (p.available ? null : allowedCerts(p.restriction)))),
     available: intersection(people.map((p) => p.available)),
@@ -154,6 +155,14 @@ const union = <T>(sets: Iterable<T>[]) => new Set(sets.flatMap((s) => [...s]));
 /** The movies a profile wants to watch (see `wantedIds` in shared). */
 const wantedOf = (d: { watchlist: Set<number>; feedback: FeedbackEvent[] }) => wantedIds(d.watchlist, d.feedback);
 
+/** The movies someone watched, and all they have seen: for sagas, that also covers "Seen it". */
+export function seenBy(d: Pick<ProfileData, 'watched' | 'feedback' | 'server'>) {
+  const watched = new Set(d.watched.map((w) => w.movieId));
+  // Without a media server, only what they said of a movie ("How was it?") tells that they watched it.
+  if (!d.server) for (const e of d.feedback) if (isVerdict(e.kind)) watched.add(e.movieId);
+  return { watched, seen: new Set([...watched, ...d.feedback.flatMap((e) => (e.kind === 'seen' ? [e.movieId] : []))]) };
+}
+
 /** What every non-null set holds; null when none limits anything. */
 function intersection<T>(sets: (Set<T> | null)[]): Set<T> | null {
   const limits = sets.filter((s): s is Set<T> => s != null);
@@ -186,11 +195,7 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
   const server = d.server;
   const requireServer = server && d.movies.some((m) => onServer(m, server)) ? server : null;
   const views = members.map((m) => {
-    const watched = new Set(m.watched.map((w) => w.movieId));
-    // Without a media server, only what they said of a movie ("How was it?") tells that they watched it.
-    if (!server) for (const e of m.feedback) if (isVerdict(e.kind)) watched.add(e.movieId);
-    // For sagas, "watched" also covers "Seen it".
-    const seen = new Set([...watched, ...m.feedback.filter((e) => e.kind === 'seen').map((e) => e.movieId)]);
+    const { watched, seen } = seenBy(m);
     // Only requests still waiting to be watched get the boost and the label.
     const requested = d.boostRequests ? m.requested.difference(seen) : new Set<number>();
     return { m, watched, seen, requested, wanted: wantedOf(m) };
@@ -327,6 +332,12 @@ export interface Prepared {
   picking: Picking;
 }
 
+/** `Prepared` worked out from the store, without keeping it as `pickingFor` does. */
+export function prepare(store: Store, rows: ProfileRow[], now: number, { taste = false } = {}): Prepared {
+  const group = groupData(store, rows);
+  return { group, picking: picking(group, now, { taste }) };
+}
+
 /** The groups worked out last for each store, and the database version they were read at. */
 const prepared = new WeakMap<Store, { version: number; groups: Map<string, Prepared> }>();
 /** A profile with and without taste, and a group or two. */
@@ -348,8 +359,7 @@ export function pickingFor(store: Store, rows: ProfileRow[], now: number, { tast
   let found = kept.groups.get(key);
   if (found) kept.groups.delete(key);
   else {
-    const group = groupData(store, rows);
-    found = { group, picking: picking(group, now, { taste }) };
+    found = prepare(store, rows, now, { taste });
     if (kept.groups.size >= KEEP_GROUPS) kept.groups.delete(kept.groups.keys().next().value!);
   }
   // The most recent last, so the first one is the one asked for longest ago.
@@ -432,24 +442,28 @@ export function likeSeeds(store: Store, rows: ProfileRow[], q = ''): LikeSeed[] 
     watched: watchedAt.has(m.id),
   });
 
-  const query = fold(q.trim());
-  if (!query) {
+  if (!q.trim()) {
     return movies
       .filter((m) => watchedAt.has(m.id) && !disliked.has(m.id) && !isRuledOut(m, ctx.ruledOut))
       .sort((a, b) => watchedAt.get(b.id)! - watchedAt.get(a.id)! || a.title.localeCompare(b.title))
       .slice(0, LIKE_RECENT)
       .map(toSeed);
   }
+  return searchTitles(movies, q, (m) => watchedAt.has(m.id)).map(toSeed);
+}
+
+/** The movies whose title has `q` in it: `first` ones first, then titles that start with it, then by rating. */
+export function searchTitles<T extends Movie>(movies: T[], q: string, first: (m: T) => boolean = () => false): T[] {
+  const query = fold(q.trim());
   return movies
     .flatMap((m) => {
       const title = fold(m.title);
       if (!title.includes(query)) return [];
-      return [{ m, watched: watchedAt.has(m.id), prefix: title.startsWith(query), quality: qualityScore(m.ratings) }];
+      return [{ m, first: first(m), prefix: title.startsWith(query), quality: qualityScore(m.ratings) }];
     })
     .sort(
-      (a, b) =>
-        Number(b.watched) - Number(a.watched) || Number(b.prefix) - Number(a.prefix) || b.quality - a.quality,
+      (a, b) => Number(b.first) - Number(a.first) || Number(b.prefix) - Number(a.prefix) || b.quality - a.quality,
     )
-    .slice(0, LIKE_SEARCH)
-    .map(({ m }) => toSeed(m));
+    .slice(0, SEARCH_RESULTS)
+    .map(({ m }) => m);
 }

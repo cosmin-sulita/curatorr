@@ -16,12 +16,14 @@ import {
   type GenreChoice,
   type HiddenMovie,
   type LikeSeed,
+  type ListedMovie,
   type Profile,
   type ProfileChoice,
   type RecommendationsResponse,
   type SettingsResponse,
   type UndoResponse,
   type WatchlistRemoval,
+  type WhyResponse,
   type WizardOptionsResponse,
   type WizardStep,
 } from '@curatorr/shared';
@@ -163,13 +165,14 @@ export const keys = {
   like: ['like'],
   hidden: ['hidden'],
   genres: ['genres'],
+  why: ['why'],
 } as const;
 
 /**
- * What the profile picks from, besides the picks themselves: the questions, "Something like…"'s seeds, its lists and the
- * genres it ruled out.
+ * What the profile picks from, besides the picks themselves: the questions, "Something like…"'s seeds, its lists, the
+ * genres it ruled out, and why a movie isn't offered.
  */
-const QUESTION_KEYS = [keys.wizard, keys.like, keys.hidden, keys.genres];
+const QUESTION_KEYS = [keys.wizard, keys.like, keys.hidden, keys.genres, keys.why];
 
 /**
  * After a mark (Seen it, Never, Watchlist) or its Undo, or on a new evening: the questions' counts, "Something like…"'s
@@ -200,10 +203,10 @@ export function refreshPicking(qc: QueryClient) {
 
 /**
  * After a change to who may do what: an administrator signed in or out, setup finished, or a profile got or lost a PIN.
- * The status, Settings and the profiles (which are locked here) follow.
+ * The status, Settings and the profiles (which are locked here) follow, and whose answers "Why isn't this offered?" has.
  */
 export function afterAccessChange(qc: QueryClient) {
-  return Promise.all([keys.status, keys.settings, keys.profiles].map((key) => qc.invalidateQueries({ queryKey: key })));
+  return Promise.all([keys.status, keys.settings, keys.profiles, keys.why].map((key) => qc.invalidateQueries({ queryKey: key })));
 }
 
 export function useStatus() {
@@ -368,6 +371,21 @@ export function useGenres() {
 /** Rules a genre out for the profile, or lets it back in. */
 export const saveRuledOut = (genre: string, ruledOut: boolean) =>
   api<GenreChoice[]>('/api/genres', { method: 'PUT', json: { genre, ruledOut } });
+
+/** The library's movies matching `q`, to ask why one isn't offered. */
+export function useWhySearch(q: string) {
+  return useQuery({
+    queryKey: [...keys.why, 'search', q],
+    queryFn: () => api<ListedMovie[]>(withQuery('/api/why', { q })),
+    placeholderData: keepPreviousData,
+    enabled: q !== '',
+  });
+}
+
+/** What keeps a movie out of the picks, or where it ranks. */
+export function useWhy(movieId: number) {
+  return useQuery({ queryKey: [...keys.why, movieId], queryFn: () => api<WhyResponse>(`/api/why/${movieId}`) });
+}
 
 /** Everything below depends on who is watching. */
 function newViewers(qc: QueryClient) {

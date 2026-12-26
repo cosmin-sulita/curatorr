@@ -8,8 +8,10 @@ import {
   type GenreChoice,
   type HiddenMovie,
   type LikeSeed,
+  type ListedMovie,
   type Profile,
   type RecommendationsResponse,
+  type WhyResponse,
   type WizardOptionsResponse,
 } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -139,6 +141,25 @@ describe('API (demo data)', () => {
     for (const payload of [{ genre: 'Nope', ruledOut: true }, { genre: 'Horror' }, {}]) {
       expect((await save(payload)).statusCode).toBe(400);
     }
+  });
+
+  it("says why a movie isn't offered, and keeps a kid's profile to its own answer, also where settings are open", async () => {
+    const search = async (q: string, as = cookie) => (await get<ListedMovie[]>(`/api/why?q=${encodeURIComponent(q)}`, as)).body;
+    const [shaun] = await search('shaun');
+    const why = (as = cookie) => get<WhyResponse>(`/api/why/${shaun!.id}`, as);
+    const names = ({ body }: { body: WhyResponse }) => body.answers.map((a) => a.people.map((p) => p.name).join('+'));
+    // In the demo everyone may manage Curatorr, so everyone's answer shows.
+    expect(names(await why())).toEqual(['Alex', 'Kids', 'Sam']);
+    expect((await why()).body.answers[0]).toMatchObject({ reasons: [], place: { at: expect.any(Number) } });
+    await app.inject({ method: 'POST', url: '/api/feedback', headers: { cookie }, payload: { movieId: shaun!.id, kind: 'never' } });
+    expect((await why()).body.answers[0]).toMatchObject({ reasons: [{ kind: 'never' }], place: null });
+    // R-rated, so not for Kids, on their own or in front of a group.
+    const kids = await cookieFor('Kids');
+    expect(await search('shaun', kids)).toEqual([]);
+    expect((await why(kids)).status).toBe(404);
+    const [allowed] = await search('back to the future', kids);
+    expect(names(await get<WhyResponse>(`/api/why/${allowed!.id}`, kids))).toEqual(['Kids']);
+    expect((await get('/api/why/nope')).status).toBe(400);
   });
 
   it('undoes a skip, so the pick is back on top', async () => {

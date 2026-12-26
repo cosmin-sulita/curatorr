@@ -15,9 +15,12 @@ import {
   type FeedbackResponse,
   type GenreChoice,
   type HiddenMovie,
+  type ListedMovie,
   type UndoResponse,
   type WatchlistRemoval,
+  type WhyResponse,
 } from '@curatorr/shared';
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { parse, type RouteModule } from '../context.ts';
 import { HttpError } from '../http.ts';
@@ -26,6 +29,7 @@ import {
   genresFor,
   likeSeeds,
   limitsFor,
+  isLimited,
   onWatchlistOf,
   optionsFor,
   recommendFor,
@@ -33,7 +37,8 @@ import {
   toListed,
 } from '../services/recommend.ts';
 import { startedTogether } from '../services/together.ts';
-import { requireGroup, requireProfile } from '../session.ts';
+import { whyFor, whySearch } from '../services/why.ts';
+import { isAdmin, requireGroup, requireProfile } from '../session.ts';
 import type { ProfileRow, StoredMovie, Store } from '../store.ts';
 
 /** An answer to one question: one Curatorr offers, or none. "No preference" counts as none. */
@@ -188,6 +193,27 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     );
     store.setRuledOut(profile.id, genre, ruledOut);
     return genresFor(store, profile);
+  });
+
+  /**
+   * Whose answers "Why isn't this offered?" gives: those picking on this device, and everyone's to an administrator.
+   * Not while a profile with parental limits holds the device, even one still signed in to settings.
+   */
+  const asking = (req: FastifyRequest) => {
+    const group = requireGroup(req, store);
+    return { group, admin: isAdmin(req, store) && !isLimited(store, group[0]!) };
+  };
+
+  app.get('/api/why', async (req): Promise<ListedMovie[]> => {
+    const { group, admin } = asking(req);
+    const { q } = parse(z.object({ q: z.string().max(100).optional() }), req.query);
+    return whySearch(store, group, q, admin);
+  });
+
+  app.get('/api/why/:movieId', async (req): Promise<WhyResponse> => {
+    const { group, admin } = asking(req);
+    const { movieId } = parse(z.object({ movieId: z.coerce.number().int() }), req.params);
+    return whyFor(store, group, movieId, admin);
   });
 
   /**

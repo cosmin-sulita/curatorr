@@ -69,6 +69,20 @@ function latestByKind(feedback: FeedbackEvent[], kind: FeedbackEvent['kind']) {
   return map;
 }
 
+/**
+ * When a movie skipped at these moments stops ranking lower for it, as `personalAdjustment` counts them. That can be
+ * once a skip is forgotten, since each one left makes it longer.
+ */
+export function skippedUntil(skips: number[], now: number) {
+  const left = skips.filter((at) => now - at < SKIP_MEMORY).sort((a, b) => a - b);
+  const last = left.at(-1) ?? 0;
+  const over = left.map((_, gone) => {
+    const forgotten = gone ? left[gone - 1]! + SKIP_MEMORY : 0;
+    return Math.max(forgotten, last + SKIP_WINDOW * (left.length - gone));
+  });
+  return Math.min(...over);
+}
+
 /** What the profile did lately, looked up once per ranking. */
 export interface ProfileSignals {
   /** When each movie was last skipped, and how many times in the last 90 days. */
