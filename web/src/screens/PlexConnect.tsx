@@ -36,10 +36,10 @@ export function PlexConnect({
           <Button variant="primary" size="lg" onClick={signIn.start} loading={signIn.waiting}>
             {signIn.waiting ? 'Waiting for Plex…' : 'Sign in with Plex'}
           </Button>
-          {/* For a Plex window closed without signing in, which Curatorr can't tell. */}
+          {/* For a Plex window closed without signing in, which Curatorr can't tell. Settings has a Cancel of its own. */}
           {signIn.waiting && (
             <Button variant="ghost" size="lg" onClick={signIn.cancel}>
-              Cancel
+              Stop waiting
             </Button>
           )}
         </div>
