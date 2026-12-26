@@ -97,10 +97,14 @@ export function SettingsScreen() {
 
           <div className="mt-8 space-y-5">
             {status?.update && <UpdateAvailable release={status.update} running={status.version} />}
-            {status?.profile && <ProfileLists server={status.server} />}
+            {status?.profile && <ProfileCards server={status.server} />}
             {!isAdmin && <AdminSignIn server={status?.server ?? null} />}
-            {isAdmin && settings.isLoading && <Spinner />}
-            {isAdmin && settings.error && (
+            {isAdmin && settings.isLoading && (
+              <div className="grid place-items-center py-16">
+                <Spinner className="size-8" />
+              </div>
+            )}
+            {isAdmin && settings.error && !settings.data && (
               <div className="flex flex-col items-start gap-3">
                 <Notice>{errorMessage(settings.error)}</Notice>
                 <Button onClick={() => settings.refetch()} loading={settings.isFetching}>
@@ -207,19 +211,27 @@ function UpdateAvailable({ release, running }: { release: NonNullable<AppStatus[
   );
 }
 
+/** Under a card's title until there's something to say: a line's height, or that it couldn't be loaded. */
+const notYet = ({ error }: { error: unknown }) => (error ? "Couldn't load" : '\u00a0');
+
+/** As tall as a card with posters, so the sections below stay put when the lists arrive. */
+const PROFILE_CARD = 'min-h-20 sm:min-h-22';
+
 /**
- * The profile's own lists: movies on its watchlist (its media server's too), movies it hid from picks, and what it said
- * of the ones it watched. Each card shows how many and the latest posters, and opens the whole list, to change it. Then
- * the genres it never wants, what keeps any one movie out, and its year in review.
+ * The profile's own part of Settings. Its lists: movies on its watchlist (its media server's too), movies it hid from
+ * picks, and what it said of the ones it watched. Each card shows how many and the latest posters, and opens the whole
+ * list, to change it. Then the genres it never wants, what keeps any one movie out, and its year in review.
  */
-function ProfileLists({ server }: { server: MediaServer | null }) {
+function ProfileCards({ server }: { server: MediaServer | null }) {
   const marked = useHidden();
   const genres = useGenres();
   const year = useYearReview();
+  const latestYear = year.data?.years[0];
+  // What's on screen already stays when loading it again fails.
+  const failed = [marked, genres, year].filter((q) => q.error && !q.data);
   return (
-    <section>
-      <h2 className="text-lg font-semibold">Your lists</h2>
-      <div className="mt-3 grid gap-3">
+    <>
+      <CardGroup title="Your lists">
         {PROFILE_LISTS.map(({ id, kinds, title, Icon, hint, addAt }) => {
           const movies = marked.data?.filter((m) => kinds.includes(m.kind)) ?? [];
           const posters = movies.flatMap((m) => (m.movie.posterUrl ? [m.movie.posterUrl] : [])).slice(0, 3);
@@ -228,43 +240,58 @@ function ProfileLists({ server }: { server: MediaServer | null }) {
               key={id}
               // An empty list has nothing to open: its card says how to add to it instead, or opens where to.
               to={movies.length ? `/settings/${id}` : marked.data && addAt}
-              // As tall as a card with posters, so the sections below stay put when the lists arrive.
-              className="min-h-20 sm:min-h-22"
+              empty={Boolean(marked.data) && !movies.length && !addAt}
+              className={PROFILE_CARD}
               icon={<Icon className="size-5" strokeWidth={1.75} aria-hidden />}
               title={title}
-              subtitle={!marked.data ? ' ' : movies.length ? plural(movies.length, 'movie') : hint(server)}
+              subtitle={!marked.data ? notYet(marked) : movies.length ? plural(movies.length, 'movie') : hint(server)}
               posters={posters}
             />
           );
         })}
+      </CardGroup>
+      <CardGroup title="Your picks and your year">
         <FanCard
           to="/settings/genres"
-          className="min-h-20 sm:min-h-22"
+          className={PROFILE_CARD}
           icon={<Shapes className="size-5" strokeWidth={1.75} aria-hidden />}
           title="Genres"
-          subtitle={genres.data ? genresHint(genres.data) : ' '}
+          subtitle={genres.data ? genresHint(genres.data) : notYet(genres)}
         />
         <FanCard
           to="/settings/why"
-          className="min-h-20 sm:min-h-22"
+          className={PROFILE_CARD}
           icon={<CircleQuestionMark className="size-5" strokeWidth={1.75} aria-hidden />}
           title="Why isn't this offered?"
           subtitle="See what keeps a movie out of picks"
         />
         <FanCard
-          to={year.data?.years[0] && yearUrl(year.data.years[0].year)}
-          className="min-h-20 sm:min-h-22"
+          to={latestYear && yearUrl(latestYear.year)}
+          empty={Boolean(year.data) && !latestYear}
+          className={PROFILE_CARD}
           icon={<CalendarHeart className="size-5" strokeWidth={1.75} aria-hidden />}
           title="Year in review"
-          subtitle={year.data ? yearHint(year.data) : ' '}
+          subtitle={year.data ? yearHint(year.data) : notYet(year)}
           posters={lastPosters(year.data?.review ?? null).slice(0, 3)}
         />
-      </div>
-      {marked.error && (
-        <div className="mt-3">
-          <Notice>{errorMessage(marked.error)}</Notice>
+      </CardGroup>
+      {failed[0] && (
+        <div className="flex flex-col items-start gap-3">
+          <Notice>{errorMessage(failed[0].error)}</Notice>
+          <Button onClick={() => failed.forEach((q) => void q.refetch())} loading={failed.some((q) => q.isFetching)}>
+            Try again
+          </Button>
         </div>
       )}
+    </>
+  );
+}
+
+function CardGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <div className="mt-3 grid gap-3">{children}</div>
     </section>
   );
 }

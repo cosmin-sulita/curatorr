@@ -41,6 +41,7 @@ export function FanCard({
   title,
   subtitle,
   posters = [],
+  empty = false,
   className,
 }: {
   to?: string;
@@ -50,14 +51,23 @@ export function FanCard({
   title: string;
   subtitle: ReactNode;
   posters?: string[];
+  /** There's nothing to open, for good and not just while it loads: the icon dims, so it doesn't look like a link. */
+  empty?: boolean;
   className?: string;
 }) {
   const content = (
     <>
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-raised text-indigo-300">{icon}</span>
+      <span
+        className={clsx(
+          'grid size-11 shrink-0 place-items-center rounded-xl bg-raised',
+          empty ? 'text-faint' : 'text-indigo-300',
+        )}
+      >
+        {icon}
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block leading-snug font-semibold">{title}</span>
-        <span className="block text-sm text-muted">{subtitle}</span>
+        <span className="block text-sm text-balance text-muted">{subtitle}</span>
       </span>
       {posters.length > 0 && <PosterFan images={posters} />}
     </>

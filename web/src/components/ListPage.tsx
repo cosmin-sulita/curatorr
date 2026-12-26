@@ -85,7 +85,7 @@ export function ListPage<T extends { movie: ListedMovie }>({
           </div>
         )}
 
-        {marked.error && (
+        {marked.error && !marked.data && (
           <div className="mt-6 flex flex-col items-start gap-3">
             <Notice>{errorMessage(marked.error)}</Notice>
             <Button onClick={() => marked.refetch()}>Try again</Button>
