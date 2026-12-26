@@ -12,7 +12,6 @@ Ideas with no plan yet.
 - **Your Letterboxd history.** Read a Letterboxd export, so the movies you logged there count as seen.
 - **Play on the TV.** Start the pick on a TV that has Jellyfin open. Jellyfin only: as far as we know, Plex has no supported way to do this.
 - **4K, HDR and languages.** Ask for a movie in 4K or HDR, or in a certain language.
-- **Year in review.** What you watched, your top moods and who you watched with.
 - **Tonight's pick on a dashboard.** A private address that Home Assistant or Homepage can read it from.
 
 ## Not planned

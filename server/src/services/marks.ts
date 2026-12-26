@@ -3,6 +3,7 @@ import { dayStart, isMark, isReply, type FeedbackKind, type ServerSyncResult } f
 import type { FastifyBaseLogger } from 'fastify';
 import { transaction } from '../db.ts';
 import type { ProfileRow, StoredMovie, Store } from '../store.ts';
+import { takeBack } from './diary.ts';
 import { applyMark, isServerMark, revertMark } from './mediaServer.ts';
 
 /** How long shown picks and skips count. */
@@ -67,16 +68,19 @@ export async function undoFeedback(
   log: FastifyBaseLogger,
   { all = false } = {},
 ): Promise<ServerSyncResult | undefined> {
-  if (!isMark(entry.kind)) {
+  const { movieId, kind } = entry;
+  const movie = store.movie(movieId);
+  if (!isMark(kind)) {
     store.deleteFeedback(row.id, entry.id);
+    if (kind === 'accepted' && movie) takeBack(store, row.id, movie.tmdbId);
     return undefined;
   }
-  const { movieId, kind } = entry;
   const which = all ? {} : { since: dayStart(entry.createdAt), longAgo: entry.longAgo };
-  const movie = store.movie(movieId);
   const changed = movie && isServerMark(kind) && store.serverSynced(row.id, movieId, kind, which);
   const result = changed ? await revertMark(store, row, movie, kind, log) : 'skipped';
-  if (result !== 'failed') store.deleteMarks(row.id, movieId, kind, which);
+  if (result === 'failed') return result;
+  store.deleteMarks(row.id, movieId, kind, which);
+  if (kind === 'seen' && !entry.longAgo && movie) takeBack(store, row.id, movie.tmdbId);
   return result;
 }
 

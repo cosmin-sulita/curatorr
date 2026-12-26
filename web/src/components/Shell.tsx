@@ -22,9 +22,10 @@ function Wordmark({ className }: { className?: string }) {
 /**
  * The page: a top bar with the logo, the active profile and (for the owner) settings, over the screen. App renders
  * it once for every screen, so the bar stays put between them: the logo never moves and the profile's photo doesn't
- * load again. `bare` leaves out Settings and the profile, for setup and "Who's watching?".
+ * load again. `bare` leaves out Settings and the profile, for setup and "Who's watching?". `covered` is for a screen over
+ * all of it, like the year in review: the bar is still there for when it goes, but nothing can reach it.
  */
-export function Frame({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
+export function Frame({ children, bare = false, covered = false }: { children: ReactNode; bare?: boolean; covered?: boolean }) {
   const { data: status } = useStatus();
   const profile = status?.profile;
   // Watching together: the device's profile, then the others.
@@ -44,6 +45,7 @@ export function Frame({ children, bare = false }: { children: ReactNode; bare?: 
     // Nothing may widen the page sideways: phones zoom the whole screen out to fit it.
     <div className="min-h-dvh overflow-x-clip">
       <header
+        inert={covered}
         className="relative z-20 mx-auto flex max-w-6xl items-center justify-between px-safe-4 pt-safe pb-3 sm:px-safe-6"
       >
         {/* Home is a step back to the start: the first question comes in from the left. */}

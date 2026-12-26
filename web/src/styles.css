@@ -23,6 +23,9 @@
   --color-imdb: #f5c518;
 }
 
+/* A small phone, like an iPhone SE. Before `short`, which wins where both hold. */
+@custom-variant low (@media (max-height: 700px));
+
 /* A phone held sideways: about 320 to 440 points tall, less in a browser. */
 @custom-variant short (@media (max-height: 500px));
 
@@ -39,6 +42,11 @@
     text-rendering: optimizeLegibility;
     /* A quick second tap never zooms the page. Pinching still does. */
     touch-action: manipulation;
+  }
+
+  /* Except under one that covers everything and scrolls inside, where the kept room would be a bare strip. */
+  html:has([data-covers]) {
+    scrollbar-gutter: auto;
   }
 
   body {

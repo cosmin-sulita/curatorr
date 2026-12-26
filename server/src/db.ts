@@ -191,6 +191,20 @@ export const migrations: string[] = [
   ALTER TABLE feedback ADD COLUMN long_ago INTEGER NOT NULL DEFAULT 0;  -- 1 for a "seen" that doesn't say when
   ALTER TABLE profiles ADD COLUMN which_seen_closed_at INTEGER;  -- when its card was closed; NULL if it wasn't
   `,
+  // v18: a diary of what each profile watched, for the year in review. The history (watched) only has each movie's last
+  // time, and only movies still in the library.
+  `
+  CREATE TABLE diary (
+    profile_id INTEGER NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+    tmdb_id INTEGER NOT NULL,     -- Radarr's own ids change when it's rebuilt
+    watched_at INTEGER NOT NULL,
+    on_server INTEGER NOT NULL,   -- 1 when the media server's history showed it
+    movie TEXT NOT NULL,          -- JSON of the movie as it was (DiaryMovie), for when it leaves the library
+    PRIMARY KEY (profile_id, tmdb_id, watched_at)
+  );
+  ALTER TABLE profiles ADD COLUMN diary_since INTEGER;  -- when its diary began; NULL before its first history read
+  ALTER TABLE profiles ADD COLUMN year_seen INTEGER;    -- the last year in review it opened, or closed the card of
+  `,
 ];
 
 /** Opens the database, updating an older one: after a copy in config/backups, with `backups`. */

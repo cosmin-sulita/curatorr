@@ -14,9 +14,9 @@ import { useEffect } from 'react';
 import { FanCard, PosterFan } from '../components/FanCard';
 import { HowWasItCard } from '../components/HowWasIt';
 import { InstallHint } from '../components/InstallHint';
+import { WhichSeenCard, YearCard } from '../components/OfferCard';
 import { BackButton, BottomBar, CenteredState, Shell } from '../components/Shell';
 import { Title } from '../components/Title';
-import { WhichSeenCard } from '../components/WhichSeenCard';
 import { Button, Img, Notice, Pending, Spinner } from '../components/ui';
 import { errorMessage, questionPicture, useLikeSeeds, useStatus, useWizardOptions } from '../lib/api';
 import { plural } from '../lib/format';
@@ -179,6 +179,7 @@ export function WizardScreen({ step, search }: { step: WizardStep; search: URLSe
             <div className="mt-8">
               {step === 'genre' && <InstallHint />}
               {step === 'genre' && <HowWasItCard asks={data.howWasIt ?? []} />}
+              {step === 'genre' && <YearCard year={data.yearReview} />}
               {step === 'genre' && <WhichSeenCard offered={Boolean(data.whichSeen)} />}
               {step === 'genre' && !onlyAgain && <LikeCard seeds={seeds.data} />}
               {step === 'genre' && (

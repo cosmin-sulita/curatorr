@@ -2,6 +2,7 @@ import { SYNC_INTERVAL_HOURS, type AppStatus, type MediaServer, type SettingsPro
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
+  CalendarHeart,
   ChevronDown,
   CircleFadingArrowUp,
   CircleQuestionMark,
@@ -30,6 +31,7 @@ import {
   useHidden,
   useSettings,
   useStatus,
+  useYearReview,
   type SettingsResponse,
 } from '../lib/api';
 import { useDeferUpdates } from '../lib/appUpdate';
@@ -48,6 +50,7 @@ import {
 } from '../lib/settings';
 import { recentReleases } from '../lib/whatsNew';
 import { ENTERED, ENTRANCE_SPRING, useEntrance } from '../lib/wizard';
+import { lastPosters, yearHint, yearUrl } from '../lib/year';
 import { JellyfinConnect, JellyfinSignIn } from './JellyfinConnect';
 import { genresHint, PROFILE_LISTS } from '../lib/marks';
 import { OwnerSignIn, PlexConnect } from './PlexConnect';
@@ -206,11 +209,12 @@ function UpdateAvailable({ release, running }: { release: NonNullable<AppStatus[
 /**
  * The profile's own lists: movies on its watchlist (its media server's too), movies it hid from picks, and what it said
  * of the ones it watched. Each card shows how many and the latest posters, and opens the whole list, to change it. Then
- * the genres it never wants, and what keeps any one movie out.
+ * the genres it never wants, what keeps any one movie out, and its year in review.
  */
 function ProfileLists({ server }: { server: MediaServer | null }) {
   const marked = useHidden();
   const genres = useGenres();
+  const year = useYearReview();
   return (
     <section>
       <h2 className="text-lg font-semibold">Your lists</h2>
@@ -245,6 +249,14 @@ function ProfileLists({ server }: { server: MediaServer | null }) {
           icon={<CircleQuestionMark className="size-5" strokeWidth={1.75} aria-hidden />}
           title="Why isn't this offered?"
           subtitle="See what keeps a movie out of picks"
+        />
+        <FanCard
+          to={year.data?.years[0] && yearUrl(year.data.years[0].year)}
+          className="min-h-20 sm:min-h-22"
+          icon={<CalendarHeart className="size-5" strokeWidth={1.75} aria-hidden />}
+          title="Year in review"
+          subtitle={year.data ? yearHint(year.data) : ' '}
+          posters={lastPosters(year.data?.review ?? null).slice(0, 3)}
         />
       </div>
       {marked.error && (

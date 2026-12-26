@@ -498,6 +498,26 @@ describe('Curatorr with Jellyfin, over the API', () => {
     expect([...store.watchedIds(profileId('Dad'))].sort()).toEqual([1, 2]);
   });
 
+  it('keeps a diary of what was watched, which a movie on again stays in, and one marked unplayed leaves', async () => {
+    await imported();
+    store.set('setupComplete', true);
+    const watched = (ago: number) => new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toISOString();
+    const marks = fake.state.userData[DAD]!;
+    marks['jf-heat'] = { Played: true, LastPlayedDate: watched(5) };
+    marks['jf-matrix'] = { Played: true, LastPlayedDate: watched(4) };
+    const diary = async () => {
+      await library.run();
+      return store.diary(profileId('Dad')).map((e) => e.movie.title).sort();
+    };
+    expect(await diary()).toEqual(['Heat', 'The Matrix']);
+    // Started again tonight: Jellyfin calls it unplayed until it's finished.
+    marks['jf-heat'] = { Played: false, LastPlayedDate: watched(0) };
+    marks['jf-matrix'] = { Played: false };
+    expect(await diary()).toEqual(['Heat']);
+    marks['jf-heat'] = { Played: true, LastPlayedDate: watched(0) };
+    expect(await diary()).toEqual(['Heat', 'Heat']);
+  });
+
   it("tells the app when a read changed what the profile picks from", async () => {
     await synced();
     const status = async () =>

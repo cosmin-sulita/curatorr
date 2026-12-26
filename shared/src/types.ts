@@ -235,6 +235,8 @@ export interface WizardOptionsResponse {
   howWasIt?: HowWasIt[];
   /** On the first question, whether to offer "Which have you seen?" to someone Curatorr knows little of. */
   whichSeen?: boolean;
+  /** On the first question around New Year, the year whose review to offer. */
+  yearReview?: number;
 }
 
 /** "How was Heat?", for one of those picking. */
@@ -324,6 +326,55 @@ export interface WhichSeenMovie extends ListedMovie {
   mark: number | null;
   /** They've watched it, so there's nothing to tick. */
   watched: boolean;
+}
+
+/** What the diary keeps of a movie, which may leave the library after it was watched. */
+export interface DiaryMovie {
+  title: string;
+  year: number | null;
+  runtime: number | null;
+  certification: string | null;
+  genres: string[];
+  /** The ids of its moods. */
+  moods: string[];
+  posterUrl: string | null;
+}
+
+/** A movie in someone's year in review, which may have left the library. */
+export interface YearMovie {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  posterUrl: string | null;
+}
+
+/** What someone watched in a year. Every number counts movies, each once however often it was watched. */
+export interface YearReview {
+  year: number;
+  /** The year isn't over yet. */
+  soFar: boolean;
+  movies: number;
+  /** How long they took, every time they were watched. */
+  minutes: number;
+  /** The one watched most often, if any was watched more than once. */
+  most: { movie: YearMovie; times: number } | null;
+  /** Up to three, the most watched first. */
+  moods: { id: string; movies: number; posters: string[] }[];
+  /** Who watched the same movies the same evenings, the most first. */
+  together: { profile: { id: number; name: string; avatarUrl: string | null }; movies: number }[];
+  /** Those they said they loved. */
+  loved: YearMovie[];
+  /** The months they watched something in, 0 for January, with the movies in the order they were watched. */
+  months: { month: number; movies: YearMovie[] }[];
+  /** When the diary began, if the year had begun by then: what came before it may be missing. */
+  diarySince: number | null;
+}
+
+export interface YearReviewResponse {
+  /** The years there's a review of, the latest first. */
+  years: { year: number; movies: number }[];
+  /** The one asked for, or the latest; null if there's none. */
+  review: YearReview | null;
 }
 
 export interface AppStatus {

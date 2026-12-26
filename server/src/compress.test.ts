@@ -50,6 +50,7 @@ describe('compressed answers', () => {
       '/api/recommendations?like=3',
       '/api/like?q=heat',
       '/api/which-seen',
+      '/api/year-review?year=2026',
       '/api/hidden',
     ];
     for (const url of picking) {

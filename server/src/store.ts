@@ -1,5 +1,7 @@
 import { MARK_KINDS, REPLY_KINDS, VERDICT_KINDS } from '@curatorr/shared';
 import type {
+  DiaryEntry,
+  DiaryMovie,
   FeedbackEvent,
   FeedbackKind,
   MarkKind,
@@ -76,6 +78,10 @@ export interface ProfileRow {
   hidden: number;
   /** When they closed the card for "Which have you seen?". */
   which_seen_closed_at: number | null;
+  /** When their diary began: with the first read of their history. */
+  diary_since: number | null;
+  /** The last year in review they opened, or closed the card of. */
+  year_seen: number | null;
 }
 
 /** A movie plus the Radarr MediaCover paths used by the image proxy. */
@@ -423,6 +429,9 @@ export class Store {
           SELECT ?, genre FROM ruled_out WHERE profile_id IN (SELECT id FROM profiles WHERE ${local})
         `)
         .run(ownerId);
+      this.db
+        .prepare(`UPDATE OR IGNORE diary SET profile_id = ? WHERE profile_id IN (SELECT id FROM profiles WHERE ${local})`)
+        .run(ownerId);
       this.db.prepare(`DELETE FROM profiles WHERE ${local}`).run();
     });
   }
@@ -461,6 +470,11 @@ export class Store {
   /** Remembers that the profile closed the card for "Which have you seen?". */
   closeWhichSeen(profileId: number, at = Date.now()) {
     this.db.prepare('UPDATE profiles SET which_seen_closed_at = ? WHERE id = ?').run(at, profileId);
+  }
+
+  /** Remembers that the profile opened a year in review, or closed its card. */
+  setYearSeen(profileId: number, year: number) {
+    this.db.prepare('UPDATE profiles SET year_seen = MAX(COALESCE(year_seen, 0), ?) WHERE id = ?').run(year, profileId);
   }
 
   // ---- watched ------------------------------------------------------------
@@ -743,6 +757,39 @@ export class Store {
       `)
       .all(profileId) as { id: number; movieId: number; kind: MarkKind | VerdictKind; createdAt: number; longAgo: number }[];
     return rows.map(({ longAgo, ...mark }) => ({ ...mark, ...(longAgo && { longAgo: true }) }));
+  }
+
+  // ---- the diary (services/diary.ts decides what goes in) -------------------
+
+  /** Each time the profile watched a movie, with the movie as it was then. */
+  diary(profileId: number): DiaryEntry[] {
+    const rows = this.db
+      .prepare('SELECT tmdb_id, watched_at, movie FROM diary WHERE profile_id = ?')
+      .all(profileId) as { tmdb_id: number; watched_at: number; movie: string }[];
+    return rows.map((r) => ({ tmdbId: r.tmdb_id, at: r.watched_at, movie: JSON.parse(r.movie) as DiaryMovie }));
+  }
+
+  /** The same without the movies, and whether the media server showed it. */
+  diaryDates(profileId: number): { tmdbId: number; at: number; onServer: boolean }[] {
+    const rows = this.db
+      .prepare('SELECT tmdb_id, watched_at, on_server FROM diary WHERE profile_id = ?')
+      .all(profileId) as { tmdb_id: number; watched_at: number; on_server: number }[];
+    return rows.map((r) => ({ tmdbId: r.tmdb_id, at: r.watched_at, onServer: Boolean(r.on_server) }));
+  }
+
+  addToDiary(profileId: number, entry: DiaryEntry, onServer: boolean) {
+    this.db
+      .prepare('INSERT OR IGNORE INTO diary (profile_id, tmdb_id, watched_at, on_server, movie) VALUES (?, ?, ?, ?, ?)')
+      .run(profileId, entry.tmdbId, entry.at, Number(onServer), JSON.stringify(entry.movie));
+  }
+
+  removeFromDiary(profileId: number, { tmdbId, at }: { tmdbId: number; at: number }) {
+    this.db.prepare('DELETE FROM diary WHERE profile_id = ? AND tmdb_id = ? AND watched_at = ?').run(profileId, tmdbId, at);
+  }
+
+  /** Remembers when the profile's diary began, the first time. */
+  startDiary(profileId: number, at: number) {
+    this.db.prepare('UPDATE profiles SET diary_since = ? WHERE id = ? AND diary_since IS NULL').run(at, profileId);
   }
 
   // ---- watching together --------------------------------------------------

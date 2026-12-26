@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toAsk, type Viewer } from './howWasIt.ts';
+import { toAsk, viewings, type Viewer } from './howWasIt.ts';
 import { DAY, movieMaker } from './testing.ts';
 import type { FeedbackEvent, FeedbackKind, MediaServer, Movie } from './types.ts';
 
@@ -103,5 +103,31 @@ describe('toAsk', () => {
     // Whoever has said already isn't asked again.
     const answered = { ...alex, feedback: [did(heat, 'fine', HOUR), did(jaws, 'dismissed', HOUR)] };
     expect(asked([answered, sam], library)).toEqual([[2, 'Heat', 1], [2, 'Jaws', 5]]);
+  });
+});
+
+describe('viewings', () => {
+  const heat = movie({ title: 'Heat' });
+  const up = movie({ title: 'Up' });
+  const known = (v: Viewer, server: MediaServer | null) =>
+    viewings(v, new Map([heat, up].map((m) => [m.id, m])), NOW, server).map((w) => [w.movieId, (NOW - w.at) / HOUR, w.onServer]);
+
+  it("are the media server's, without its copies of marks, and every movie started and finished without one", () => {
+    const watched = [watch(heat, 5 * HOUR), watch(up, 30 * HOUR), { movieId: up.id, viewedAt: null }];
+    const feedback = [did(up, 'seen', 30 * HOUR, { serverSynced: true })];
+    expect(known(viewer(1, watched, feedback), 'plex')).toEqual([[heat.id, 5, true]]);
+    const started = [90 * 24, 60 * 24, 1].map((hours) => did(heat, 'accepted', hours * HOUR));
+    // The one an hour ago isn't over.
+    expect(known(viewer(1, [], started), null)).toEqual([[heat.id, 2160, false], [heat.id, 1440, false]]);
+    expect(known(viewer(1, [], started), 'plex')).toEqual([]);
+  });
+
+  it('take a "Seen it" for the last one started before it, with when it was marked', () => {
+    const started = [100, 80, 50, 20].map((hours) => did(heat, 'accepted', hours * HOUR));
+    const marks = [did(heat, 'seen', 78 * HOUR), did(heat, 'seen', 77 * HOUR), did(up, 'seen', 45 * HOUR), did(heat, 'seen', 18 * HOUR)];
+    const v = viewer(1, [], [...started, ...marks]);
+    expect(known(v, 'jellyfin')).toEqual([[heat.id, 80, false], [heat.id, 20, false]]);
+    const found = viewings(v, new Map([[heat.id, heat]]), NOW, 'jellyfin');
+    expect(found.map((w) => (NOW - w.markedAt!) / HOUR)).toEqual([78, 18]);
   });
 });
