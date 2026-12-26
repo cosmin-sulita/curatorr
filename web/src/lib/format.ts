@@ -5,6 +5,11 @@ export function runtime(minutes: number | null) {
   return minutes ? formatRuntime(minutes) : null;
 }
 
+/** When a movie started at `from` is over, as this device writes the time: "23:40", or "11:40 PM". */
+export function endsAt(minutes: number, from: number, locale?: string) {
+  return new Date(from + minutes * 60_000).toLocaleTimeString(locale, { timeStyle: 'short' });
+}
+
 export function relativeTime(epochMs: number | null) {
   if (!epochMs) return 'never';
   const diff = Date.now() - epochMs;

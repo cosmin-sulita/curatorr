@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { listNames, plural, relativeTime, runtime, serverCopy, serverName, watchLink } from './format';
+import { endsAt, listNames, plural, relativeTime, runtime, serverCopy, serverName, watchLink } from './format';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
 const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0';
@@ -41,6 +41,15 @@ describe('words', () => {
     expect(plural(3, 'movie')).toBe('3 movies');
     expect(runtime(125)).toBe('2h 05m');
     expect(runtime(null)).toBeNull();
+  });
+
+  it('says when a movie would be over, on the clock the device uses', () => {
+    // No zone, so this is the evening wherever the tests run.
+    const start = Date.parse('2026-10-29T21:36:00');
+    expect(endsAt(124, start, 'en-GB')).toBe('23:40');
+    // Browsers put a narrow space before PM.
+    expect(endsAt(124, start, 'en-US')).toMatch(/^11:40\sPM$/);
+    expect(endsAt(181, start, 'en-GB')).toBe('00:37');
   });
 
   it('says how long ago', () => {

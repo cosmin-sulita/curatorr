@@ -4,18 +4,28 @@ import { Inbox } from 'lucide-react';
 import { motion } from 'motion/react';
 import { RatingBadges } from '../../components/Ratings';
 import { Title } from '../../components/Title';
-import { plural, runtime } from '../../lib/format';
+import { useMinute } from '../../lib/clock';
+import { endsAt, plural, runtime } from '../../lib/format';
+
+/** When the movie would be over if they started it now. Once they said they're watching it, it counts from then. */
+function EndsAt({ minutes, startedAt }: { minutes: number; startedAt: number | null }) {
+  const now = useMinute();
+  return <span>Ends at {endsAt(minutes, startedAt ?? now)}</span>;
+}
 
 /** What the pick is: its kind of pick, title, year, length, rating, saga, why it was picked, and its plot. */
 export function PickDetails({
   pick,
   heading,
+  startedAt,
   shuffling,
   libraryTotal,
 }: {
   pick: Pick;
   /** "Tonight's pick", "Close match", "Something like …", a shortcut's own. */
   heading: string;
+  /** When they said "We're watching this", while that's on. */
+  startedAt: number | null;
   /** "Surprise me" is dealing posters: only that shows, so the pick isn't given away. */
   shuffling: boolean;
   /** How many movies the shuffle deals from, when known. */
@@ -43,9 +53,15 @@ export function PickDetails({
             {m.title}
           </Title>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px] text-muted">
+          {/* On phones the genres take a line of their own, and the space around it is tight for the ratings' sake too. */}
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-muted sm:mt-4 sm:gap-y-2">
             {m.year && <span>{m.year}</span>}
-            {runtime(m.runtime) && <span>{runtime(m.runtime)}</span>}
+            {m.runtime ? (
+              <>
+                <span>{runtime(m.runtime)}</span>
+                <EndsAt minutes={m.runtime} startedAt={startedAt} />
+              </>
+            ) : null}
             {m.certification && (
               <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold ring-1 ring-white/25">{m.certification}</span>
             )}
@@ -63,7 +79,7 @@ export function PickDetails({
             </p>
           )}
 
-          <div className="mt-5">
+          <div className="mt-4 sm:mt-5">
             <RatingBadges ratings={m.ratings} />
           </div>
 
