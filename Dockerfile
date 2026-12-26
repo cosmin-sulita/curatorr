@@ -53,4 +53,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 
 ENTRYPOINT ["docker-entrypoint.sh"]
 # Source maps make the stack traces in people's logs point at server/src rather than the bundle.
-CMD ["node", "--enable-source-maps", "--disable-warning=ExperimentalWarning", "server/dist/index.js"]
+CMD ["node", "--enable-source-maps", "server/dist/index.js"]

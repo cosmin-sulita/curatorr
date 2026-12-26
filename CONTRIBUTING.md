@@ -4,7 +4,7 @@ Bug reports, ideas and pull requests are welcome. For anything bigger than a sma
 
 ## Development setup
 
-You need Node 22.13 or newer, since Curatorr uses the built-in `node:sqlite`. Docker isn't needed for development.
+You need Node 26, the version Docker and CI run. Docker isn't needed for development.
 
 ```sh
 npm install
@@ -12,7 +12,7 @@ npm run dev:demo   # API on :7979 with a demo library, UI on http://localhost:51
 npm run dev        # the same against your real Radarr and Plex or Jellyfin; setup runs on first start
 ```
 
-Docker runs Node 26, and CI tests on both 26 and 22.13. Newer npm versions skip dependencies' install scripts unless `allowScripts` in `package.json` allows them. esbuild's is denied on purpose, since esbuild works without it. If a new dependency needs its script, review it and run `npm install-scripts approve <package>`.
+npm skips dependencies' install scripts unless `allowScripts` in `package.json` allows them. esbuild's is denied on purpose, since esbuild works without it. If a new dependency needs its script, review it and run `npm install-scripts approve <package>`.
 
 The demo library has about 95 movies and three profiles (Alex, Sam and Kids). In demo mode everyone counts as the admin and no profile has a PIN. `npm run dev` keeps its database in `config/`, which git ignores.
 
@@ -33,7 +33,7 @@ The repo is an npm workspace:
 
 ## Before you open a pull request
 
-- `npm run typecheck`, `npm test` and `npm run build` pass. CI runs all three on Node 26 and 22.13 for every pull request, and builds and starts the Docker image too, and uses the app in it with a browser (`.github/scripts/browser-check.mjs`).
+- `npm run typecheck`, `npm test` and `npm run build` pass. CI runs all three for every pull request, builds and starts the Docker image too, and uses the app in it with a browser (`.github/scripts/browser-check.mjs`).
 - New behaviour in `shared/` or `server/` comes with tests. When you fix a mis-tagged movie, add it to `shared/src/tagger.fixtures.ts`.
 - Database changes go in a new migration at the end of the list in `server/src/db.ts`. Never edit an old one.
 - UI changes work on a phone (390×844) and on a desktop (1440×900), and touch targets stay at least 44pt. The demo library is the quickest way to check.

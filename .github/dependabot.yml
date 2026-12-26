@@ -19,9 +19,9 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
     ignore:
-      # Node's types stay at the oldest Node Curatorr runs on (engines), so the typecheck turns down newer APIs.
+      # Node's types stay at the image's major, so the typecheck turns down newer APIs.
       - dependency-name: '@types/node'
-        update-types: [version-update:semver-major, version-update:semver-minor]
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
@@ -53,6 +53,7 @@ updates:
       docker:
         patterns: ['*']
     ignore:
-      # A new Node major is adopted by hand, once it's an LTS line, together with CI's Node 26.
+      # A new Node major is adopted by hand, once it's an LTS line, together with engines, @types/node, CI and
+      # esbuild's target.
       - dependency-name: node
         update-types: [version-update:semver-major]

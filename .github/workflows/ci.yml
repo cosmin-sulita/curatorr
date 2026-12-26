@@ -18,22 +18,17 @@ concurrency:
 # image everyone pulls, and a tag can be moved. Nothing pushes with git, so checkouts don't keep the token.
 jobs:
   test:
+    # The branch rules on GitHub ask for this name: change both together.
+    name: test (26)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      # Both finish, so a failure shows whether it's only the older Node.
-      fail-fast: false
-      matrix:
-        # 26 is what the image runs. 22.13 is the oldest Node that package.json promises, with the
-        # npm 10 it comes with, as for contributors on Node 22.
-        node: ['22.13.0', '26']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '26'
           cache: npm
       - run: npm ci
       - run: npm run typecheck

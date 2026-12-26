@@ -17,7 +17,7 @@ await build({
   bundle: true,
   platform: 'node',
   format: 'esm',
-  target: 'node22',
+  target: 'node26',
   sourcemap: true,
   external: Object.keys(pkg.dependencies),
   define: { 'process.env.CURATORR_VERSION': JSON.stringify(version) },

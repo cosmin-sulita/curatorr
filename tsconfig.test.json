@@ -1,6 +1,8 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "target": "ES2025",
+    "lib": ["ES2025", "ESNext.Disposable"],
     "types": ["node"]
   },
   "include": ["shared/src", "server/src", "vitest.config.ts"]

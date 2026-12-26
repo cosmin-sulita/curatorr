@@ -6,7 +6,7 @@ Curatorr is a self-hosted PWA that answers "what should we watch tonight?" from 
 
 ## Commands
 
-Requires Node 22.13+, for the built-in `node:sqlite`. Docker runs Node 26, and CI tests on both 26 and 22.13. Keep `engines`, esbuild's `node22` target, `@types/node` (`~22.13`, so the typecheck turns down newer APIs) and the docs at 22.13 unless the floor is raised on purpose.
+Requires Node 26, which Docker and CI run too. `engines`, `@types/node`, esbuild's `node26` target, CI, the Dockerfile and the docs move to a new major together. The server is typechecked against ES2025, `shared/` and `web/` against ES2023, since phones run them: a newer built-in, like `Set.prototype.union`, can only go in `server/`.
 
 ```sh
 npm install
@@ -24,12 +24,12 @@ npm run eval         # ranking report on config/curatorr.db; -- --save <file> th
 npm run icons        # regenerates the committed PWA icons from web/public/logo.svg and app-icon.svg, and the iPhone startup images
 ```
 
-- **Built app:** run `CURATORR_DEMO=1 CONFIG_DIR=<tmp dir> PORT=7979 node --disable-warning=ExperimentalWarning server/dist/index.js`. The server serves `web/dist` and falls back to `index.html` for SPA routes.
+- **Built app:** run `CURATORR_DEMO=1 CONFIG_DIR=<tmp dir> PORT=7979 node server/dist/index.js`. The server serves `web/dist` and falls back to `index.html` for SPA routes.
 - **Demo mode:** seeds `curatorr-demo.db` with about 95 movies and three profiles: Alex (owner, has started Back to the Future), Sam, and Kids (older_kid). A few files arrive days before each start (Alex's two requests reached Radarr a month earlier), and seeded watches are a week apart. In demo mode everyone counts as admin and no profile has a PIN.
 - **Install scripts:** npm skips dependencies' install scripts unless `allowScripts` in the root `package.json` allows them. esbuild's is denied on purpose (it works without it). Approve a new one only after reviewing it, with `npm install-scripts approve <pkg>`.
 - **Not configured:** there's no linter (the typecheck refuses unused imports and variables), no formatter, and no tests of web's screens beyond CI's browser check (only of the modules in `web/src/lib` that load without a browser: `api`, `criteria`, `format`, `marks`, `menuLayout`, `pictures`, `settings`, `url`, which must stay free of side effects at import). Match the surrounding style: 2-space indent, single quotes, lines up to about 120 characters, and sparse, explanatory comments.
 - **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and `develop` and on pull requests:
-  - the typecheck, the tests (also in New Zealand's time zone) and the build, on Node 26 and 22.13;
+  - the typecheck, the tests (also in New Zealand's time zone) and the build. The branch rules on GitHub ask for its job by name (`test (26)`);
   - the changelog check, and on `main` the release (see below);
   - everywhere but `main`, a build of the Docker image for both platforms, without pushing it. Then it starts the amd64 image in demo mode (`.github/scripts/start-image.sh`), which must become healthy, run as PUID:PGID, keep the database at mode 600 and exit with 0 on SIGTERM, and uses the app in Chrome while it runs (`browser-check.mjs`: a profile, the questions, a pick, Not tonight, Undo, Back, offline and back, with no console or Content-Security-Policy errors). A release starts its own image the same way before pushing it, without the browser.
   - Actions are pinned to commit SHAs, with the release in a comment. Change both together.
