@@ -12,6 +12,7 @@ import { Shuffle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect } from 'react';
 import { FanCard, PosterFan } from '../components/FanCard';
+import { HowWasItCard } from '../components/HowWasIt';
 import { InstallHint } from '../components/InstallHint';
 import { BackButton, BottomBar, CenteredState, Shell } from '../components/Shell';
 import { Title } from '../components/Title';
@@ -19,7 +20,7 @@ import { Button, Img, Notice, Pending, Spinner } from '../components/ui';
 import { errorMessage, questionPicture, useLikeSeeds, useStatus, useWizardOptions } from '../lib/api';
 import { plural } from '../lib/format';
 import { TagIcon } from '../lib/icons';
-import { Link, navigate, withQuery } from '../lib/router';
+import { justArrived, Link, navigate, withQuery } from '../lib/router';
 import { requestSurprise } from '../lib/surprise';
 import {
   ENTERED,
@@ -172,6 +173,7 @@ export function WizardScreen({ step, search }: { step: WizardStep; search: URLSe
 
             <div className="mt-8">
               {step === 'genre' && <InstallHint />}
+              {step === 'genre' && <HowWasItCard asks={data.howWasIt ?? []} />}
               {step === 'genre' && <LikeCard seeds={seeds.data} />}
               {step === 'genre' && (
                 <GenreGrid
@@ -287,6 +289,8 @@ function LikeCard({ seeds }: { seeds: LikeSeed[] | undefined }) {
   return (
     <FanCard
       to="/like"
+      // "How was it?" just went from above it, say, and it moved under the finger.
+      onClick={(e) => justArrived() && e.preventDefault()}
       className="mb-3"
       icon={<TagIcon name="Heart" className="size-5" />}
       title="Something like…"

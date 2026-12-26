@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { FeedbackKind } from '@curatorr/shared';
 import { transaction } from '../db.ts';
 import type { ProfileRow, Store } from '../store.ts';
 import { silentLog, storedMovieMaker, tempStore } from '../testing.ts';
@@ -46,6 +47,26 @@ describe('marks, without a media server', () => {
     expect(store.feedback(a.id).filter((e) => e.kind === 'never')).toEqual([]);
   });
 
+  it('keeps one answer to "How was it?" for each person, the last, with the date of the first', async () => {
+    const reply = async (kind: FeedbackKind, at: number) =>
+      (await saveFeedback(store, [a], up, kind, silentLog, at)).ids[0]!;
+    const id = await reply('fine', 1_000);
+    await saveFeedback(store, [b], up, 'loved', silentLog, 1_500);
+    expect(await reply('dismissed', 2_000)).toBe(id);
+    expect(await reply('disliked', 3_000)).toBe(id);
+    const said = (row: ProfileRow) => store.feedback(row.id).map((e) => [e.kind, e.createdAt]);
+    expect([said(a), said(b)]).toEqual([[['disliked', 1_000]], [['loved', 1_500]]]);
+
+    // Undo takes it back whole, and leaves the marks.
+    await saveFeedback(store, [a], up, 'seen', silentLog, 4_000);
+    expect(await undoFeedback(store, a, { id, movieId: up.id, kind: 'disliked' }, silentLog)).toBeUndefined();
+    expect([said(a), said(b)]).toEqual([[['seen', 4_000]], [['loved', 1_500]]]);
+  });
+
+  it("tells the media server nothing of how a movie was", async () => {
+    expect((await saveFeedback(store, [a], up, 'loved', silentLog)).server).toBeUndefined();
+  });
+
   it("takes a movie off the watchlist, but leaves the server's own entry while marks don't update the server", async () => {
     store.update('app', { syncToServer: false });
     await saveFeedback(store, [a], up, 'later', silentLog);
@@ -75,15 +96,17 @@ describe('marks, without a media server', () => {
     expect([...store.feedback(a.id), ...store.feedback(b.id)]).toEqual([]);
   });
 
-  it("forgets shown picks and skips after 90 days, and keeps plays and marks for taste", async () => {
+  it("forgets shown picks and skips after 90 days, and keeps plays, marks and answers for taste", async () => {
     const day = 24 * 60 * 60 * 1000;
     const now = 200 * day;
-    for (const kind of ['shown', 'skipped', 'accepted', 'seen'] as const) {
+    for (const kind of ['shown', 'skipped', 'accepted', 'seen', 'loved'] as const) {
       store.addFeedback(a.id, up.id, kind, now - 91 * day);
       store.addFeedback(a.id, up.id, kind, now - 89 * day);
     }
     pruneFeedback(store, now);
     const left = store.feedback(a.id).map((e) => `${e.kind} ${(now - e.createdAt) / day}`);
-    expect(left.sort()).toEqual(['accepted 89', 'accepted 91', 'seen 89', 'seen 91', 'shown 89', 'skipped 89']);
+    expect(left.sort()).toEqual([
+      'accepted 89', 'accepted 91', 'loved 89', 'loved 91', 'seen 89', 'seen 91', 'shown 89', 'skipped 89',
+    ]);
   });
 });

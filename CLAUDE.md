@@ -33,7 +33,7 @@ npm run icons        # regenerates the committed PWA icons from web/public/logo.
 - **CI** (`.github/workflows/ci.yml`) runs on pushes to `main` and `develop` and on pull requests:
   - the typecheck, the tests (also in New Zealand's time zone) and the build. The branch rules on GitHub ask for its job by name (`test (26)`);
   - the changelog check, and on `main` the release (see below);
-  - everywhere but `main`, a build of the Docker image for both platforms, without pushing it. Then it starts the amd64 image in demo mode (`.github/scripts/start-image.sh`), which must become healthy, run as PUID:PGID, keep the database at mode 600 and exit with 0 on SIGTERM, and uses the app in Chrome while it runs (`browser-check.mjs`: a profile, the questions, a pick, Not tonight, Undo, Back, offline and back, with no console or Content-Security-Policy errors). A release starts its own image the same way before pushing it, without the browser.
+  - everywhere but `main`, a build of the Docker image for both platforms, without pushing it. Then it starts the amd64 image in demo mode (`.github/scripts/start-image.sh`), which must become healthy, run as PUID:PGID, keep the database at mode 600 and exit with 0 on SIGTERM, and uses the app in Chrome while it runs (`browser-check.mjs`: a profile, "How was it?", the questions, a pick, Not tonight, Undo, Back, offline and back, with no console or Content-Security-Policy errors). A release starts its own image the same way before pushing it, without the browser.
   - Actions are pinned to commit SHAs, with the release in a comment. Change both together.
 - **Dependency updates:** Dependabot (`.github/dependabot.yml`) opens grouped pull requests against `develop`: monthly for npm and the Actions, weekly for the Dockerfile's base images, which are pinned by full version and digest (a moving tag like `26-alpine` never got past the wait). New versions wait a week first. `node-security.yml` fails every Monday that Node has a security release the Dockerfile lacks (`node .github/scripts/node-security.mjs` checks it by hand). A new Node major is adopted by hand.
 
@@ -59,10 +59,15 @@ Guidance that only matters to one part goes in that part's file. This one is for
 
 ## Feedback model
 
-The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `later`.
-- **Names:** `later` is the internal name for the UI's **Watchlist** button. Don't rename the kind, the DB or the API.
-- **Limits:** nobody marks or lists a movie their limits keep from them (`limitsFor` in `recommend.ts`, checked per person in `routes/picks.ts`): `POST /api/feedback` and `DELETE /api/watchlist/:movieId` answer 404 for it, and `GET /api/hidden` leaves it out.
-- **Undo:** `DELETE /api/feedback/:id` deletes the row for `shown`, `skipped` and `accepted`. For the marks (`seen`, `never`, `later`) it removes every mark of that kind for the movie and reverts the media server only if Curatorr changed it. The server is asked first: when it doesn't answer (`server: 'failed'`), the marks stay, so Undo can be tried again.
+The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `later`, and what "How was it?" gets back: `loved`, `fine`, `disliked` and `dismissed`.
+- **Names:** `later` is the internal name for the UI's **Watchlist** button, `disliked` for **Not for me** and `dismissed` for the question's ✕. Don't rename the kinds, the DB or the API.
+- **Limits:** nobody marks, lists or answers about a movie their limits keep from them (`limitsFor` in `recommend.ts`, checked per person in `routes/picks.ts`): `POST /api/feedback` and `DELETE /api/watchlist/:movieId` answer 404 for it, and `GET /api/hidden` leaves it out.
+- **Undo:** `DELETE /api/feedback/:id` deletes the row for `shown`, `skipped`, `accepted` and what "How was it?" got back, which it then asks again. For the marks (`seen`, `never`, `later`) it removes every mark of that kind for the movie and reverts the media server only if Curatorr changed it. The server is asked first: when it doesn't answer (`server: 'failed'`), the marks stay, so Undo can be tried again.
+- **"How was it?":** the first question asks about the movies watched lately (`toAsk` in `shared/src/howWasIt.ts`), and the answers (`loved`, `fine`, `disliked`) weigh them in taste (decided with the maintainer).
+  - **When it asks:** about the last two weeks and at most the last three movies, answered or not, so it never turns into a survey. With Plex or Jellyfin, once the history shows the movie watched, or a movie started in Curatorr was marked `seen` since (whoever watched along). Without either, once a movie they started should be over. Never about one only marked `seen`, which may have been years ago, or marked `never`.
+  - **What an answer does:** it takes the place of the watch's weight of 1: `loved` 2, `fine` 0.5, `disliked` −0.5 (`VERDICT_WEIGHTS` in `taste.ts`). `disliked` also keeps the movie out of that person's picks for good, even with `app.includeWatched`, and out of the recent ones under "Something like…". Without a media server, any answer counts the movie as watched.
+  - **One per person and movie:** `Store.saveReply` changes the row in place, and it keeps its date. `dismissed` only says not to ask again.
+  - Answers stay in Curatorr: Plex and Jellyfin aren't told.
 - **On watchlist:** each pick carries `onWatchlistOf`, who among those picking has it on their watchlist (the media server's, or `later` marks). Once that's everyone, the Watchlist button reads "On watchlist", and tapping it calls `DELETE /api/watchlist/:movieId`, which:
   - deletes the `later` marks;
   - takes the movie off the media server's watchlist when Curatorr put it there, or when `syncToServer` is on;
@@ -76,6 +81,7 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
 - **Watching together:**
   - `shown`, `skipped` and `accepted` are saved for every member, with one timestamp, so a group's pass also counts in each person's own picks (decided with the maintainer).
   - The marks are saved for the `profileIds` the "For whom?" sheet (`ForWhom`) returns: Seen it starts with nobody ticked, Watchlist and Never with everyone. Each mark is mirrored to that person's media server account.
+  - "How was it?" asks each person in turn, by name, only about movies everyone here watched in those two weeks, and `profileIds` names who answered.
   - Watchlist's sheet only offers those who don't have it yet. Taking it off asks whose ("Take it off whose watchlist?"), starting with nobody ticked.
   - `POST /api/feedback` returns `ids`, one per row, and Undo deletes each of them. `DELETE` accepts a row of the device's profile, or of anyone in the current group when it was made tonight.
   - **Afterwards:** `accepted` in a group also records a `together` row (migration v9; a second Watch within 6 hours reuses it).
@@ -88,8 +94,8 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
   - **Shown picks:** `shown` costs −4 for one evening shown in the last 30 days, and each further evening costs 4 more than the one before: −12 after two, −24 after three, −40 after four, with no ceiling, so a well-rated pick passed over night after night makes way (decided with the maintainer). An evening it was started (`accepted`) doesn't count. It only counts after a 3-hour grace (`SHOWN_GRACE`), so the same answers give the same pick for those three hours (later the same evening, that evening counts too).
   - **New arrivals:** a movie whose file arrived lately gets up to +18 in the wizard's picks (+12 in "Something like…"), fading over about three weeks, with an "Added … ago" chip for about two weeks (while the +12 version is worth 6 or more). It doesn't matter who requested the movie: replayed watches showed a household watching each other's requests (decided with the maintainer).
     - The date is Radarr's import date of the first file Curatorr saw (`arrived_at`), so an upgrade doesn't make a movie new again. Radarr's added date is when a request was made, often before release, and is only the fallback.
-  - **Retention:** `shown` and `skipped` older than 90 days are pruned when the server starts; `accepted` is kept for taste.
-- **README:** "How picks work" quotes these numbers and the other constants in `personal.ts`, `ranking.ts` and `tastePoints.ts`. Update it in the same commit when they change.
+  - **Retention:** `shown` and `skipped` older than 90 days are pruned when the server starts; `accepted` and the answers to "How was it?" are kept for taste.
+- **README:** "How picks work" quotes these numbers and the other constants in `personal.ts`, `ranking.ts`, `tastePoints.ts`, `taste.ts` and `howWasIt.ts`. Update it in the same commit when they change.
 
 ## Branches, commits and releases
 

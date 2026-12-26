@@ -1,5 +1,6 @@
-// Uses a running demo in a real browser, on a phone's screen: from "Who's watching?" to a pick, Not tonight, Undo, Back,
-// and without a connection. Fails on anything the browser complains about too, such as the Content-Security-Policy.
+// Uses a running demo in a real browser, on a phone's screen: from "Who's watching?" to "How was it?", a pick, Not
+// tonight, Undo, Back, and without a connection. Fails on anything the browser complains about too, such as the
+// Content-Security-Policy.
 //   node .github/scripts/browser-check.mjs http://localhost:7979
 // It takes the Chrome that's installed; BROWSER=msedge takes Edge instead.
 import assert from 'node:assert/strict';
@@ -48,6 +49,17 @@ try {
     await page.goto(at);
     await tap('Alex');
     await titleIs('What kind of movie tonight?');
+  });
+
+  await step('says how the movie Alex watched last was, and Undo asks again', async () => {
+    const asked = page.getByRole('group', { name: 'How was The Dark Knight?' });
+    await asked.waitFor();
+    await tap('Loved it');
+    await asked.waitFor({ state: 'detached' });
+    await tap('Undo');
+    await asked.waitFor();
+    await tap("Don't ask about The Dark Knight");
+    await asked.waitFor({ state: 'detached' });
   });
 
   await step('answers the questions up to a pick', async () => {

@@ -73,9 +73,16 @@ describe('eligibleMovies', () => {
     expect(eligibleMovies([open, closed], ctx({ available: null }))).toEqual([open, closed]);
   });
 
-  it('can include watched movies', () => {
-    const a = movie();
-    expect(eligibleMovies([a], ctx({ watched: new Set([a.id]), includeWatched: true }))).toHaveLength(1);
+  it('can include watched movies, though never one that was "Not for me"', () => {
+    const [a, loved, disliked] = [movie(), movie(), movie()];
+    const feedback: FeedbackEvent[] = [
+      { movieId: loved.id, kind: 'loved', createdAt: NOW },
+      { movieId: disliked.id, kind: 'disliked', createdAt: NOW },
+    ];
+    const watched = new Set([a.id, loved.id, disliked.id]);
+    expect(eligibleMovies([a, loved, disliked], ctx({ watched, feedback, includeWatched: true }))).toEqual([a, loved]);
+    // What they said of a movie only hides one that wasn't for them.
+    expect(eligibleMovies([a, loved, disliked], ctx({ feedback }))).toEqual([a, loved]);
   });
 
   it('applies certification restrictions', () => {
@@ -804,11 +811,17 @@ describe('seasons', () => {
 
 describe('watching together', () => {
   /** A member's taste from fixed likenesses, liking `because` best. */
-  const taste = (name: string | undefined, likeness: Map<number, number>, because: Movie | null, confidence = 1) => ({
+  const taste = (
+    name: string | undefined,
+    likeness: Map<number, number>,
+    because: Movie | null,
+    confidence = 1,
+    loved = false,
+  ) => ({
     name,
     confidence,
     affinity: (m: Movie) => likeness.get(m.id) ?? 0,
-    because: () => because,
+    because: () => because && { movie: because, loved },
   });
   const [a, b, c] = [movie(), movie(), movie()];
   const alex = taste('Alex', new Map([[a.id, 1], [b.id, 0.5], [c.id, 0]]), null);
@@ -862,6 +875,16 @@ describe('watching together', () => {
     expect(together.find((r) => r.movie.id === a.id)!.reasons).toContainEqual({ kind: 'taste', label: 'Because Sam watched Inception' });
     const solo = rankMovies([a, b, d, e], {}, [], { now: NOW, seed: 'test', taste: { ...alexToo, name: undefined } });
     expect(solo.find((r) => r.movie.id === a.id)!.reasons).toContainEqual({ kind: 'taste', label: 'Because you watched Heat' });
+  });
+
+  it('says they loved the movie a pick resembles, when they said so', () => {
+    const heat = movie({ title: 'Heat' });
+    const likeness = new Map([[a.id, 1], [b.id, 0]]);
+    const chip = (name?: string) =>
+      rankMovies([a, b], {}, [], { now: NOW, seed: 'test', taste: taste(name, likeness, heat, 1, true) })
+        .find((r) => r.movie.id === a.id)!
+        .reasons.find((r) => r.kind === 'taste')?.label;
+    expect([chip(), chip('Sam')]).toEqual(['Because you loved Heat', 'Because Sam loved Heat']);
   });
 });
 

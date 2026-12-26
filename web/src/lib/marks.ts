@@ -1,5 +1,12 @@
 // The profile's marks as the app words and lists them: the toasts after a mark, and the lists Settings opens.
-import { wantedReasons, type MediaServer, type Pick, type Profile } from '@curatorr/shared';
+import {
+  wantedReasons,
+  type MediaServer,
+  type Pick,
+  type Profile,
+  type ReplyKind,
+  type VerdictKind,
+} from '@curatorr/shared';
 import { Ban, Bookmark, BookmarkMinus, Eye, RotateCcw, type LucideIcon } from 'lucide-react';
 import type { HiddenMovie, ServerSyncResult } from './api';
 import { listNames, serverCopy, serverName } from './format';
@@ -81,6 +88,26 @@ export function unwatchlistMessage(
     return `${title} is still ${copy.onWatchlist}`;
   }
   return `Removed ${title} from your ${result === 'synced' ? copy.watchlist : 'watchlist'}`;
+}
+
+/** The answers to "How was it?", in the order of their buttons. */
+export const VERDICTS: { kind: VerdictKind; label: string }[] = [
+  { kind: 'loved', label: 'Loved it' },
+  { kind: 'fine', label: 'Fine' },
+  { kind: 'disliked', label: 'Not for me' },
+];
+
+/** The question about a movie. Watching together, it names `who` it's for. */
+export function howWas(title: string, who?: string) {
+  // O Brother, Where Art Thou? asks already.
+  return `${who ? `${who}, how` : 'How'} was ${title}${title.endsWith('?') ? '' : '?'}`;
+}
+
+/** Toast after an answer to "How was it?", or its ✕. Watching together, it names `who` it came from. */
+export function replyMessage(kind: ReplyKind, title: string, who?: string) {
+  if (kind === 'dismissed') return `Won't ask ${who ? `${who} ` : ''}about ${title} again`;
+  if (kind === 'fine') return `Noted: ${title} was fine${who ? ` for ${who}` : ''}`;
+  return `${who ? `${who} will` : "You'll"} get ${kind === 'loved' ? 'more' : 'fewer'} movies like ${title}`;
 }
 
 export type MarkListId = 'watchlist' | 'seen' | 'never';

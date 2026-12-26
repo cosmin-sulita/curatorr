@@ -162,7 +162,7 @@ export function usePickActions({
         const now = { movieId: movie.id, ids };
         setWatching(now);
         toast({
-          message: `Enjoy ${movie.title}! Tap Seen it when it's over, so it doesn't come up again.`,
+          message: `Enjoy ${movie.title}! Say how it was afterwards, so it doesn't come up again.`,
           action: { kind: 'undo', run: () => stopWatching(now) },
         });
       })

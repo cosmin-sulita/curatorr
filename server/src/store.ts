@@ -1,5 +1,14 @@
-import { MARK_KINDS } from '@curatorr/shared';
-import type { FeedbackEvent, FeedbackKind, MarkKind, MediaServer, Movie, Profile, RestrictionProfile } from '@curatorr/shared';
+import { MARK_KINDS, REPLY_KINDS } from '@curatorr/shared';
+import type {
+  FeedbackEvent,
+  FeedbackKind,
+  MarkKind,
+  MediaServer,
+  Movie,
+  Profile,
+  ReplyKind,
+  RestrictionProfile,
+} from '@curatorr/shared';
 import { transaction, type DB } from './db.ts';
 import { DEFAULTS, GENERATED, withDefaults, type PlexSettings, type SettingKey, type Settings } from './settings.ts';
 
@@ -73,6 +82,9 @@ export interface StoredMovie extends Movie {
 
 /** How long the profile of a user the media server no longer has is kept, with its marks, in case they return. */
 const KEPT_WHEN_GONE_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** Feedback kinds as a list in SQL. */
+const kindsIn = (kinds: readonly FeedbackKind[]) => kinds.map((k) => `'${k}'`).join(', ');
 
 export class Store {
   readonly db: DB;
@@ -612,6 +624,20 @@ export class Store {
     return row.id;
   }
 
+  /**
+   * Saves what "How was it?" got back about a movie. There's one per person and movie, so another one takes its place,
+   * and keeps its date.
+   */
+  saveReply(profileId: number, movieId: number, kind: ReplyKind, at = Date.now()): number {
+    const replaced = this.db
+      .prepare(`
+        UPDATE feedback SET kind = ? WHERE profile_id = ? AND movie_id = ? AND kind IN (${kindsIn(REPLY_KINDS)})
+        RETURNING id
+      `)
+      .get(kind, profileId, movieId) as { id: number } | undefined;
+    return replaced?.id ?? this.addFeedback(profileId, movieId, kind, at);
+  }
+
   /** A feedback row, if it belongs to one of these profiles (the device's, and anyone watching with it). */
   feedbackEntryOf(profileIds: number[], id: number) {
     const row = this.db.prepare('SELECT id, profile_id, movie_id, kind, created_at, plex_synced FROM feedback WHERE id = ?').get(id) as
@@ -659,7 +685,7 @@ export class Store {
     return this.db
       .prepare(`
         SELECT MAX(f.id) AS id, f.movie_id AS movieId, f.kind, MAX(f.created_at) AS createdAt
-        FROM feedback f WHERE f.profile_id = ? AND f.kind IN (${MARK_KINDS.map((k) => `'${k}'`).join(', ')})
+        FROM feedback f WHERE f.profile_id = ? AND f.kind IN (${kindsIn(MARK_KINDS)})
         GROUP BY f.movie_id, f.kind
         ORDER BY createdAt DESC
       `)

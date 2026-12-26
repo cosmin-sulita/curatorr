@@ -7,7 +7,7 @@ import type { Movie } from './types.ts';
  */
 const TASTE_POINTS = 6;
 const TASTE_MAX = 12;
-/** The "Because you watched …" chip shows when taste added at least this. */
+/** The "Because you watched …" (or "loved …") chip shows when taste added at least this. */
 export const TASTE_CHIP = 4;
 
 /** A profile's taste, learned from what it watched. */
@@ -16,10 +16,10 @@ export interface TasteProfile {
   name?: string;
   /** How much taste counts: 0 without any history, nearing 1 with plenty. */
   confidence: number;
-  /** How much a movie resembles what the profile watched, 0 to 1. */
+  /** How much a movie resembles what the profile watched, 1 at most; below 0, it's more like what wasn't for them. */
   affinity(m: Movie): number;
-  /** The watched movie a pick resembles most, to explain it. */
-  because(m: Movie): Movie | null;
+  /** The watched movie a pick resembles most, to explain it, and whether they said they loved it. */
+  because(m: Movie): { movie: Movie; loved: boolean } | null;
 }
 
 /** One person's taste points: likeness compared with the other movies being ranked. */

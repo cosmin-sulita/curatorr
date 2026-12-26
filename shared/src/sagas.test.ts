@@ -25,6 +25,15 @@ describe('sagaState', () => {
     expect(state.starters.size).toBe(0); // already started
   });
 
+  it("doesn't push the part after one that wasn't for them, nor hold it back", () => {
+    const [p1, p2, p3] = [part(7, 1, 3), part(7, 2, 3), part(7, 3, 3)];
+    const afterFirst = sagaState([p1!, p2!, p3!], new Set([p1!.id]), new Set([p1!.id]));
+    expect([afterFirst.next.size, afterFirst.blockedBy.has(p2!.id)]).toEqual([0, false]);
+    // They went on, and liked the second one better.
+    const afterSecond = sagaState([p1!, p2!, p3!], new Set([p1!.id, p2!.id]), new Set([p1!.id]));
+    expect([...afterSecond.next]).toEqual([p3!.id]);
+  });
+
   it('only counts owned parts: a missing part 1 does not hold back part 2', () => {
     const [p2, p3] = [part(3, 2, 3), part(3, 3, 3)];
     const state = sagaState([p2!, p3!], new Set());

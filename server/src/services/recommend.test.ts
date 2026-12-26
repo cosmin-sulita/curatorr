@@ -205,6 +205,95 @@ describe('taste', () => {
   });
 });
 
+describe('what they said of a movie ("How was it?")', () => {
+  const DAY = 86_400_000;
+  const titles = (res: { picks: { movie: { title: string } }[] }) => res.picks.map((p) => p.movie.title).sort();
+  /** A saga of three parts and another movie, on Plex or without a media server, and Alex and Sam. */
+  function home({ plex = false } = {}) {
+    const store = tempStore();
+    if (plex) store.update('plex', { adminToken: 'token', machineId: 'machine', serverUrl: 'http://127.0.0.1:9' });
+    const named = (title: string, extra: Partial<StoredMovie> = {}) =>
+      movie({ title, plexRatingKey: plex ? title : null, plexSlug: '', plexGuid: '', ...extra });
+    const part = (n: number) => named(`Part ${n}`, { saga: { id: 5, title: 'Saga', part: n, parts: 3 } });
+    const [one, two, three, other] = [part(1), part(2), part(3), named('Other', { certification: 'R' })];
+    store.replaceMovies([one, two, three, other], Date.now());
+    const alex = store.profileRow(store.createLocalProfile('Alex', { admin: true }))!;
+    const sam = store.profileRow(store.createLocalProfile('Sam'))!;
+    const offered = async (...rows: ProfileRow[]) => titles(await recommendFor(store, rows, {}));
+    return { store, one, two, three, other, alex, sam, offered };
+  }
+
+  it('says they watched it when there is no media server to ask', async () => {
+    const { store, one, other, alex, offered } = home();
+    expect(await offered(alex)).toEqual(['Other', 'Part 1']);
+    store.addFeedback(alex.id, one.id, 'fine');
+    // Out, like a watched movie, and the saga goes on.
+    expect(await offered(alex)).toEqual(['Other', 'Part 2']);
+    // Closing the question says nothing of the movie.
+    store.addFeedback(alex.id, other.id, 'dismissed');
+    expect(await offered(alex)).toEqual(['Other', 'Part 2']);
+  });
+
+  it('goes by the media server when there is one, except for a movie that was not for them', async () => {
+    const { store, one, other, alex, offered } = home({ plex: true });
+    // Marked unwatched in Plex since, to see it again.
+    store.addFeedback(alex.id, one.id, 'loved');
+    expect(await offered(alex)).toEqual(['Other', 'Part 1']);
+    store.addFeedback(alex.id, other.id, 'disliked');
+    expect(await offered(alex)).toEqual(['Part 1']);
+  });
+
+  it("never offers a movie that wasn't for one of them again, also when watched movies may come up", async () => {
+    const { store, one, other, alex, sam, offered } = home();
+    store.update('app', { includeWatched: true });
+    store.addFeedback(alex.id, one.id, 'loved');
+    store.addFeedback(sam.id, other.id, 'disliked');
+    expect(await offered(alex)).toEqual(['Other', 'Part 1', 'Part 2']);
+    expect(await offered(alex, sam)).not.toContain('Other');
+  });
+
+  it("doesn't push the next part of a saga after one that wasn't for them", async () => {
+    const { store, one, alex, sam } = home();
+    const chips = async (...rows: ProfileRow[]) =>
+      (await recommendFor(store, rows, {})).picks.find((p) => p.movie.title === 'Part 2')!.reasons.map((r) => r.label);
+    for (const row of [alex, sam]) store.addFeedback(row.id, one.id, 'fine');
+    expect(await chips(alex)).toContain('Next in Saga');
+    store.saveReply(alex.id, one.id, 'disliked');
+    expect(await chips(alex)).not.toContain('Next in Saga');
+    expect(await chips(sam, alex)).not.toContain('Next in Saga');
+    expect(await chips(sam)).toContain('Next in Saga');
+  });
+
+  it('decides which movies "Something like…" starts from', () => {
+    const { store, one, two, other, alex, sam } = home();
+    store.addFeedback(alex.id, one.id, 'loved');
+    store.addFeedback(alex.id, two.id, 'seen', Date.now() - DAY);
+    store.addFeedback(sam.id, other.id, 'disliked');
+    const seeds = (rows: ProfileRow[], q = '') => likeSeeds(store, rows, q).map((s) => s.title);
+    expect(seeds([alex])).toEqual(['Part 1', 'Part 2']);
+    expect(seeds([alex, sam])).toEqual(['Part 1', 'Part 2']);
+    // Still there for whoever looks for it.
+    expect(seeds([alex, sam], 'oth')).toEqual(['Other']);
+    // Dated by the watch where there is one, not by when they said how it was.
+    store.replaceWatched(alex.id, [{ movieId: one.id, viewedAt: Date.now() - 2 * DAY }], Date.now());
+    expect(seeds([alex])).toEqual(['Part 2', 'Part 1']);
+  });
+
+  it('is asked on the first question only, about movies everyone picking may see', () => {
+    const { store, one, other, alex } = home();
+    const teen = store.profileRow(store.createLocalProfile('Teen', { restriction: 'teen' }))!;
+    for (const row of [alex, teen]) {
+      store.addWatched(row.id, one.id, Date.now() - 2 * DAY);
+      store.addWatched(row.id, other.id, Date.now() - DAY);
+    }
+    const asked = (...rows: ProfileRow[]) =>
+      optionsFor(store, rows, 'genre', {}).howWasIt!.map((q) => [q.profileId, q.movie.title]);
+    expect(asked(alex)).toEqual([[alex.id, 'Other'], [alex.id, 'Part 1']]);
+    expect(asked(alex, teen)).toEqual([[alex.id, 'Part 1'], [teen.id, 'Part 1']]);
+    expect(optionsFor(store, [alex], 'theme', { genre: 'Action' })).not.toHaveProperty('howWasIt');
+  });
+});
+
 describe('looking up Plex ids for picks', () => {
   /** A Plex server answering with `handler`, and how many requests it got. */
   async function plexServer(handler: RequestListener) {

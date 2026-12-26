@@ -9,7 +9,7 @@ export const MAX_SAGA_PARTS = 10;
 export interface SagaState {
   /** Sequel id → the earliest unwatched owned part, to watch first. */
   blockedBy: Map<number, Movie>;
-  /** Unwatched movies whose previous owned part has been watched. */
+  /** Unwatched movies whose previous owned part has been watched, and not disliked. */
   next: Set<number>;
   /** First owned parts of sagas with at least two owned parts, none of them watched. */
   starters: Set<number>;
@@ -27,9 +27,11 @@ export const emptySagaState = (): SagaState => ({
 /**
  * Where a profile stands in each saga. `library` is what can actually be played
  * (only owned parts count: a part 1 you don't have doesn't hold back part 2);
- * `seen` is everything the profile has watched or marked "Seen it".
+ * `seen` is everything the profile has watched or marked "Seen it", and `disliked`
+ * what it said "Not for me" about: the part after one of those may still be
+ * offered, but not as the next one to watch.
  */
-export function sagaState(library: Movie[], seen: Set<number>): SagaState {
+export function sagaState(library: Movie[], seen: Set<number>, disliked = new Set<number>()): SagaState {
   const state = emptySagaState();
   for (const m of library) {
     if (!m.saga || m.saga.parts > MAX_SAGA_PARTS) continue;
@@ -46,8 +48,9 @@ export function sagaState(library: Movie[], seen: Set<number>): SagaState {
 
     parts.forEach((m, i) => {
       if (i === 0 || seen.has(m.id)) return;
-      if (seen.has(parts[i - 1]!.id)) state.next.add(m.id);
-      else state.blockedBy.set(m.id, firstUnwatched);
+      const before = parts[i - 1]!.id;
+      if (!seen.has(before)) state.blockedBy.set(m.id, firstUnwatched);
+      else if (!disliked.has(before)) state.next.add(m.id);
     });
   }
   return state;

@@ -287,7 +287,7 @@ export function rankMovies(
     const who = leader.get(r.movie.id);
     const like = who?.because(r.movie);
     if (!like) continue;
-    const label = `Because ${who!.name ?? 'you'} watched ${like.title}`;
+    const label = `Because ${who!.name ?? 'you'} ${like.loved ? 'loved' : 'watched'} ${like.movie.title}`;
     r.reasons.splice(tasteChipAt.get(r.movie.id)!, 0, { kind: 'taste', label });
   }
   return top;
