@@ -48,6 +48,7 @@ describe('compressed answers', () => {
       '/api/wizard/genre',
       '/api/wizard/theme?genre=Drama',
       '/api/recommendations?like=3',
+      '/api/deciding/1f0e-9a/movies',
       '/api/like?q=heat',
       '/api/which-seen',
       '/api/year-review?year=2026',
@@ -57,6 +58,7 @@ describe('compressed answers', () => {
       expect(compressible(url), url).toBe(true);
     }
     const others = [
+      '/api/deciding',
       '/api/settings',
       '/api/setup/radarr',
       '/api/jellyfin/login',

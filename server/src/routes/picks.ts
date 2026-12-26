@@ -1,17 +1,11 @@
 import {
   FEEDBACK_KINDS,
-  LENGTH_LIMITS,
-  NO_PREFERENCE,
   STEP_ORDER,
   allowedFor,
   dayStart,
   genreById,
   isMark,
   isReply,
-  moodById,
-  shelfById,
-  themeById,
-  timeById,
   type Criteria,
   type FeedbackResponse,
   type GenreChoice,
@@ -48,36 +42,7 @@ import { whyFor, whySearch } from '../services/why.ts';
 import { offersYearReview, yearReviewFor } from '../services/yearReview.ts';
 import { isAdmin, requireGroup, requireProfile } from '../session.ts';
 import type { ProfileRow, StoredMovie, Store } from '../store.ts';
-
-/** An answer to one question: one Curatorr offers, or none. "No preference" counts as none. */
-const answer = (known: ReadonlyMap<string, unknown>, what: string) =>
-  z
-    .string()
-    .optional()
-    .transform((v) => (v && v !== NO_PREFERENCE ? v : null))
-    .refine((v) => v === null || known.has(v), `unknown ${what}`);
-
-/** A shortcut from the first question: one Curatorr knows, or none. */
-const shelf = z
-  .string()
-  .optional()
-  .refine((v) => !v || shelfById.has(v), 'unknown shortcut')
-  .transform((v) => v || null);
-
-const criteriaSchema = z.object({
-  genre: answer(genreById, 'genre'),
-  theme: answer(themeById, 'theme'),
-  mood: answer(moodById, 'mood'),
-  time: answer(timeById, 'time'),
-  shelf,
-});
-
-/** The answers a pick goes by, and what was wrong with the picks before: too long, too heavy or too old. */
-const picksSchema = criteriaSchema.extend({
-  under: answer(new Map(LENGTH_LIMITS.map((t) => [t.id, t])), 'length'),
-  heavy: z.literal('no').optional(),
-  from: z.coerce.number().int().min(1900).max(2100).optional(),
-});
+import { criteriaSchema, likeSchema, picksSchema } from './criteria.ts';
 
 /**
  * Whom a mark is for, or who said how a movie was: those `profileIds` names among the people watching, or the device's
@@ -98,9 +63,6 @@ function markedFor(group: ProfileRow[], profileIds?: number[]): ProfileRow[] {
 function allowedForEach(store: Store, movie: StoredMovie, rows: ProfileRow[]) {
   if (!rows.every((row) => allowedFor(movie, limitsFor(store, [row])))) throw new HttpError(404, 'Movie not found');
 }
-
-/** "Something like…": the movie the picks should resemble. */
-const likeSchema = z.object({ like: z.coerce.number().int().positive().optional() });
 
 /** The movies passed on, by id: "12,7,31". */
 const passedSchema = z.object({

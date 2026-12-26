@@ -1,6 +1,6 @@
 // Uses a running demo in a real browser, on a phone's screen: from "Who's watching?" to "How was it?", a pick, Not
-// tonight, Undo, Something like this, Back, "Which have you seen?", the year in review, and without a connection. Fails
-// on anything the browser complains about too, such as the Content-Security-Policy.
+// tonight, Undo, Something like this, Back, "Which have you seen?", the year in review, deciding with a second phone, and
+// without a connection. Fails on anything the browser complains about too, such as the Content-Security-Policy.
 //   node .github/scripts/browser-check.mjs http://localhost:7979
 // It takes the Chrome that's installed; BROWSER=msedge takes Edge instead.
 import assert from 'node:assert/strict';
@@ -9,35 +9,41 @@ import { chromium } from 'playwright-core';
 
 const at = process.argv[2] ?? 'http://localhost:7979';
 const browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' });
-const context = await browser.newContext({
+const phone = {
   viewport: { width: 390, height: 844 },
   isMobile: true,
   hasTouch: true,
   userAgent:
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
     'Version/18.0 Mobile/15E148 Safari/604.1',
-});
-const page = await context.newPage();
-page.setDefaultTimeout(8_000);
-
+};
 const complaints = [];
 let offline = false;
-page.on('pageerror', (err) => complaints.push(String(err)));
-page.on('console', (message) => {
-  // Without a connection, the browser logs each request it couldn't send.
-  if (message.type() === 'error' && !(offline && message.text().includes('net::ERR_'))) complaints.push(message.text());
-});
+/** Someone's phone, with cookies of its own. */
+const turnOn = async () => {
+  const context = await browser.newContext(phone);
+  const page = await context.newPage();
+  page.setDefaultTimeout(8_000);
+  page.on('pageerror', (err) => complaints.push(String(err)));
+  page.on('console', (message) => {
+    // Without a connection, the browser logs each request it couldn't send.
+    if (message.type() === 'error' && !(offline && message.text().includes('net::ERR_'))) complaints.push(message.text());
+  });
+  // What's new opens over the first pick, when the latest releases have news.
+  await page.addLocatorHandler(button('Got it', page), (gotIt) => gotIt.tap());
+  return page;
+};
 
-const button = (name) => page.getByRole('button', { name }).locator('visible=true').first();
-const title = page.getByRole('heading', { level: 1 });
+/** On Alex's phone, unless it says `on` which. */
+const button = (name, on = page) => on.getByRole('button', { name }).locator('visible=true').first();
 /** A screen's buttons ignore taps for 300 ms after it changes, and so do a pick's after each one. */
 const settle = () => page.waitForTimeout(400);
-const tap = async (name) => {
+const tap = async (name, on = page) => {
   await settle();
-  await button(name).tap();
+  await button(name, on).tap();
 };
-// What's new opens over the first pick, when the latest releases have news.
-await page.addLocatorHandler(button('Got it'), (gotIt) => gotIt.tap());
+const page = await turnOn();
+const title = page.getByRole('heading', { level: 1 });
 const titleIs = (text, options) => page.getByRole('heading', { level: 1, name: text, exact: true }).waitFor(options);
 const step = async (name, run) => {
   await run();
@@ -151,16 +157,42 @@ try {
     await title.waitFor();
   });
 
+  await step('decides with Sam, each on their own phone', async () => {
+    const question = page.url();
+    await page.goto(`${at}/profiles`);
+    await tap('Watching together');
+    await tap(/^Sam/);
+    await tap(/^Start with/);
+    await titleIs('What kind of movie tonight?');
+    await tap('Surprise me');
+    await tap('Decide from every phone');
+    await titleIs("Who's in?");
+
+    const sams = await turnOn();
+    await sams.goto(at);
+    await tap('Sam', sams);
+    await sams.getByRole('dialog', { name: 'Alex is picking a movie with you' }).waitFor();
+    await tap('Join', sams);
+    await sams.getByText(/^1 of/).waitFor();
+    await tap("I'd watch it", sams);
+    await page.getByText(/^1 of/).waitFor();
+    await tap("I'd watch it");
+    for (const each of [page, sams]) await each.getByText('You all like this one').waitFor();
+    await sams.context().close();
+    await page.goto(question);
+    await title.waitFor();
+  });
+
   await step('opens without a connection, says so, and carries on once it is back', async () => {
     await page.evaluate(() => navigator.serviceWorker.ready);
     // The service worker answers from the next load on.
     await page.reload();
     const question = await title.innerText();
     offline = true;
-    await context.setOffline(true);
+    await page.context().setOffline(true);
     await page.reload();
     await page.getByText("Can't reach Curatorr").first().waitFor();
-    await context.setOffline(false);
+    await page.context().setOffline(false);
     // It tries again by itself, every ten seconds at the latest.
     await titleIs(question, { timeout: 15_000 });
     offline = false;

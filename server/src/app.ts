@@ -11,6 +11,7 @@ import type { AppContext } from './context.ts';
 import { openDb } from './db.ts';
 import { seedDemo } from './demo.ts';
 import { HttpError, UpstreamError } from './http.ts';
+import { decidingRoutes } from './routes/deciding.ts';
 import { imageRoutes } from './routes/images.ts';
 import { jellyfinRoutes } from './routes/jellyfin.ts';
 import { pickRoutes } from './routes/picks.ts';
@@ -137,6 +138,7 @@ export async function buildApp(
     jellyfinRoutes,
     profileRoutes,
     pickRoutes,
+    decidingRoutes,
     settingsRoutes,
     radarrRoutes,
     imageRoutes,

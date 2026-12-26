@@ -15,6 +15,12 @@ React 19, TanStack Query, Tailwind v4, `motion`, `vite-plugin-pwa`. Paths start 
 - **What's wrong with these?** After three "Not tonight"s on a screen (`passed` in `usePickActions`, without the ones undone), a small button opens the `WhatsWrong` sheet, decided with the maintainer over one that opens by itself. No button when the server has no reason to offer (`useWrongReasons`), or can't say.
   - On phones it's at the end of the heading's line, which is always one line so nothing moves (`PickDetails`), and from `md` on beside Something like this. Both are outside `PickDetails`, which is new with each pick, so they keep keyboard focus. "That's every match" has it too.
   - A reason adds its limit to the address (`limitedUrl`) and goes through `useAdvance`, so Back returns to the picks from before. The heading then says it: "Tonight's pick, up to 2h15". Beside the button on a phone there's only room for "Up to 2h15".
+- **Decide from every phone** (`Decide.tsx`, `/decide`): one screen that goes by what the server says, since another phone's tap can move this one on. So it holds taps whenever the step changes.
+  - `useDeciding` asks every 1.5 seconds there and every 5 on other screens, not in the background. `decide` sends an action, and cancels a read on its way before showing the answer, or an older one would bring a swiped movie back.
+  - Swipes show at once and are sent one after another (`Sent` in `lib/deciding.ts`, beside the words). One that couldn't be saved brings its movie back.
+  - The pick's button takes the place of "What's wrong with these?" on phones until that one comes, and then moves under the plot.
+  - `DecidingInvite` asks whoever was picked, on any other screen: a sheet once, then a bar above the screen after Not now, which also leads back whoever is in. It waits while a dialog is open or they're typing, and stays out of the year in review and "Who's watching?".
+  - `pick/layout.ts` has what it shares with the pick's layout.
 - **Year in review** (`YearReview.tsx`, `/year/<year>`) covers the whole screen, header included: `covered` in `screenFor` makes the header inert, and `data-covers` lets go of the room kept for a scrollbar (`styles.css`).
   - The card is only state, not in the address: Back closes the story, and another year replaces the address. Nothing moves on by itself.
   - The left third of the screen goes back and the rest goes on, as do swipes, arrow keys and the buttons. It has `touch-pan-y`: without it, swiping back a card is also Android's Back. Done takes Next's place on the last card, which holds taps for a moment.
@@ -79,7 +85,7 @@ React 19, TanStack Query, Tailwind v4, `motion`, `vite-plugin-pwa`. Paths start 
 
 ## Checking UI changes
 
-`node .github/scripts/browser-check.mjs http://localhost:7979` runs CI's browser check on a built demo (`BROWSER=msedge` takes Edge); keep it passing when a screen it uses changes. For the rest, build, run the demo server, and drive it with Playwright (`playwright-core` is a dev dependency and brings no browser: launch with `channel: 'chrome'` or `'msedge'`) at 390×844 (`isMobile`, `hasTouch`, with an iPhone user agent so the phone paths run) and at 1440×900.
+`node .github/scripts/browser-check.mjs http://localhost:7979` runs CI's browser check on a built demo (`BROWSER=msedge` takes Edge); keep it passing when a screen it uses changes. Another phone needs a browser context of its own, since the profile is a cookie. For the rest, build, run the demo server, and drive it with Playwright (`playwright-core` is a dev dependency and brings no browser: launch with `channel: 'chrome'` or `'msedge'`) at 390×844 (`isMobile`, `hasTouch`, with an iPhone user agent so the phone paths run) and at 1440×900.
 - **What's new:** set `localStorage['curatorr:lastSeenVersion']` to the current version to keep the popup out of the way.
 - **Safe areas:** headless browsers report zero safe-area insets. To see real iPhone spacing, override `.pt-safe` and `.pb-safe` with about 59px top and 34px bottom.
 - **Scrollbars:** Playwright's headless Chromium hides scrollbars (`--hide-scrollbars`), so a layout shift caused by a desktop scrollbar doesn't show. Launch with `ignoreDefaultArgs: ['--hide-scrollbars']` to see it.

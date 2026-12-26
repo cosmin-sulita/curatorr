@@ -457,6 +457,59 @@ export interface AnsweredMovie {
 /** GET /api/hidden: a movie on one of the profile's lists. */
 export type HiddenMovie = MarkedMovie | AnsweredMovie;
 
+/** Someone picked to decide along ("Decide from every phone"): whether they joined, and how many movies they swiped. */
+export interface DecidingPerson {
+  id: number;
+  name: string;
+  avatarUrl: string | null;
+  joined: boolean;
+  swiped: number;
+}
+
+/** A movie someone deciding liked, and who did. */
+export interface ClosestMovie {
+  movieId: number;
+  likedBy: number[];
+}
+
+/**
+ * What phones deciding together are at, as one of them sees it: people are still joining (`gathering`), everyone swipes,
+ * nothing matched (`closest`), or a movie is `decided`.
+ */
+export interface Deciding {
+  id: string;
+  phase: 'gathering' | 'swiping' | 'closest' | 'decided';
+  /** Whose phone dealt the movies: only they can call it off. */
+  startedBy: number;
+  people: DecidingPerson[];
+  /** The movies to swipe now, in the order everyone gets them. "12 more" starts the next `round`. */
+  round: number;
+  movieIds: number[];
+  /** This person's own swipes among them. How the others swiped only shows once nothing matched. */
+  mine: { movieId: number; like: boolean }[];
+  /** Once nothing matched: what someone liked, and how many movies are left to deal. */
+  closest: ClosestMovie[];
+  more: number;
+  /** The movie it's going to be, and who settled on it: nobody when everyone liked it. */
+  decided: { movieId: number; by: number | null } | null;
+  /** When someone tapped Watch. */
+  watchingSince: number | null;
+}
+
+/**
+ * POST /api/deciding/:id, what someone deciding along did. `finish` stops waiting for the others, `choose` settles on one
+ * of the closest for everyone, and `reopen` goes back to them.
+ */
+export type DecidingAction =
+  | { do: 'join' | 'start' | 'finish' | 'more' | 'reopen' | 'watch' | 'unwatch' | 'cancel' }
+  | { do: 'swipe'; movieId: number; like: boolean }
+  | { do: 'unswipe' | 'choose'; movieId: number };
+
+/** GET and POST /api/deciding, and what each action answers: what the device's profile is deciding along on, if anything. */
+export interface DecidingResponse {
+  deciding: Deciding | null;
+}
+
 /** GET /api/profiles. `locked`: the profile has a PIN this device hasn't entered yet. */
 export interface ProfileChoice extends Profile {
   locked: boolean;

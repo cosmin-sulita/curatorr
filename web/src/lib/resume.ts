@@ -7,7 +7,7 @@ import { navigate } from './router';
 const LONG_BREAK_MS = 30 * 60_000;
 
 /** The screens of an evening's picking, which the next evening starts over from the first question. */
-const PICKING = /^\/(ask\/[a-z]+|pick|like)$/;
+const PICKING = /^\/(ask\/[a-z]+|pick|like|decide)$/;
 
 /**
  * Like an iPhone app, Curatorr stays where it was while it's in the background, sometimes for days. On coming back:
