@@ -260,12 +260,7 @@ export function Notice({ tone = 'error', children }: { tone?: 'error' | 'info'; 
   );
 }
 
-/**
- * Safari (on iPhones too) draws `<input type="checkbox" switch>` as the system's own switch, which ticks under the
- * finger on an iPhone. Other browsers would show a checkbox, so they get the switch drawn here.
- */
-const nativeSwitch = 'switch' in HTMLInputElement.prototype;
-
+/** The same switch in every browser, also where Safari has the system's own. */
 export function Toggle({
   checked,
   onChange,
@@ -278,25 +273,6 @@ export function Toggle({
   /** The id of what says what it does, for screen readers. */
   describedBy?: string;
 }) {
-  if (nativeSwitch) {
-    return (
-      // The label is the tap area, 64×44 around the switch whatever size the browser draws it; its negative margins
-      // keep the row laid out as with the drawn switch.
-      <label className="-mx-2 -my-2 grid min-h-11 min-w-16 shrink-0 place-items-center">
-        <input
-          type="checkbox"
-          // React doesn't know the attribute yet.
-          ref={(el) => el?.setAttribute('switch', '')}
-          role="switch"
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-          aria-label={label}
-          aria-describedby={describedBy}
-          className="relative accent-accent"
-        />
-      </label>
-    );
-  }
   return (
     <button
       type="button"
