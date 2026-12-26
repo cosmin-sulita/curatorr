@@ -8,6 +8,9 @@ config
 **/.env
 **/.env.*
 *.log
-*.db
+# docker-compose.yml keeps the data beside itself, so in this folder when it builds from source. The database and its
+# backups hold tokens.
+**/*.db*
+backups
 coverage
 docs
