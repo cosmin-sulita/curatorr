@@ -78,7 +78,7 @@ jobs:
 
   # A release is a new top section in CHANGELOG.md, whose heading is also the app's version
   # (server/build.mjs). Once it reaches main, these jobs take turns:
-  #   image    pushes the image as x.y.z
+  #   image    pushes the image as x.y.z, and signs it
   #   try      starts that very image on both platforms, and uses the app in it
   #   release  tags the commit and publishes the notes as a GitHub Release, so one never lacks its image
   #   latest   points x.y and latest, which most people pull, at that image
@@ -143,6 +143,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # For signing it.
+      id-token: write
+      attestations: write
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
@@ -180,6 +183,11 @@ jobs:
           annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Says which commit and run it was built from, for `gh attestation verify` (SECURITY.md).
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
 
   # Does with the pushed image what image-check does with its own, and starts it on arm64 too, which nothing else does.
   try:
