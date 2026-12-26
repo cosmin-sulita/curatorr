@@ -6,10 +6,6 @@ Want to build one of these, or have another idea? [Open an issue](https://github
 
 ## Next
 
-- **"Something like this" on the pick itself.** Right now it's only in the menu of the posters under "Other good picks".
-
-## After that
-
 - **Never offer a genre.** Each person can rule out genres, like horror, from their own picks and from any group they're in.
 
 ## Maybe later

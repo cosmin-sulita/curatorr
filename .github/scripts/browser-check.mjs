@@ -1,6 +1,6 @@
 // Uses a running demo in a real browser, on a phone's screen: from "Who's watching?" to "How was it?", a pick, Not
-// tonight, Undo, Back, and without a connection. Fails on anything the browser complains about too, such as the
-// Content-Security-Policy.
+// tonight, Undo, Something like this, Back, and without a connection. Fails on anything the browser complains about
+// too, such as the Content-Security-Policy.
 //   node .github/scripts/browser-check.mjs http://localhost:7979
 // It takes the Chrome that's installed; BROWSER=msedge takes Edge instead.
 import assert from 'node:assert/strict';
@@ -79,6 +79,16 @@ try {
     await tap('Not tonight');
     await page.waitForFunction((was) => document.querySelector('h1')?.innerText !== was, first);
     await tap('Undo');
+    await titleIs(first);
+  });
+
+  await step('Something like this opens picks like it, and Back returns to it', async () => {
+    const first = await title.innerText();
+    await tap('Something like this');
+    await page.waitForURL(/like=\d+/);
+    await page.getByText(`like ${first}`).first().waitFor();
+    await settle();
+    await page.goBack();
     await titleIs(first);
   });
 

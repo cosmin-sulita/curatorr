@@ -23,7 +23,7 @@ import { useLongPress } from '../lib/longPress';
 import { readStored, writeStored } from '../lib/storage';
 import { withQuery } from '../lib/router';
 import { clearSurprise, surprisePending } from '../lib/surprise';
-import { criteriaFrom, useAdvance } from '../lib/wizard';
+import { criteriaFrom, tapped, useAdvance } from '../lib/wizard';
 import { Backdrop } from './pick/Backdrop';
 import { NoPicks } from './pick/NoPicks';
 import { OtherPicks } from './pick/OtherPicks';
@@ -52,6 +52,13 @@ const hasSwiped = () => readStored(SWIPED_KEY) === '1';
 /** Where storage is blocked, the hint keeps showing, which is harmless. */
 const rememberSwipe = () => writeStored(SWIPED_KEY, '1');
 
+/** "Something like this": where it leads from a pick, and what `useAdvance` knows the tap by. */
+const likeUrl = (p: Pick) => withQuery('/pick', { like: String(p.movie.id) });
+const likeKey = (p: Pick) => `like:${p.movie.id}`;
+
+/** The quiet links under the pick's plot. */
+const LINK = 'press-dim inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted transition hover:text-fg';
+
 export function PickScreen({ search }: { search: URLSearchParams }) {
   const criteria = criteriaFrom(search);
   // "Something like…": picks resemble this movie instead of matching answers.
@@ -74,7 +81,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
   const [menu, setMenu] = useState<{ pick: Pick; anchor: DOMRect } | null>(null);
   const chosen = useRef<MenuAction | null>(null);
   const hold = useLongPress();
-  const { go } = useAdvance();
+  const { go, going, warm } = useAdvance();
   const toast = useToast();
   const shown = useRef(new Set<number>());
   const [swiped, setSwiped] = useState(hasSwiped);
@@ -214,7 +221,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
       key: 'like',
       label: 'Something like this',
       Icon: Heart,
-      run: () => go(`like:${p.movie.id}`, withQuery('/pick', { like: String(p.movie.id) })),
+      run: () => go(likeKey(p), likeUrl(p)),
     },
     { key: 'never', label: 'Never', Icon: Ban, run: () => decline('never', undefined, p), danger: true },
   ];
@@ -228,6 +235,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
     { key: 'never', label: 'Never', Icon: Ban, run: () => decline('never') },
   ];
   const startedAt = watching?.movieId === m.id ? watching.at : null;
+  const liking = tapped(going, likeKey(current));
   const watchButton = status?.server ? (
     <WatchButton link={watchLink(m.watchAppUrl, m.watchUrl)} server={name} onWatch={watch} />
   ) : (
@@ -293,16 +301,21 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
             {!shuffling && (
               <>
                 <DesktopActions watch={watchButton} actions={actions} />
-                {m.trailerId && (
-                  <a
-                    href={`https://www.youtube.com/watch?v=${m.trailerId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="press-dim mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted transition hover:text-fg"
+                <div className="mt-2 flex flex-wrap gap-x-6">
+                  {m.trailerId && (
+                    <a href={`https://www.youtube.com/watch?v=${m.trailerId}`} target="_blank" rel="noreferrer" className={LINK}>
+                      <Clapperboard className="size-4" /> Watch the trailer
+                    </a>
+                  )}
+                  <button
+                    onPointerDown={() => warm(likeUrl(current))}
+                    onClick={() => go(likeKey(current), likeUrl(current))}
+                    data-held={liking || undefined}
+                    className={LINK}
                   >
-                    <Clapperboard className="size-4" /> Watch the trailer
-                  </a>
-                )}
+                    {liking === 'slow' ? <Spinner className="size-4" /> : <Heart className="size-4" />} Something like this
+                  </button>
+                </div>
               </>
             )}
           </div>
