@@ -56,7 +56,7 @@ export function ListPage<T extends { movie: ListedMovie }>({
         <Title className="text-[44px] sm:text-6xl">{list.title}</Title>
         {marked.data && (
           <p className="mt-3 text-muted">
-            {movies.length ? list.lede(server) : `Nothing here. ${list.hint(server)}.`}
+            {movies.length ? list.lede(server, status?.watchAgain ?? false) : `Nothing here. ${list.hint(server)}.`}
           </p>
         )}
 

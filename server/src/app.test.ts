@@ -330,6 +330,29 @@ describe('API (demo data)', () => {
     }
   });
 
+  it('tells every profile whether movies come back to watch again and picks say when they end', async () => {
+    const alex = await cookieFor('Alex');
+    const sam = await cookieFor('Sam');
+    const save = (payload: object) =>
+      app.inject({ method: 'PUT', url: '/api/settings/app', headers: { cookie: alex }, payload });
+    const status = async () =>
+      (await app.inject({ method: 'GET', url: '/api/status', headers: { cookie: sam } })).json() as AppStatus;
+    const tiles = async () => {
+      const res = await app.inject({ method: 'GET', url: '/api/wizard/genre', headers: { cookie: sam } });
+      return (res.json() as WizardOptionsResponse).shelves!.map((s) => s.id);
+    };
+    expect(await status()).toMatchObject({ watchAgain: true, showEndTime: true });
+    expect(await tiles()).toContain('again');
+    try {
+      expect((await save({ watchAgain: false, showEndTime: false })).json()).toMatchObject({ watchAgain: false, showEndTime: false });
+      expect(await status()).toMatchObject({ watchAgain: false, showEndTime: false });
+      expect(await tiles()).not.toContain('again');
+      expect((await save({ showEndTime: 'no' })).statusCode).toBe(400);
+    } finally {
+      await save({ watchAgain: true, showEndTime: true });
+    }
+  });
+
   it('drops the request label once the movie is watched', async () => {
     const { store } = ctx;
     const alex = await cookieFor('Alex');

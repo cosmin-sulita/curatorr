@@ -27,6 +27,7 @@ export const statusRoutes: RouteModule = (app, { store, library }) => {
       );
     }
     const admin = isAdmin(req, store);
+    const { watchAgain, showEndTime } = store.get('app');
     // A sync error names Radarr's or the media server's address, which only the owner needs to see.
     const lastError = sync.error && (admin ? sync.error : 'The last library sync failed');
     return {
@@ -42,6 +43,8 @@ export const statusRoutes: RouteModule = (app, { store, library }) => {
       library: { movies: store.movies().length, lastSync: sync.at, syncing: library.syncing, lastError },
       history: historyOf(store, group),
       turnover: togetherUntil(Date.now()),
+      watchAgain,
+      showEndTime,
     };
   });
 };

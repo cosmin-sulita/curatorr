@@ -123,7 +123,7 @@ export interface ProfileList {
   title: string;
   Icon: LucideIcon;
   /** What the list is, with the media server Curatorr uses. */
-  lede: (server: MediaServer | null) => string;
+  lede: (server: MediaServer | null, watchAgain: boolean) => string;
   /** How a movie gets on the list, for an empty one. */
   hint: (server: MediaServer | null) => string;
 }
@@ -162,7 +162,10 @@ export const MARK_LISTS: MarkList[] = [
     kinds: ['seen'],
     title: 'Seen it',
     Icon: Eye,
-    lede: () => 'Movies you marked as seen. They can come up to watch again ten months later. Restore one to see it in picks now.',
+    lede: (_server, watchAgain) =>
+      watchAgain
+        ? 'Movies you marked as seen. They can come up to watch again ten months later. Restore one to see it in picks now.'
+        : 'Movies you marked as seen. Restore one to see it in picks again.',
     hint: () => "Tap Seen it on a pick you've watched",
     action: 'Restore',
     ActionIcon: RotateCcw,

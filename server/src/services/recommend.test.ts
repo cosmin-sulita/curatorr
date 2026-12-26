@@ -449,6 +449,18 @@ describe('watching again', () => {
     expect(tile([alex, kids])).toBeUndefined();
   });
 
+  it('brings nothing back, on a tile or for a group, while that is turned off', async () => {
+    const { store, alex, titles, tile } = rewatcher();
+    const sam = store.profileRow(store.createLocalProfile('Sam'))!;
+    expect(await titles([alex, sam])).toEqual(['New', 'Old 1', 'Old 2', 'Old 3', 'Old 4', 'Old 5']);
+    store.update('app', { watchAgain: false });
+    expect(await titles([alex, sam])).toEqual(['New']);
+    expect(await titles([alex], again)).toEqual([]);
+    expect(tile([alex])).toBeUndefined();
+    // Sam hasn't seen any of them.
+    expect(await titles([sam])).toEqual(['New', 'Old 1', 'Old 2', 'Old 3', 'Old 4', 'Old 5', 'Old 6']);
+  });
+
   it('works out what comes back anew each evening', () => {
     const { store, seen, alex } = rewatcher();
     const evening = new Date(2026, 9, 20, 21).getTime();

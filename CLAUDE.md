@@ -72,6 +72,7 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
   - in a group's picks and "Something like…", when only some of them have seen it: −10 (`SEEN_BEFORE_PENALTY`), with a "Sam has seen this" chip. Someone who saw it lately keeps it out;
   - on a season's shortcut, when everyone picking has seen it, also at −10;
   - on the Watch again shortcut, when everyone picking has seen it and nobody said `fine`. No −10 there: `loved` gets +40 (`LOVED_BONUS`), shared among a group.
+  - `app.watchAgain` (Settings → Picks, on by default) turns all three off, for the whole household: `picking` then knows of nobody having seen anything before, so a movie one of a group has seen is out again.
   - `never`, `disliked`, limits and the media server's match count there as everywhere. With `app.includeWatched` on, having been seen costs nothing.
   - **When they last saw it** is the latest of the server's date and their `seen` marks. `accepted` and the verdicts only count without a media server, which would know better. No date at all means long ago.
 - **On watchlist:** each pick carries `onWatchlistOf`, who among those picking has it on their watchlist (the media server's, or `later` marks). Once that's everyone, the Watchlist button reads "On watchlist", and tapping it calls `DELETE /api/watchlist/:movieId`, which:
