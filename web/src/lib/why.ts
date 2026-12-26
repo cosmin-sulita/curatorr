@@ -10,7 +10,7 @@ import {
   type WhyReason,
   type WhyResponse,
 } from '@curatorr/shared';
-import { listNames, plural, serverName } from './format';
+import { dayOf, listNames, plural, serverName } from './format';
 
 /** One reason, with the page of Settings where the device's own profile undoes it. */
 export interface WhyLine {
@@ -88,10 +88,7 @@ function wording({ people }: WhyAnswer, { movie, me, server, now = Date.now(), l
   /** "You", or who among them. */
   const subject = (ids: number[]) => (alone ? 'You' : names(ids));
   const have = (ids: number[]) => (alone || ids.length > 1 ? 'have' : 'has');
-  const day = (at: number) => {
-    const thisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-    return new Date(at).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: thisYear ? undefined : 'numeric' });
-  };
+  const day = (at: number) => dayOf(at, now, locale);
   /** Only one person's date says whose it is. */
   const on = (ids: number[], at: number) => (ids.length === 1 ? ` on ${day(at)}` : '');
   const undo = (ids: number[], link: WhyLine['link']) => (me != null && ids.includes(me) ? { link } : {});

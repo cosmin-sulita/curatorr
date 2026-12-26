@@ -10,15 +10,25 @@ export function endsAt(minutes: number, from: number, locale?: string) {
   return new Date(from + minutes * 60_000).toLocaleTimeString(locale, { timeStyle: 'short' });
 }
 
-export function relativeTime(epochMs: number | null) {
+/** A date in a sentence, as this device writes it: "12 December", with the year when it's another one. */
+export function dayOf(at: number, now = Date.now(), locale?: string) {
+  const thisYear = new Date(at).getFullYear() === new Date(now).getFullYear();
+  return new Date(at).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: thisYear ? undefined : 'numeric' });
+}
+
+/** How long ago, to read on in a sentence: "5 min ago", "yesterday", "on 12 December". */
+export function relativeTime(epochMs: number | null, locale?: string) {
   if (!epochMs) return 'never';
-  const diff = Date.now() - epochMs;
-  const minutes = Math.round(diff / 60_000);
+  const now = Date.now();
+  const minutes = Math.round((now - epochMs) / 60_000);
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return new Date(epochMs).toLocaleDateString();
+  // By the calendar, so "yesterday" is the day before today. Rounded, since a day the clocks change isn't 24 hours.
+  const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(epochMs).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (hours < 24 || days < 1) return `${hours} h ago`;
+  if (days === 1) return 'yesterday';
+  return days < 7 ? `${days} days ago` : `on ${dayOf(epochMs, now, locale)}`;
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

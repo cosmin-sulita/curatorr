@@ -53,10 +53,24 @@ describe('words', () => {
   });
 
   it('says how long ago', () => {
-    vi.useFakeTimers({ now: Date.parse('2026-10-29T20:00:00Z') });
+    // No zone, so it's the evening, and yesterday is yesterday, wherever the tests run.
+    vi.useFakeTimers({ now: Date.parse('2026-10-29T20:00:00') });
+    const ago = (when: string) => relativeTime(Date.parse(when), 'en-GB');
     try {
       expect(relativeTime(null)).toBe('never');
-      expect(relativeTime(Date.now() - 2 * 60 * 60_000)).toBe('2 h ago');
+      expect(ago('2026-10-29T19:59:50')).toBe('just now');
+      expect(ago('2026-10-29T19:55:00')).toBe('5 min ago');
+      expect(ago('2026-10-29T18:00:00')).toBe('2 h ago');
+      expect(ago('2026-10-28T23:00:00')).toBe('21 h ago');
+      expect(ago('2026-10-28T19:00:00')).toBe('yesterday');
+      expect(ago('2026-10-27T23:00:00')).toBe('2 days ago');
+      expect(ago('2026-10-23T09:00:00')).toBe('6 days ago');
+      // It reads on in "Radarr last called …: imported Dune", with the year once it's another one.
+      expect(ago('2026-10-22T20:00:00')).toBe('on 22 October');
+      expect(ago('2025-12-12T20:00:00')).toBe('on 12 December 2025');
+      // Nearly a day ago, and still today.
+      vi.setSystemTime(Date.parse('2026-10-29T23:59:00'));
+      expect(ago('2026-10-29T00:05:00')).toBe('24 h ago');
     } finally {
       vi.useRealTimers();
     }
