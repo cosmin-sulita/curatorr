@@ -13,6 +13,7 @@ import {
   type ErrorFlags,
   type FeedbackKind,
   type FeedbackResponse,
+  type GenreChoice,
   type HiddenMovie,
   type LikeSeed,
   type Profile,
@@ -161,10 +162,14 @@ export const keys = {
   recommendations: ['recommendations'],
   like: ['like'],
   hidden: ['hidden'],
+  genres: ['genres'],
 } as const;
 
-/** What the profile picks from, besides the picks themselves: the questions, "Something like…"'s seeds and its lists. */
-const QUESTION_KEYS = [keys.wizard, keys.like, keys.hidden];
+/**
+ * What the profile picks from, besides the picks themselves: the questions, "Something like…"'s seeds, its lists and the
+ * genres it ruled out.
+ */
+const QUESTION_KEYS = [keys.wizard, keys.like, keys.hidden, keys.genres];
 
 /**
  * After a mark (Seen it, Never, Watchlist) or its Undo, or on a new evening: the questions' counts, "Something like…"'s
@@ -177,8 +182,8 @@ export function refreshQuestions(qc: QueryClient) {
 }
 
 /**
- * After a library sync or a change to how picks work (Settings → Picks): what's offered changes, so questions not on
- * screen are dropped rather than shown with old answers first, and the one on screen refreshes.
+ * After a library sync or a change to how picks work (Settings → Picks, or a genre ruled out): what's offered changes,
+ * so questions not on screen are dropped rather than shown with old answers first, and the one on screen refreshes.
  */
 export function afterLibraryChange(qc: QueryClient) {
   qc.removeQueries({ queryKey: keys.wizard, type: 'inactive' });
@@ -354,6 +359,15 @@ export function removeFromWatchlist(movieId: number, profileIds?: number[]) {
 export function useHidden() {
   return useQuery({ queryKey: keys.hidden, queryFn: () => api<HiddenMovie[]>('/api/hidden') });
 }
+
+/** The library's genres, and which of them the profile never wants to be offered. */
+export function useGenres() {
+  return useQuery({ queryKey: keys.genres, queryFn: () => api<GenreChoice[]>('/api/genres') });
+}
+
+/** Rules a genre out for the profile, or lets it back in. */
+export const saveRuledOut = (genre: string, ruledOut: boolean) =>
+  api<GenreChoice[]>('/api/genres', { method: 'PUT', json: { genre, ruledOut } });
 
 /** Everything below depends on who is watching. */
 function newViewers(qc: QueryClient) {

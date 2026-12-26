@@ -18,6 +18,7 @@ import {
 } from './lib/api';
 import { useLocation } from './lib/router';
 import { isStep } from './lib/wizard';
+import { GenresScreen } from './screens/Genres';
 import { LikeScreen } from './screens/Like';
 import { isMarkList, VERDICT_LIST } from './lib/marks';
 import { MarksScreen } from './screens/Marks';
@@ -214,6 +215,7 @@ function screenFor(path: string, search: URLSearchParams, s: AppStatus): { scree
   const list = /^\/settings\/([a-z]+)$/.exec(path)?.[1];
   if (isMarkList(list)) return { screen: <MarksScreen list={list} /> };
   if (list === VERDICT_LIST.id) return { screen: <VerdictsScreen /> };
+  if (list === 'genres') return { screen: <GenresScreen /> };
 
   const step = /^\/ask\/([a-z]+)$/.exec(path)?.[1];
   if (isStep(step)) return { screen: <WizardScreen step={step} search={search} /> };

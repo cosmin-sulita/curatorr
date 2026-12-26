@@ -5,6 +5,7 @@ import type { ProfileRow, Store, StoredMovie } from '../store.ts';
 import { listen, storedMovieMaker, tempStore as makeStore } from '../testing.ts';
 import { ensurePlexIds } from './plexLibrary.ts';
 import {
+  genresFor,
   likeSeeds,
   optionsFor,
   pickingFor,
@@ -452,6 +453,117 @@ describe('the Watchlist shortcut', () => {
     const sam = store.profileRow(store.createLocalProfile('Sam'))!;
     expect(await titles([sam])).toEqual([]);
     expect(tile([sam, alex])).toBe(4);
+  });
+});
+
+describe('ruling out a genre', () => {
+  /** Films of a few genres, and Alex, who never wants horror, with Sam, who doesn't mind. */
+  function horrorHater(...more: StoredMovie[]) {
+    const store = tempStore();
+    const library = [
+      movie({ title: 'Alien', genres: ['Horror', 'Science Fiction'] }),
+      movie({ title: 'Hereditary', genres: ['Horror'], keywords: ['family'] }),
+      movie({ title: 'It Follows', genres: ['Horror'] }),
+      movie({ title: 'Arrival', genres: ['Science Fiction'], keywords: ['family'] }),
+      movie({ title: 'Up', genres: ['Family'] }),
+      ...more,
+    ];
+    store.replaceMovies(library, Date.now());
+    const alex = store.profileRow(store.createLocalProfile('Alex', { admin: true }))!;
+    const sam = store.profileRow(store.createLocalProfile('Sam'))!;
+    store.setRuledOut(alex.id, 'Horror', true);
+    const id = (title: string) => library.find((m) => m.title === title)!.id;
+    const titlesOf = (res: { picks: { movie: { title: string } }[] }) => res.picks.map((p) => p.movie.title).sort();
+    const titles = async (rows: ProfileRow[], c: Criteria = {}) => titlesOf(await recommendFor(store, rows, c));
+    const watched = (row: ProfileRow, title: string, daysAgo: number) =>
+      store.replaceWatched(row.id, [{ movieId: id(title), viewedAt: Date.now() - daysAgo * 86_400_000 }], Date.now());
+    return { store, alex, sam, id, titles, titlesOf, watched };
+  }
+
+  it('keeps it out of their picks and their questions, and of any group they are in', async () => {
+    const { store, alex, sam, titles } = horrorHater();
+    expect(await titles([alex])).toEqual(['Arrival', 'Up']);
+    expect(await titles([sam])).toEqual(['Alien', 'Arrival', 'Hereditary', 'It Follows', 'Up']);
+    expect(await titles([sam, alex])).toEqual(['Arrival', 'Up']);
+    const genres = (rows: ProfileRow[]) => optionsFor(store, rows, 'genre', {}).options.map((o) => o.id);
+    expect(genres([sam])).toEqual(['Horror']);
+    expect(genres([alex])).toEqual([]);
+    expect(genres([sam, alex])).toEqual([]);
+    // Each adds their own.
+    store.setRuledOut(sam.id, 'Family', true);
+    expect(await titles([sam, alex])).toEqual(['Arrival']);
+  });
+
+  it('brings it back at once when it is let back in', async () => {
+    const { store, alex, titles } = horrorHater();
+    // Twice is the same as once.
+    store.setRuledOut(alex.id, 'Horror', true);
+    expect(await titles([alex])).not.toContain('Alien');
+    store.setRuledOut(alex.id, 'Horror', false);
+    expect(await titles([alex])).toContain('Alien');
+  });
+
+  it('counts for what they saved and for watching again too', async () => {
+    const { store, alex, sam, id, titles, watched } = horrorHater();
+    store.addFeedback(alex.id, id('Alien'), 'later');
+    store.addFeedback(alex.id, id('Up'), 'later');
+    expect(await titles([alex], { shelf: 'watchlist' })).toEqual(['Up']);
+    watched(sam, 'Hereditary', 400);
+    expect(await titles([sam], { shelf: 'again' })).toEqual(['Hereditary']);
+    store.setRuledOut(sam.id, 'Horror', true);
+    expect(await titles([sam], { shelf: 'again' })).toEqual([]);
+  });
+
+  it('is never in "Something like…", nor among the movies it suggests starting from, though a search finds them', async () => {
+    const { store, alex, id, titlesOf, watched } = horrorHater();
+    watched(alex, 'Hereditary', 3);
+    expect(likeSeeds(store, [alex])).toEqual([]);
+    expect(likeSeeds(store, [alex], 'hered').map((m) => m.title)).toEqual(['Hereditary']);
+    expect(titlesOf(await similarFor(store, [alex], id('Hereditary')))).toEqual(['Arrival']);
+    store.setRuledOut(alex.id, 'Horror', false);
+    expect(likeSeeds(store, [alex]).map((m) => m.title)).toEqual(['Hereditary']);
+  });
+
+  it("doesn't let a part that is out hold back the next one, and still goes on from one they've seen", async () => {
+    const part = (n: number, genres: string[]) =>
+      movie({ title: `Part ${n}`, genres, saga: { id: 3, title: 'Saga', part: n, parts: 3 } });
+    const { store, alex, sam, id, titles, watched } = horrorHater(part(1, ['Horror']), part(2, ['Comedy']), part(3, ['Comedy']));
+    expect(await titles([alex])).toEqual(['Arrival', 'Part 2', 'Up']);
+    expect(await titles([sam])).toContain('Part 1');
+    expect(await titles([sam])).not.toContain('Part 2');
+    watched(alex, 'Part 1', 3);
+    const next = (await recommendFor(store, [alex], {})).picks.find((p) => p.movie.id === id('Part 2'))!;
+    expect(next.reasons.map((r) => r.label)).toContain('Next in Saga');
+  });
+
+  it("lists the library's genres in order, with only the movies they may see, and keeps the ones ruled out", () => {
+    const { store, alex } = horrorHater(movie({ title: 'Saw', genres: ['Horror', 'Crime'], certification: 'R' }));
+    expect(genresFor(store, alex)).toEqual([
+      { id: 'Crime', movies: 1, ruledOut: false },
+      { id: 'Family', movies: 1, ruledOut: false },
+      { id: 'Horror', movies: 4, ruledOut: true },
+      { id: 'Science Fiction', movies: 2, ruledOut: false },
+    ]);
+    const kids = store.profileRow(store.createLocalProfile('Kids', { restriction: 'older_kid' }))!;
+    store.replaceMovies([movie({ title: 'Saw', genres: ['Horror'], certification: 'R' }), movie({ genres: ['Drama'], certification: 'G' })], Date.now());
+    expect(genresFor(store, kids)).toEqual([{ id: 'Drama', movies: 1, ruledOut: false }]);
+    store.replaceMovies([movie({ genres: ['Drama'] })], Date.now());
+    expect(genresFor(store, alex)).toEqual([
+      { id: 'Drama', movies: 1, ruledOut: false },
+      { id: 'Horror', movies: 0, ruledOut: true },
+    ]);
+  });
+
+  it('moves with the marks to whoever connects a media server, and goes with its profile', () => {
+    const { store, alex } = horrorHater();
+    const owner = store.upsertPlexProfile({
+      plexUserId: 1, name: 'Owner', avatarUrl: null, isAdmin: true, restrictionProfile: null, pinProtected: false,
+    });
+    store.setRuledOut(owner, 'Horror', true);
+    store.setRuledOut(alex.id, 'War', true);
+    store.handOverLocalProfile(owner);
+    expect(store.ruledOut(owner)).toEqual(new Set(['Horror', 'War']));
+    expect(store.ruledOut(alex.id)).toEqual(new Set());
   });
 });
 

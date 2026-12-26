@@ -177,6 +177,14 @@ export const migrations: string[] = [
   `
   ALTER TABLE available ADD COLUMN items TEXT;  -- Jellyfin item ids, separated by spaces; NULL with Plex, or before v15
   `,
+  // v16: the genres each profile never wants to be offered, on its own or in a group.
+  `
+  CREATE TABLE ruled_out (
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    genre TEXT NOT NULL,  -- a genre's id in shared/src/taxonomy.ts
+    PRIMARY KEY (profile_id, genre)
+  );
+  `,
 ];
 
 /** Opens the database, updating an older one: after a copy in config/backups, with `backups`. */

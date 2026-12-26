@@ -28,7 +28,7 @@ export function NoPicks({
     if (!hadPicks) title = 'Nothing like that left to watch';
     hint = hadPicks
       ? 'You passed on all of them. Pick another movie or look again.'
-      : `You've seen everything like ${likeTitle ?? 'it'}. Try another movie.`;
+      : `You've seen everything like ${likeTitle ?? 'it'}, or it stays out of your picks. Try another movie.`;
   } else if (shortcut) {
     if (!hadPicks) title = 'Nothing to pick right now';
     hint = hadPicks ? 'You passed on all of them. Look again, or answer the questions instead.' : 'Answer the questions instead.';

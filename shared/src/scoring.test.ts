@@ -85,6 +85,18 @@ describe('eligibleMovies', () => {
     expect(eligibleMovies([a, loved, disliked], ctx({ feedback }))).toEqual([a, loved]);
   });
 
+  it('leaves out every movie with a genre that was ruled out, whatever else it is', () => {
+    const [drama, slasher] = [movie({ genres: ['Drama'] }), movie({ genres: ['Horror'] })];
+    const spoof = movie({ genres: ['Comedy', 'Horror'] });
+    const all = [drama, slasher, spoof];
+    expect(eligibleMovies(all, ctx({ ruledOut: new Set(['Horror', 'War']) }))).toEqual([drama]);
+    expect(eligibleMovies(all, ctx({ ruledOut: new Set() }))).toEqual(all);
+    // Also one that may come back to be watched again.
+    const seen = ctx({ watched: new Set([slasher.id]), back: new Set([slasher.id]) });
+    expect(eligibleMovies([slasher], seen)).toEqual([slasher]);
+    expect(eligibleMovies([slasher], { ...seen, ruledOut: new Set(['Horror']) })).toEqual([]);
+  });
+
   it('applies certification restrictions', () => {
     const g = movie({ certification: 'G' });
     const r = movie({ certification: 'R' });

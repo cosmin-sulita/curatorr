@@ -1,9 +1,11 @@
 import {
+  GENRES,
   RESTRICTION_CERTS,
   allowedFor,
   dayStart,
   eligibleMovies,
   excludedIds,
+  isRuledOut,
   isSurprise,
   isVerdict,
   onServer,
@@ -20,6 +22,7 @@ import {
   wizardOptions,
   type Criteria,
   type FeedbackEvent,
+  type GenreChoice,
   type LikeSeed,
   type ListedMovie,
   type MediaServer,
@@ -78,6 +81,22 @@ export function isLimited(store: Store, row: ProfileRow): boolean {
   return store.movies().some((m) => onServer(m, server) && !available.has(m.id));
 }
 
+/**
+ * The library's genres for Settings, in the vocabulary's order, with what the profile ruled out. One it ruled out stays
+ * on the list when its last movie goes, or it couldn't be let back in.
+ */
+export function genresFor(store: Store, row: ProfileRow): GenreChoice[] {
+  const limits = limitsFor(store, [row]);
+  const ruledOut = store.ruledOut(row.id);
+  const counts = new Map<string, number>();
+  for (const m of store.movies()) {
+    if (allowedFor(m, limits)) for (const g of m.genres) counts.set(g, (counts.get(g) ?? 0) + 1);
+  }
+  return GENRES.map(({ id }) => ({ id, movies: counts.get(id) ?? 0, ruledOut: ruledOut.has(id) })).filter(
+    (g) => g.movies > 0 || g.ruledOut,
+  );
+}
+
 /** Everything ranking needs to know about a profile. `npm run eval` builds it for earlier moments too. */
 export interface ProfileData {
   profileId: number;
@@ -92,6 +111,8 @@ export interface ProfileData {
   watchlist: Set<number>;
   /** Library movies this profile requested in Seerr. */
   requested: Set<number>;
+  /** The genres this profile never wants to be offered. */
+  ruledOut: Set<string>;
   /** The media server Curatorr uses. */
   server: MediaServer | null;
   /** The movies this profile can open there (its library access and parental controls); null when that isn't known. */
@@ -112,6 +133,7 @@ export function profileData(store: Store, row: ProfileRow): ProfileData {
     feedback: store.feedback(row.id),
     watchlist: store.watchlistIds(row.id),
     requested: store.requestedIds(row.id),
+    ruledOut: store.ruledOut(row.id),
     server: store.mediaServer(),
     available: store.availableMovies(row),
     includeWatched: app.includeWatched,
@@ -149,12 +171,12 @@ function dedupe(events: FeedbackEvent[]): FeedbackEvent[] {
 
 /**
  * The context and options for ranking at `now`, for one profile or several watching together. Together, a movie is out
- * if anyone marked it Never or said it wasn't for them, if everyone has seen it (watched it, or marked it Seen it), or if
- * one of them has seen it lately (see again.ts); everyone's limits apply; a saga goes on from where everyone has got to,
- * past the parts only some have seen; anyone's watchlist and requests count; and tastes blend (see `tastePoints`). One
- * profile is a group of one. The movies everyone has seen that may come back are `opts.again`, for the shortcuts that
- * offer them (with `watchAgain` off there are none, and one of them having seen a movie is enough to leave it out).
- * `taste` also works out tastes, which only ranking the picks needs.
+ * if anyone marked it Never or said it wasn't for them, if anyone ruled out one of its genres, if everyone has seen it
+ * (watched it, or marked it Seen it), or if one of them has seen it lately (see again.ts); everyone's limits apply; a
+ * saga goes on from where everyone has got to, past the parts only some have seen; anyone's watchlist and requests
+ * count; and tastes blend (see `tastePoints`). One profile is a group of one. The movies everyone has seen that may
+ * come back are `opts.again`, for the shortcuts that offer them (with `watchAgain` off there are none, and one of them
+ * having seen a movie is enough to leave it out). `taste` also works out tastes, which only ranking the picks needs.
  */
 export function picking(group: ProfileData | ProfileData[], now: number, { taste = false } = {}): Picking {
   const members = Array.isArray(group) ? group : [group];
@@ -185,13 +207,14 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
   const exclusions = { watched, feedback, includeWatched: d.includeWatched };
   // Out because some of a group have seen them, but long enough ago to come back for the others.
   const back = new Set([...excludedIds(exclusions)].filter((id) => seen.get(id)?.by && seen.get(id)!.rested));
-  // A part that's out for whoever is picking (marked Never, or watched lately by only some of a group) is never offered,
-  // so it mustn't hold back the parts after it either. One everyone has seen counts as watched.
+  // A part that's out for whoever is picking (marked Never, in a genre they ruled out, or watched lately by only some of
+  // a group) is never offered, so it mustn't hold back the parts after it either. One everyone has seen counts as watched.
   const out = excludedIds({ ...exclusions, back });
+  const ruledOut = union(members.map((m) => m.ruledOut));
   // Only parts everyone can play and may see count: a part held back by limits mustn't hold back the sequels.
   const playable = d.movies.filter(
     (m) =>
-      (!out.has(m.id) || seenByAll.has(m.id)) &&
+      ((!out.has(m.id) && !isRuledOut(m, ruledOut)) || seenByAll.has(m.id)) &&
       (!requireServer || onServer(m, requireServer)) &&
       allowedFor(m, limits),
   );
@@ -205,6 +228,7 @@ export function picking(group: ProfileData | ProfileData[], now: number, { taste
     sagas: sagaState(playable, seenByAll, disliked, back),
     requireServer,
     includeWatched: d.includeWatched,
+    ruledOut,
     back,
   };
   const rested = new Set([...seen].flatMap(([id, before]) => (before.rested && !before.by ? [id] : [])));
@@ -385,7 +409,8 @@ export async function similarFor(store: Store, rows: ProfileRow[], likedId: numb
 /**
  * Movies to start "Something like…" from: without a query, what the profile (or anyone watching
  * together) watched on the media server, marked "Seen it" or said how it was, most recent first, without those that
- * weren't for one of them; with one, matching titles in the library, watched first. Only movies everyone may see.
+ * weren't for one of them, or are of a genre one of them ruled out; with one, matching titles in the library, watched
+ * first. Only movies everyone may see.
  */
 export function likeSeeds(store: Store, rows: ProfileRow[], q = ''): LikeSeed[] {
   const { group, picking: { ctx } } = pickingFor(store, rows, Date.now());
@@ -410,7 +435,7 @@ export function likeSeeds(store: Store, rows: ProfileRow[], q = ''): LikeSeed[] 
   const query = fold(q.trim());
   if (!query) {
     return movies
-      .filter((m) => watchedAt.has(m.id) && !disliked.has(m.id))
+      .filter((m) => watchedAt.has(m.id) && !disliked.has(m.id) && !isRuledOut(m, ctx.ruledOut))
       .sort((a, b) => watchedAt.get(b.id)! - watchedAt.get(a.id)! || a.title.localeCompare(b.title))
       .slice(0, LIKE_RECENT)
       .map(toSeed);

@@ -13,6 +13,7 @@ import {
   timeById,
   type Criteria,
   type FeedbackResponse,
+  type GenreChoice,
   type HiddenMovie,
   type UndoResponse,
   type WatchlistRemoval,
@@ -22,6 +23,7 @@ import { parse, type RouteModule } from '../context.ts';
 import { HttpError } from '../http.ts';
 import { overall, saveFeedback, takeOffWatchlist, undoFeedback } from '../services/marks.ts';
 import {
+  genresFor,
   likeSeeds,
   limitsFor,
   onWatchlistOf,
@@ -172,6 +174,20 @@ export const pickRoutes: RouteModule = (app, { store }) => {
     allowedForEach(store, movie, targets);
     const results = await Promise.all(targets.map((row) => takeOffWatchlist(store, row, movie, req.log)));
     return { server: overall(results), onWatchlistOf: onWatchlistOf(store, group, movie.id) };
+  });
+
+  /** The library's genres, and which of them this profile never wants to be offered. */
+  app.get('/api/genres', async (req): Promise<GenreChoice[]> => genresFor(store, requireProfile(req, store)));
+
+  /** Rules one genre out for this profile, or lets it back in: one at a time, so quick taps can't undo each other. */
+  app.put('/api/genres', async (req): Promise<GenreChoice[]> => {
+    const profile = requireProfile(req, store);
+    const { genre, ruledOut } = parse(
+      z.object({ genre: z.string().refine((v) => genreById.has(v), 'unknown genre'), ruledOut: z.boolean() }),
+      req.body,
+    );
+    store.setRuledOut(profile.id, genre, ruledOut);
+    return genresFor(store, profile);
   });
 
   /**

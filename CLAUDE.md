@@ -75,6 +75,9 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
   - `app.watchAgain` (Settings → Picks, on by default) turns all three off, for the whole household: `picking` then knows of nobody having seen anything before, so a movie one of a group has seen is out again.
   - `never`, `disliked`, limits and the media server's match count there as everywhere. With `app.includeWatched` on, having been seen costs nothing.
   - **When they last saw it** is the latest of the server's date and their `seen` marks. `accepted` and the verdicts only count without a media server, which would know better. No date at all means long ago.
+- **Genres ruled out** (Settings → Genres; `ruled_out`, migration v16) aren't feedback, but keep movies out as `never` does: a movie with any of them is never offered to that person, or to a group they're in, on any tile or under "Something like…", also when they saved or requested it.
+  - It isn't a limit (`limitsFor`): such a movie can still be marked, listed, searched for to start "Something like…" from and asked about.
+  - `npm run eval` doesn't replay it, since it isn't known when a genre was ruled out.
 - **On watchlist:** each pick carries `onWatchlistOf`, who among those picking has it on their watchlist (the media server's, or `later` marks). Once that's everyone, the Watchlist button reads "On watchlist", and tapping it calls `DELETE /api/watchlist/:movieId`, which:
   - deletes the `later` marks;
   - takes the movie off the media server's watchlist when Curatorr put it there, or when `syncToServer` is on;

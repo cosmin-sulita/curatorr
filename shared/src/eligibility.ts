@@ -12,6 +12,8 @@ export interface ProfileContext {
   /** Movies the profile can open on the media server (Jellyfin: its library access and parental controls). */
   available?: Set<number> | null;
   includeWatched: boolean;
+  /** Genres that are never offered: a movie with any of them is out. */
+  ruledOut?: ReadonlySet<string>;
   /** Where the profile stands in each saga; blocked sequels aren't offered. */
   sagas?: SagaState;
   /** Movies seen long enough ago to come back (see again.ts), though they were watched or marked "Seen it". */
@@ -46,10 +48,15 @@ export function allowedFor(m: Movie, ctx: Pick<ProfileContext, 'allowedCerts' | 
   return (!ctx.available || ctx.available.has(m.id)) && certAllowed(m, ctx.allowedCerts);
 }
 
+/** Whether one of the movie's genres is one they never want. */
+export function isRuledOut(m: Movie, genres: ReadonlySet<string> | undefined) {
+  return Boolean(genres?.size) && m.genres.some((g) => genres!.has(g));
+}
+
 export function eligibleMovies(movies: Movie[], ctx: ProfileContext): Movie[] {
   const excluded = excludedIds(ctx);
   return movies.filter((m) => {
-    if (excluded.has(m.id)) return false;
+    if (excluded.has(m.id) || isRuledOut(m, ctx.ruledOut)) return false;
     if (ctx.sagas?.blockedBy.has(m.id)) return false;
     if (ctx.requireServer && !onServer(m, ctx.requireServer)) return false;
     return allowedFor(m, ctx);

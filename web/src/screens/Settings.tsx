@@ -1,7 +1,7 @@
 import { SYNC_INTERVAL_HOURS, type AppStatus, type MediaServer, type SettingsProfile } from '@curatorr/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { ChevronDown, CircleFadingArrowUp, Copy, ExternalLink, LogOut, MonitorSmartphone, RefreshCw } from 'lucide-react';
+import { ChevronDown, CircleFadingArrowUp, Copy, ExternalLink, LogOut, MonitorSmartphone, RefreshCw, Shapes } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { FanCard } from '../components/FanCard';
@@ -16,6 +16,7 @@ import {
   afterLibraryChange,
   errorMessage,
   keys,
+  useGenres,
   useHidden,
   useSettings,
   useStatus,
@@ -38,7 +39,7 @@ import {
 import { recentReleases } from '../lib/whatsNew';
 import { ENTERED, ENTRANCE_SPRING, useEntrance } from '../lib/wizard';
 import { JellyfinConnect, JellyfinSignIn } from './JellyfinConnect';
-import { PROFILE_LISTS } from '../lib/marks';
+import { genresHint, PROFILE_LISTS } from '../lib/marks';
 import { OwnerSignIn, PlexConnect } from './PlexConnect';
 import { RESTRICTION_LABEL } from './Profiles';
 import { ServiceForm } from './Setup';
@@ -194,10 +195,12 @@ function UpdateAvailable({ release, running }: { release: NonNullable<AppStatus[
 
 /**
  * The profile's own lists: movies on its watchlist (its media server's too), movies it hid from picks, and what it said
- * of the ones it watched. Each card shows how many and the latest posters, and opens the whole list, to change it.
+ * of the ones it watched. Each card shows how many and the latest posters, and opens the whole list, to change it. The
+ * last one is for the genres it never wants.
  */
 function ProfileLists({ server }: { server: MediaServer | null }) {
   const marked = useHidden();
+  const genres = useGenres();
   return (
     <section>
       <h2 className="text-lg font-semibold">Your lists</h2>
@@ -219,6 +222,13 @@ function ProfileLists({ server }: { server: MediaServer | null }) {
             />
           );
         })}
+        <FanCard
+          to="/settings/genres"
+          className="min-h-20 sm:min-h-22"
+          icon={<Shapes className="size-5" strokeWidth={1.75} aria-hidden />}
+          title="Genres"
+          subtitle={genres.data ? genresHint(genres.data) : ' '}
+        />
       </div>
       {marked.error && (
         <div className="mt-3">
