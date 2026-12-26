@@ -22,9 +22,12 @@ function releaseDate(date: string) {
 /** Shows what changed the first time the app opens on a newer version. */
 export function WhatsNew({ setupComplete }: { setupComplete: boolean }) {
   const [shown, setShown] = useState<Release[]>([]);
+  const [closed, setClosed] = useState(false);
   const loading = useIsFetching() > 0;
 
   useEffect(() => {
+    // Something that loaded in the background meanwhile, like the status, would open it again.
+    if (closed) return;
     // A fresh install has nothing to call "new", including right after setup finishes.
     if (!setupComplete) return markSeen();
     // Fix-only updates don't interrupt; their notes stay under Settings → What's new.
@@ -34,7 +37,7 @@ export function WhatsNew({ setupComplete }: { setupComplete: boolean }) {
     if (loading) return;
     const timer = setTimeout(() => setShown(unseen), 600);
     return () => clearTimeout(timer);
-  }, [setupComplete, loading]);
+  }, [setupComplete, loading, closed]);
 
   return (
     <AnimatePresence>
@@ -44,6 +47,7 @@ export function WhatsNew({ setupComplete }: { setupComplete: boolean }) {
           onClose={() => {
             markSeen();
             setShown([]);
+            setClosed(true);
           }}
         />
       )}
