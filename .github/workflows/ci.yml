@@ -14,8 +14,8 @@ concurrency:
   # Never stop a run on main halfway through publishing a release.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# Actions are pinned to commits, with their release in a comment: the image job pushes the latest
-# image everyone pulls, and a tag can be moved. Nothing pushes with git, so checkouts don't keep the token.
+# Actions are pinned to commits, with their release in a comment: the image job pushes the image
+# everyone pulls, and a tag can be moved. Nothing pushes with git, so checkouts don't keep the token.
 jobs:
   test:
     # The branch rules on GitHub ask for this name: change both together.
@@ -40,8 +40,8 @@ jobs:
       - run: npm run build
 
   # Builds the image a release would push, without pushing it, so a broken build shows up before main.
-  # main only moves by fast-forwarding to develop, whose run has already built the same commit. A release starts
-  # its own image too, before pushing it (the image job).
+  # main only moves by fast-forwarding to develop, whose run has already built the same commit. A release tries the
+  # image it pushed in the same way, before latest moves to it (the try job).
   image-check:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -77,11 +77,15 @@ jobs:
           BROWSER_CHECK: 1
 
   # A release is a new top section in CHANGELOG.md, whose heading is also the app's version
-  # (server/build.mjs). Once it reaches main, push its image, then tag it and publish its notes as a
-  # GitHub Release, so a release never lacks its image: if the image fails, nothing is published and a
-  # re-run starts over. Running the workflow by hand on main pushes the current release's image again,
-  # built the same way: the Dockerfile pins its base images, so newer ones come with a release. Every
-  # run checks the changelog, so a mistake in it fails on develop rather than halfway through a release.
+  # (server/build.mjs). Once it reaches main, these jobs take turns:
+  #   image    pushes the image as x.y.z
+  #   try      starts that very image on both platforms, and uses the app in it
+  #   release  tags the commit and publishes the notes as a GitHub Release, so one never lacks its image
+  #   latest   points x.y and latest, which most people pull, at that image
+  # If one fails, latest stays on the last release: re-run the failed jobs to carry on. (Re-running them all
+  # does nothing once the release is out.) Running the workflow by hand on main pushes the current release's
+  # image again, built the same way: the Dockerfile pins its base images, so newer ones come with a release.
+  # Every run checks the changelog, so a mistake in it fails on develop rather than halfway through a release.
   version:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -139,6 +143,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -157,25 +163,14 @@ jobs:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
           images: ghcr.io/${{ github.repository }}
-          # latest only moves with a release: x.y.z, x.y and latest all point at the same image.
+          # x.y and latest follow once it's been tried and released (the latest job).
           flavor: latest=false
-          tags: |
-            type=semver,pattern={{version}},value=v${{ needs.version.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=v${{ needs.version.outputs.version }}
-            type=raw,value=latest
+          tags: type=semver,pattern={{version}},value=v${{ needs.version.outputs.version }}
           # Otherwise it's the repository's About text, which can be empty.
           labels: org.opencontainers.image.description=Pick tonight's movie from your Radarr library.
           annotations: org.opencontainers.image.description=Pick tonight's movie from your Radarr library.
-      # latest is what everyone pulls, so the very commit being released must start first. The push below reuses
-      # these layers.
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          load: true
-          tags: curatorr:check
-          cache-from: type=gha
-      - run: bash .github/scripts/start-image.sh curatorr:check
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -186,8 +181,36 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # Does with the pushed image what image-check does with its own, and starts it on arm64 too, which nothing else does.
+  try:
+    needs: image
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            browser: 1
+          - runner: ubuntu-24.04-arm # has no Chrome
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.browser
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+      - if: matrix.browser
+        run: npm ci
+      - run: bash .github/scripts/start-image.sh "ghcr.io/$GITHUB_REPOSITORY@$DIGEST"
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+          BROWSER_CHECK: ${{ matrix.browser }}
+
   release:
-    needs: [version, image]
+    needs: [version, try]
     # A release commit is new on develop too, before main reaches it: only main releases it.
     if: github.ref == 'refs/heads/main' && needs.version.outputs.new == 'true'
     runs-on: ubuntu-latest
@@ -206,3 +229,25 @@ jobs:
           awk '/^## /{n++; next} n==1' CHANGELOG.md > notes.md
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Curatorr $VERSION" --notes-file notes.md
+
+  latest:
+    needs: [version, image, try, release]
+    # release is skipped when the workflow is run by hand.
+    if: >-
+      !cancelled() && needs.try.result == 'success'
+      && (needs.release.result == 'success' || needs.release.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: docker buildx imagetools create -t "$IMAGE:latest" -t "$IMAGE:${VERSION%.*}" "$IMAGE@$DIGEST"
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+          DIGEST: ${{ needs.image.outputs.digest }}
