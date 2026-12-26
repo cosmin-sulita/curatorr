@@ -31,6 +31,7 @@ import {
   type MediaServer,
   type Movie,
   type MovieDTO,
+  type Pick as PickedMovie,
   type PickLimits,
   type ProfileContext,
   type RankOptions,
@@ -390,26 +391,31 @@ export function optionsFor(store: Store, rows: ProfileRow[], step: WizardStep, c
   return { ...options, howWasIt: asks.map((ask) => ({ ...ask, movie: toListed(ask.movie) })) };
 }
 
-async function toResponse(store: Store, group: ProfileData[], ranked: RankedMovie[]): Promise<RecommendationsResponse> {
+async function toPicks(store: Store, group: ProfileData[], ranked: RankedMovie[]): Promise<PickedMovie[]> {
   const plexIds = await ensurePlexIds(store, ranked.map((r) => r.movie as StoredMovie));
   const wanted = group.map((d) => ({ profileId: d.profileId, movies: wantedOf(d) }));
-  return {
-    total: ranked.filter((r) => r.tier === 0).length,
-    picks: ranked.map((r) => ({
-      // Together, the copy to open is the one of the device's profile, who comes first.
-      movie: toDTO(store, { ...(r.movie as StoredMovie), ...plexIds.get(r.movie.id) }, group[0]!.profileId),
-      score: r.score,
-      closeMatch: r.tier > 0,
-      reasons: r.reasons,
-      onWatchlistOf: wanted.flatMap((w) => (w.movies.has(r.movie.id) ? [w.profileId] : [])),
-    })),
-  };
+  return ranked.map((r) => ({
+    // Together, the copy to open is the one of the device's profile, who comes first.
+    movie: toDTO(store, { ...(r.movie as StoredMovie), ...plexIds.get(r.movie.id) }, group[0]!.profileId),
+    score: r.score,
+    closeMatch: r.tier > 0,
+    reasons: r.reasons,
+    onWatchlistOf: wanted.flatMap((w) => (w.movies.has(r.movie.id) ? [w.profileId] : [])),
+  }));
+}
+
+async function toResponse(store: Store, group: ProfileData[], ranked: RankedMovie[]): Promise<RecommendationsResponse> {
+  return { total: ranked.filter((r) => r.tier === 0).length, picks: await toPicks(store, group, ranked) };
+}
+
+function rankAnswers({ ctx, eligible, opts }: Picking, criteria: Criteria): RankedMovie[] {
+  const ranked = rankMovies(eligible, criteria, ctx.feedback, opts);
+  return isSurprise(criteria) ? surpriseOrder(ranked, opts) : ranked;
 }
 
 export async function recommendFor(store: Store, rows: ProfileRow[], criteria: Criteria): Promise<RecommendationsResponse> {
-  const { group, picking: { ctx, eligible, opts } } = pickingFor(store, rows, Date.now(), { taste: true });
-  const ranked = rankMovies(eligible, criteria, ctx.feedback, opts);
-  return toResponse(store, group, isSurprise(criteria) ? surpriseOrder(ranked, opts) : ranked);
+  const { group, picking } = pickingFor(store, rows, Date.now(), { taste: true });
+  return toResponse(store, group, rankAnswers(picking, criteria));
 }
 
 /** The movie "Something like…" starts from: one everyone picking may see. */
@@ -434,6 +440,35 @@ export async function similarFor(
   const ranked = rankLike(store, picking, liked, limits);
   return { ...(await toResponse(store, group, ranked)), like: { id: liked.id, title: liked.title } };
 }
+
+/** What a group asked for: movies for their answers, or like the one `likedId` is. */
+export interface Asked {
+  criteria: Criteria;
+  likedId?: number;
+}
+
+/**
+ * The picks a group gets for what it asked, without the movies in `dealt`, which it had before: "Decide from every
+ * phone" deals more of them once none of the first ones matched.
+ */
+function rankUndealt(store: Store, rows: ProfileRow[], { criteria, likedId }: Asked, dealt: ReadonlySet<number>) {
+  const { group, picking: all } = pickingFor(store, rows, Date.now(), { taste: !likedId });
+  const undealt = (movies: Movie[]) => movies.filter((m) => !dealt.has(m.id));
+  const again = all.opts.again && undealt(all.opts.again);
+  const picking = { ...all, eligible: undealt(all.eligible), opts: { ...all.opts, again } };
+  const ranked = likedId
+    ? rankLike(store, picking, likedBy(all, store, likedId), criteria)
+    : rankAnswers(picking, criteria);
+  return { group, ranked };
+}
+
+/** The movies to decide between (see `rankUndealt`), and how many there would be. */
+export async function shortlistFor(store: Store, rows: ProfileRow[], asked: Asked, dealt: ReadonlySet<number>) {
+  const { group, ranked } = rankUndealt(store, rows, asked, dealt);
+  return toPicks(store, group, ranked);
+}
+export const countUndealt = (store: Store, rows: ProfileRow[], asked: Asked, dealt: ReadonlySet<number>) =>
+  rankUndealt(store, rows, asked, dealt).ranked.length;
 
 /**
  * "What's wrong with these?": what they may say of the picks for these answers, or like that movie, after passing on the

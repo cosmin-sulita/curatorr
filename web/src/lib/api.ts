@@ -11,6 +11,9 @@ import {
   WRONG_AFTER,
   type AppStatus,
   type Criteria,
+  type Deciding,
+  type DecidingAction,
+  type DecidingResponse,
   type ErrorFlags,
   type FeedbackKind,
   type FeedbackResponse,
@@ -18,6 +21,7 @@ import {
   type HiddenMovie,
   type LikeSeed,
   type ListedMovie,
+  type Pick,
   type Profile,
   type ProfileChoice,
   type RecommendationsResponse,
@@ -173,6 +177,8 @@ export const keys = {
   whichSeen: ['which-seen'],
   wrong: ['wrong'],
   yearReview: ['year-review'],
+  deciding: ['deciding'],
+  decidingMovies: ['deciding-movies'],
 } as const;
 
 /**
@@ -497,6 +503,67 @@ export function useSelectTogether() {
     onSuccess: () => newViewers(qc),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Decide from every phone
+// ---------------------------------------------------------------------------
+
+/** How often a phone asks what the others did: while deciding, and on any other screen, where it may be asked along. */
+const DECIDING_MS = 1_500;
+const ASKED_ALONG_MS = 5_000;
+/** And while Curatorr doesn't answer. */
+const DECIDING_RETRY_MS = 30_000;
+
+const decidingKey = (profileId: number | undefined) => [...keys.deciding, profileId ?? null];
+
+/** What this phone's profile is deciding along on, or was picked for. Phones in the background don't ask. */
+export function useDeciding({ often = false } = {}) {
+  const { data: status } = useStatus();
+  const profileId = status?.profile?.id;
+  return useQuery({
+    queryKey: decidingKey(profileId),
+    queryFn: () => api<DecidingResponse>('/api/deciding'),
+    enabled: Boolean(profileId && status?.setupComplete),
+    refetchInterval: (q) => (q.state.status === 'error' ? DECIDING_RETRY_MS : often ? DECIDING_MS : ASKED_ALONG_MS),
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** The movies dealt so far. They only change with the round. */
+export function useDecidingMovies(d: Deciding | null | undefined) {
+  return useQuery({
+    queryKey: [...keys.decidingMovies, d?.id, d?.round],
+    queryFn: () => api<Pick[]>(`/api/deciding/${d!.id}/movies`),
+    enabled: Boolean(d),
+    staleTime: Infinity,
+  });
+}
+
+/** Shows what the server answered, over an older answer that may still be on its way. */
+async function showDeciding(qc: QueryClient, answer: DecidingResponse) {
+  const key = decidingKey(qc.getQueryData<AppStatus>(keys.status)?.profile?.id);
+  await qc.cancelQueries({ queryKey: key });
+  qc.setQueryData(key, answer);
+}
+
+/** Deals the picks for these answers, or like that movie, to everyone watching together. */
+export async function dealMovies(qc: QueryClient, criteria: Criteria, like: string | null) {
+  const answer = await api<DecidingResponse>(withQuery('/api/deciding', { ...criteria, like }), { method: 'POST' });
+  await showDeciding(qc, answer);
+}
+
+/** Does something while deciding along. When it's over by then, the screen finds out and says so. */
+export async function decide(qc: QueryClient, id: string, action: DecidingAction, { keepalive = false } = {}) {
+  try {
+    await showDeciding(qc, await api<DecidingResponse>(`/api/deciding/${id}`, { json: action, keepalive }));
+  } catch (err) {
+    if (isOver(err)) void qc.invalidateQueries({ queryKey: keys.deciding });
+    throw err;
+  }
+}
+
+/** Called off, or replaced by another one. */
+export const isOver = (err: unknown) => err instanceof ApiError && err.status === 404;
 
 // ---------------------------------------------------------------------------
 // Settings

@@ -1,18 +1,19 @@
 import { JUST_ARRIVED, WATCHLIST, WATCH_AGAIN, shelfById, type Pick } from '@curatorr/shared';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
 import {
   Ban,
   BookmarkCheck,
   BookmarkMinus,
   BookmarkPlus,
-  Clapperboard,
   Eye,
   Heart,
   SkipForward,
+  Smartphone,
   ThumbsDown,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotionConfig, type PanInfo } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ForWhom, type ForWhomKind } from '../components/ForWhom';
 import { PosterMenu, type MenuAction } from '../components/PosterMenu';
 import { PosterShuffle } from '../components/PosterShuffle';
@@ -21,6 +22,7 @@ import { useToast } from '../components/Toast';
 import { WhatsWrong } from '../components/WhatsWrong';
 import { Button, Img, Notice, Spinner, warmImages } from '../components/ui';
 import {
+  dealMovies,
   errorMessage,
   keys,
   recommendationsQuery,
@@ -30,10 +32,11 @@ import {
   useWrongReasons,
   wizardQuery,
 } from '../lib/api';
+import { DECIDE } from '../lib/deciding';
 import { serverName, watchLink } from '../lib/format';
 import { useLongPress } from '../lib/longPress';
 import { readStored, writeStored } from '../lib/storage';
-import { withQuery } from '../lib/router';
+import { arrivals, justArrived, navigate, withQuery } from '../lib/router';
 import { clearSurprise, surprisePending } from '../lib/surprise';
 import { criteriaFrom, limitLabels, limitedUrl, tapped, useAdvance } from '../lib/wizard';
 import { Backdrop } from './pick/Backdrop';
@@ -41,6 +44,8 @@ import { NoPicks } from './pick/NoPicks';
 import { OtherPicks } from './pick/OtherPicks';
 import { DesktopActions, PhoneActions, WatchButton, WatchingButton, type PickAction } from './pick/PickActions';
 import { PickDetails } from './pick/PickDetails';
+import { TrailerLink } from './pick/TrailerLink';
+import { LINK, PICK_GRID, PICK_POSTER, PICK_POSTER_IMAGE, swipedBy } from './pick/layout';
 import { usePickActions } from './pick/usePickActions';
 import { usePickQueue } from './pick/usePickQueue';
 
@@ -68,10 +73,27 @@ const rememberSwipe = () => writeStored(SWIPED_KEY, '1');
 const likeUrl = (p: Pick) => withQuery('/pick', { like: String(p.movie.id) });
 const likeKey = (p: Pick) => `like:${p.movie.id}`;
 
-/** The quiet links under the pick's plot. */
-const LINK = 'press-dim inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted transition hover:text-fg';
-
 const WHATS_WRONG = "What's wrong with these?";
+const DECIDE_TOGETHER = 'Decide from every phone';
+
+/**
+ * A small button at the end of the heading's line, on phones. Not part of the details, which are new with each pick: it
+ * keeps keyboard focus. Its touch area is taller than the line, into the space around it.
+ */
+function HeadingButton({ onClick, busy, children }: { onClick: () => void; busy?: boolean; children: ReactNode }) {
+  return (
+    <button onClick={onClick} className="press-dim absolute -top-3 right-0 flex h-11 items-center md:hidden">
+      <motion.span
+        className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-[13px] font-medium text-fg ring-1 ring-line"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+      >
+        {busy && <Spinner className="size-3.5" />}
+        {children}
+      </motion.span>
+    </button>
+  );
+}
 
 export function PickScreen({ search }: { search: URLSearchParams }) {
   const criteria = criteriaFrom(search);
@@ -101,6 +123,23 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
   const [telling, setTelling] = useState(false);
   const limits = limitLabels(criteria);
   const toast = useToast();
+  // Watching together: everyone swipes these on their own phone.
+  const canDecide = people.length > 1 && (data?.picks.length ?? 0) > 1;
+  const [dealing, setDealing] = useState(false);
+  const deal = async () => {
+    if (dealing || justArrived()) return;
+    setDealing(true);
+    const from = arrivals();
+    try {
+      await dealMovies(qc, criteria, like);
+      // Back, pressed meanwhile, wins: the bar at the top leads there too.
+      if (arrivals() === from) navigate(DECIDE);
+    } catch (err) {
+      toast({ message: errorMessage(err) });
+    } finally {
+      setDealing(false);
+    }
+  };
   const shown = useRef(new Set<number>());
   const [swiped, setSwiped] = useState(hasSwiped);
 
@@ -231,7 +270,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
 
   const m = current.movie;
   const onDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.x < -110 || info.velocity.x < -650) {
+    if (swipedBy(info) === 'left') {
       decline('skipped');
       if (!swiped) {
         rememberSwipe();
@@ -293,9 +332,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
         <p className="sr-only" aria-live="polite">
           {next}
         </p>
-        {/* Desktop leaves room for the backdrop above, but little enough to keep the actions on a laptop screen. A phone
-            held sideways has none to spare. */}
-        <div className="grid gap-4 pt-[2vh] sm:gap-5 md:grid-cols-[minmax(0,320px)_1fr] md:items-end md:gap-12 md:pt-[16vh] md:short:grid-cols-[170px_1fr] md:short:items-start md:short:gap-8 md:short:pt-0">
+        <div className={PICK_GRID}>
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div
               key={m.id}
@@ -307,8 +344,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
               animate={{ y: 0, opacity: 1, rotate: 0, scale: 1 }}
               exit={{ x: -420, opacity: 0, rotate: -12, transition: { duration: 0.28 } }}
               transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-              // The shorter the phone, the smaller the poster, so the ratings still clear the action bar.
-              className="mx-auto w-[min(9rem,15.5svh)] cursor-grab touch-pan-y active:cursor-grabbing sm:w-56 sm:max-md:[@media(max-height:700px)]:w-28 md:mx-0 md:w-full"
+              className={`${PICK_POSTER} cursor-grab touch-pan-y active:cursor-grabbing`}
             >
               {shuffling ? (
                 <PosterShuffle posters={shufflePosters} final={m.posterUrl} onDone={() => setShuffle('done')} />
@@ -317,7 +353,7 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
                   src={m.posterUrl}
                   alt={`${m.title} poster`}
                   draggable={false}
-                  className="aspect-[2/3] w-full rounded-2xl object-cover shadow-2xl shadow-black/60 ring-1 ring-white/10"
+                  className={PICK_POSTER_IMAGE}
                 />
               )}
               {!swiped && !shuffling && (
@@ -332,37 +368,30 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
               pick={current}
               heading={heading}
               limits={limits}
-              besideWrong={wrong.length > 0}
+              besideButton={wrong.length > 0 || canDecide}
               showEndTime={status?.showEndTime ?? false}
               startedAt={startedAt}
               shuffling={shuffling}
               libraryTotal={libraryTotal}
             />
-            {/* Not part of the details, which are new with each pick: it keeps keyboard focus. Its touch area is taller
-                than the heading's line, into the space around it. */}
-            {wrong.length > 0 && (
-              <button
-                onClick={() => setTelling(true)}
-                className="press-dim absolute -top-3 right-0 flex h-11 items-center md:hidden"
-              >
-                <motion.span
-                  className="rounded-full bg-white/8 px-3 py-1 text-[13px] font-medium text-fg ring-1 ring-line"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                >
-                  {WHATS_WRONG}
-                </motion.span>
-              </button>
+            {/* There's room for one. What's wrong comes after a few passes, and the other then moves under the plot. */}
+            {wrong.length > 0 ? (
+              <HeadingButton key="wrong" onClick={() => setTelling(true)}>
+                {WHATS_WRONG}
+              </HeadingButton>
+            ) : (
+              canDecide &&
+              !shuffling && (
+                <HeadingButton key="decide" onClick={() => void deal()} busy={dealing}>
+                  {DECIDE_TOGETHER}
+                </HeadingButton>
+              )
             )}
             {!shuffling && (
               <>
                 <DesktopActions watch={watchButton} actions={actions} />
                 <div className="mt-2 flex flex-wrap gap-x-6">
-                  {m.trailerId && (
-                    <a href={`https://www.youtube.com/watch?v=${m.trailerId}`} target="_blank" rel="noreferrer" className={LINK}>
-                      <Clapperboard className="size-4" /> Watch the trailer
-                    </a>
-                  )}
+                  <TrailerLink id={m.trailerId} />
                   <button
                     onPointerDown={() => warm(likeUrl(current))}
                     onClick={() => go(likeKey(current), likeUrl(current))}
@@ -371,6 +400,12 @@ export function PickScreen({ search }: { search: URLSearchParams }) {
                   >
                     {liking === 'slow' ? <Spinner className="size-4" /> : <Heart className="size-4" />} Something like this
                   </button>
+                  {/* On phones it's beside the heading, until "What's wrong with these?" is. */}
+                  {canDecide && (
+                    <button onClick={() => void deal()} className={clsx(LINK, !wrong.length && 'max-md:hidden')}>
+                      {dealing ? <Spinner className="size-4" /> : <Smartphone className="size-4" />} {DECIDE_TOGETHER}
+                    </button>
+                  )}
                   {wrong.length > 0 && (
                     <button onClick={() => setTelling(true)} className={`${LINK} max-md:hidden`}>
                       <ThumbsDown className="size-4" /> {WHATS_WRONG}

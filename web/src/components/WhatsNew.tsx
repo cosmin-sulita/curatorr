@@ -19,8 +19,8 @@ function releaseDate(date: string) {
   return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-/** Shows what changed the first time the app opens on a newer version. */
-export function WhatsNew({ setupComplete }: { setupComplete: boolean }) {
+/** Shows what changed the first time the app opens on a newer version, though not while they `wait` for something else. */
+export function WhatsNew({ setupComplete, wait }: { setupComplete: boolean; wait: boolean }) {
   const [shown, setShown] = useState<Release[]>([]);
   const [closed, setClosed] = useState(false);
   const loading = useIsFetching() > 0;
@@ -34,10 +34,13 @@ export function WhatsNew({ setupComplete }: { setupComplete: boolean }) {
     const unseen = unseenReleases();
     if (!hasHeadlineNews(unseen)) return markSeen();
     // Wait for the screen behind to load and slide in, or it arrives through the fading backdrop before the blur.
-    if (loading) return;
-    const timer = setTimeout(() => setShown(unseen), 600);
+    if (loading || wait) return;
+    const timer = setTimeout(() => {
+      // Not over the invitation to decide along, which opens by itself too. It gets another go after the next request.
+      if (!document.querySelector('[aria-modal="true"]')) setShown(unseen);
+    }, 600);
     return () => clearTimeout(timer);
-  }, [setupComplete, loading, closed]);
+  }, [setupComplete, loading, closed, wait]);
 
   return (
     <AnimatePresence>

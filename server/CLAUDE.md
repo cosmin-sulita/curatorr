@@ -40,6 +40,12 @@ Fastify 5, with Node's built-in SQLite. Paths start from `server/src/` or the re
   - **"Why isn't this offered?":** `services/why.ts` answers `GET /api/why?q=` and `GET /api/why/:movieId`. The device's group goes through `pickingFor`. An administrator's other profiles go through `prepare`, which keeps nothing, so they don't push the look-ahead's groups out.
     - Who may ask (`mayAsk`): a movie outside the group's limits answers 404 like an unknown one, except to an administrator. One the media server doesn't have can be asked about too, unless someone has parental limits, since they might not be allowed it.
     - `asking` in `routes/picks.ts` drops an administrator's rights while the device's profile has limits (`isLimited`), also in the demo.
+  - **"Decide from every phone":** `services/deciding.ts` keeps each store's open ones in memory (a `WeakMap`), and `routes/deciding.ts` answers for them. Phones ask `GET /api/deciding` every few seconds, so it only reads what's in memory and the profiles' rows.
+    - Dealing needs a group on the device (`requireGroup`). Everyone else takes part from a device on their own profile, whose cookie says who swiped. To a profile that wasn't picked, it's a 404.
+    - `shortlistFor` ranks as `recommendFor` and `similarFor` do for the whole group, and leaves out what was dealt before, for "12 more". The movies come from `GET /api/deciding/:id/movies`, apart, since each person's Watch link opens their own copy.
+    - `POST /api/deciding/:id` takes one action (`DecidingAction`) and answers how things are after it. One that comes too late, since another phone was quicker, changes nothing and isn't an error.
+    - `decidingFor` leaves out what the others swiped until the closest ones show. Keep it that way.
+    - Dealing again ends whatever anyone in the group had joined, except when it's the same people and address, still being swiped: then it goes on, so Back and the button lose nothing.
 
 ## Plex and Jellyfin
 

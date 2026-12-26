@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http';
-import type { AppStatus, Profile, RecommendationsResponse } from '@curatorr/shared';
+import type { AppStatus, Deciding, Pick, Profile, RecommendationsResponse } from '@curatorr/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.ts';
 import type { RadarrMovie } from '../integrations/radarr.ts';
@@ -476,6 +476,21 @@ describe('Curatorr with Jellyfin, over the API', () => {
       expect(await link('Kid', 3)).toContain('id=jf-paddington&');
       expect((await mark('Kid', 3, 'seen')).server).toBe('synced');
       expect(fake.state.marks).toEqual([{ route: 'UserPlayedItems', method: 'POST', item: 'jf-paddington', user: KID }]);
+    });
+
+    it('deciding from every phone, opens a copy each of them can open', async () => {
+      fake.state.users = [fake.state.users[0]!, { ...KID_USER, libraries: ['lib-kids', 'lib-movies'] }];
+      await syncServerState(store, store.profileRow(profileId('Kid'))!, silentLog, { force: true });
+      const ids = [profileId('Dad'), profileId('Kid')];
+      const together = cookiesOf(await post(app, '/api/profiles/together', { ids }, profiles.Dad), profiles.Dad);
+      const { deciding } = (await post(app, '/api/deciding', {}, together)).json() as { deciding: Deciding };
+      expect(deciding.movieIds).toContain(3);
+      const opens = async (cookie: string) => {
+        const res = await app.inject({ url: `/api/deciding/${deciding.id}/movies`, headers: { cookie } });
+        return res.json<Pick[]>().find((p) => p.movie.id === 3)!.movie.watchUrl;
+      };
+      expect(await opens(together)).toContain('id=uhd-paddington&');
+      expect(await opens(profiles.Kid!)).toContain('id=jf-paddington&');
     });
 
     it('takes every copy out of the favourites, so the movie stays off the watchlist', async () => {

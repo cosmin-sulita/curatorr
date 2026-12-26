@@ -1,6 +1,7 @@
 import type { AppStatus } from '@curatorr/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { DecidingInvite } from './components/DecidingInvite';
 import { CenteredState, Frame, Shell } from './components/Shell';
 import { Button, buttonClass, Notice, Spinner } from './components/ui';
 import { WhatsNew } from './components/WhatsNew';
@@ -16,9 +17,11 @@ import {
   useStatus,
   wizardQuery,
 } from './lib/api';
+import { DECIDE } from './lib/deciding';
 import { useLocation } from './lib/router';
 import { isStep } from './lib/wizard';
 import { yearFrom } from './lib/year';
+import { DecideScreen } from './screens/Decide';
 import { GenresScreen } from './screens/Genres';
 import { LikeScreen } from './screens/Like';
 import { isMarkList, VERDICT_LIST, WHICH_SEEN } from './lib/marks';
@@ -90,9 +93,10 @@ export function App() {
             <ProxySignIn />
           </div>
         )}
+        <DecidingInvite status={status.data} path={path} covered={covered || bare} />
         {screen}
       </Frame>
-      <WhatsNew setupComplete={status.data.setupComplete} />
+      <WhatsNew setupComplete={status.data.setupComplete} wait={path === DECIDE} />
     </>
   );
 }
@@ -218,6 +222,7 @@ function screenFor(
   if (!s.profile || path === '/profiles') return { screen: <ProfilesScreen />, bare: true };
   // Each set of picks gets a screen of its own, so "Something like this" from a pick's poster starts afresh.
   if (path === '/pick') return { screen: <PickScreen key={search.toString()} search={search} /> };
+  if (path === DECIDE) return { screen: <DecideScreen /> };
   if (path === '/like') return { screen: <LikeScreen search={search} /> };
   const year = yearFrom(path);
   if (year) return { screen: <YearReviewScreen key={year} year={year} />, covered: true };

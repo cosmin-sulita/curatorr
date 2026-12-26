@@ -19,7 +19,7 @@ export function PickDetails({
   pick,
   heading,
   limits,
-  besideWrong,
+  besideButton,
   showEndTime,
   startedAt,
   shuffling,
@@ -30,8 +30,8 @@ export function PickDetails({
   heading: string;
   /** What the picks were limited to after saying what was wrong with others: "up to 2h15". */
   limits: string[];
-  /** Whether "What's wrong with these?" is at the end of the heading's line (on phones). */
-  besideWrong: boolean;
+  /** Whether a button is at the end of the heading's line (on phones). */
+  besideButton: boolean;
   /** Whether the pick says when the movie would be over (Settings → Picks). */
   showEndTime: boolean;
   /** When they said "We're watching this", while that's on. */
@@ -62,14 +62,14 @@ export function PickDetails({
             className={clsx(
               'flex whitespace-pre text-sm font-semibold',
               pick.closeMatch ? 'text-amber-300' : 'text-indigo-200',
-              besideWrong && 'max-md:pr-46',
+              besideButton && 'max-md:pr-46',
             )}
           >
-            <span className={clsx('truncate', limits.length && besideWrong && 'max-md:hidden')}>{heading}</span>
+            <span className={clsx('truncate', limits.length && besideButton && 'max-md:hidden')}>{heading}</span>
             {limits.length > 0 && (
               <>
-                <span className={clsx('shrink-0', besideWrong && 'max-md:hidden')}>, {limits.join(', ')}</span>
-                {besideWrong && <span className="truncate md:hidden">{capitalised(limits.join(', '))}</span>}
+                <span className={clsx('shrink-0', besideButton && 'max-md:hidden')}>, {limits.join(', ')}</span>
+                {besideButton && <span className="truncate md:hidden">{capitalised(limits.join(', '))}</span>}
               </>
             )}
           </p>
