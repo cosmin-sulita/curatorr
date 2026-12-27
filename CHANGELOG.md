@@ -2,6 +2,15 @@
 
 The commits in each version of Curatorr, newest first.
 
+## 1.9.0 (2026-12-27)
+
+- style(year): keep the year in review's titles to one or two lines on wide screens ([b82cc38](https://github.com/cosmin-sulita/curatorr/commit/b82cc38))
+- feat(year): end your year in review on a ticket that sums it up ([c92ae66](https://github.com/cosmin-sulita/curatorr/commit/c92ae66))
+- feat(year): swipe through a livelier year in review, with more of your posters ([2cc0aa2](https://github.com/cosmin-sulita/curatorr/commit/2cc0aa2))
+- fix(year): say where Settings has the year in review when you close its card ([96ecaff](https://github.com/cosmin-sulita/curatorr/commit/96ecaff))
+- ci: fail when the version examples aren't the newest release's ([eb7477a](https://github.com/cosmin-sulita/curatorr/commit/eb7477a))
+- docs: use 1.8.0 in the version examples ([fcd2e54](https://github.com/cosmin-sulita/curatorr/commit/fcd2e54))
+
 ## 1.8.0 (2026-12-26)
 
 - fix(settings): show the same switches on every device ([7b679fa](https://github.com/cosmin-sulita/curatorr/commit/7b679fa))
