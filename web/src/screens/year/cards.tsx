@@ -58,7 +58,7 @@ function Big({ children, small }: { children: string; small?: string }) {
         {...rise(1)}
         className={clsx(
           'font-display block text-balance low:text-5xl short:text-4xl',
-          children.length > 30 ? 'text-5xl sm:text-7xl' : 'text-[min(3.75rem,15.5vw)] sm:text-8xl',
+          children.length > 30 ? 'text-5xl sm:text-7xl' : 'text-[min(3.75rem,15.5vw)] sm:text-8xl beside:text-7xl',
         )}
       >
         {children}
