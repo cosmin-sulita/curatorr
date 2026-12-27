@@ -18,7 +18,7 @@ import { sagaState } from './sagas.ts';
 import { keywordPhrases, tagMovie } from './tagger.ts';
 import { TAGGED_MOVIES } from './tagger.fixtures.ts';
 import { RESTRICTION_CERTS, SEASONS, type SeasonDef } from './taxonomy.ts';
-import type { FeedbackEvent, Movie } from './types.ts';
+import type { Criteria, FeedbackEvent, Movie } from './types.ts';
 import { DAY, movieMaker, noRatings, type MovieFields } from './testing.ts';
 
 const movie = movieMaker();
@@ -273,6 +273,22 @@ describe('rankMovies', () => {
     const clear = movie({ themes: { heist: 6 }, moods: { light: 6 }, ratings: { rt: 40, imdb: 5 } });
     const loose = movie({ themes: { heist: 2 }, moods: { light: 2 }, ratings: { rt: 90, imdb: 7 } });
     expect(rank([clear, loose], { theme: 'heist', mood: 'light' })[0]!.movie.id).toBe(loose.id);
+  });
+
+  it('tops up with movies of the opposite mood last', () => {
+    const light = movie({ moods: { light: 4 }, ratings: { rt: 70 } });
+    const dark = movie({ moods: { dark: 6 }, ratings: { rt: 90 } });
+    const neither = movie({ ratings: { rt: 80 } });
+    const order = (c: Criteria) => rank([dark, neither, light], c).map((r) => r.movie.id);
+    expect(order({ mood: 'light' })).toEqual([light.id, neither.id, dark.id]);
+    // Dark & Heavy isn't against Something Epic, so there the ratings decide.
+    expect(order({ mood: 'epic' })).toEqual([dark.id, neither.id, light.id]);
+  });
+
+  it("doesn't hold an opposite mood against a movie that has the one asked for", () => {
+    const answers = (moods: Movie['moods']) => rank([movie({ moods })], { mood: 'light' })[0]!.parts!.answers;
+    expect(answers({ light: 4, dark: 6 })).toBe(answers({ light: 4 }));
+    expect(answers({ dark: 6 })).toBe(-answers({ light: 6 }));
   });
 
   it('returns only exact matches when there are enough', () => {

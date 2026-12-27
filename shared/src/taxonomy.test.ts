@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { GENRES, MOODS, NO_PREFERENCE, SAGA_TIME, SEASONS, SHELVES, THEMES, TIME_OPTIONS, genreById, themeById } from './taxonomy.ts';
+import {
+  GENRES,
+  MOODS,
+  NO_PREFERENCE,
+  SAGA_TIME,
+  SEASONS,
+  SHELVES,
+  THEMES,
+  TIME_OPTIONS,
+  genreById,
+  moodById,
+  themeById,
+} from './taxonomy.ts';
 
 // The vocabulary refers to itself by id in plain strings: a misspelt one would compile and quietly match nothing.
 describe('the vocabulary', () => {
@@ -21,6 +33,12 @@ describe('the vocabulary', () => {
     for (const s of SEASONS) {
       s.genres?.forEach(genre);
       for (const id of Object.keys(s.themes ?? {})) expect(themeById.has(id), `theme ${id}`).toBe(true);
+    }
+  });
+
+  it('sets moods against each other both ways', () => {
+    for (const m of MOODS) {
+      for (const id of m.opposites ?? []) expect(moodById.get(id)?.opposites, `${id}, against ${m.id}`).toContain(m.id);
     }
   });
 
