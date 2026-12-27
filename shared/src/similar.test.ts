@@ -260,7 +260,7 @@ describe('"Something like…" over a whole library', () => {
         [
           "The Lord of the Rings: The Return of the King",
           "The Prestige | strong | 121.7 | Magic & Wizards, Obsession, Based on novel or book",
-          "Gladiator II | strong | 119 | Myths & Dragons, Something Epic",
+          "Gladiator II | strong | 120 | Myths & Dragons, Something Epic",
           "Superman | strong | 114.5 | Monsters & Creatures, Something Epic",
           "Heat | strong | 109.1 | Honor, Obsession, Something Epic",
           "Paddington 2 | strong | 99.3 | On your watchlist, Live action and animation, Based on novel or book",
