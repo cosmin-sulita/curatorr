@@ -58,6 +58,9 @@ export interface ThemeDef {
   threshold?: number;
 }
 
+/** Keywords about a wish, not a dream: neither Dreams & Other Worlds nor Mind-Bending. */
+const WISHES = ['american dream', 'american dream stories', 'chinese dream', 'european dream', 'impossible dream', 'dream job', 'dream girl', 'dream man', 'dream house', 'dream getaway', 'dream come true', 'dream pursuit', "following one's dream", "life's dream", 'lifelong dream', 'living the dream'];
+
 export const THEMES: ThemeDef[] = [
   {
     id: 'superheroes', label: 'Superheroes', icon: 'Zap',
@@ -194,7 +197,7 @@ export const THEMES: ThemeDef[] = [
     id: 'war', label: 'War Stories', icon: 'Shield', genres: ['War'],
     strong: ['world war ii', 'world war i', 'vietnam war', 'korean war', 'iraq war', 'war', 'soldier', 'd-day', 'war hero', 'prisoner of war', 'combat', 'civil war'],
     weak: ['army', 'navy', 'military'],
-    exclude: ['cold war', 'gang war', 'drug war', 'war on drugs', 'turf war', 'class war', 'post world war i', 'post world war ii', 'post civil war', 'post-war', 'hand to hand combat', 'close-quarters combat', 'trial by combat', 'super soldier'],
+    exclude: ['cold war', 'cold war era', 'cold war propaganda', 'post cold war', 'gang war', 'mob war', 'mafia war', 'street war', 'turf war', 'range war', 'drug war', 'war on drugs', 'war on crime', 'class war', 'culture war', 'trade war', 'bidding war', 'prank war', 'tug of war', 'war of the sexes', 'war game', 'war games', 'war boys', 'post world war i', 'post world war ii', 'post civil war', 'post war', 'post war germany', 'post war japan', 'post war vienna', 'post war life', 'hand to hand combat', 'close-quarters combat', 'close combat', 'arena combat', 'vehicle combat', 'mortal combat', 'combat sports', 'trial by combat', 'super soldier', 'toy soldier', 'wooden soldier'],
     overview: /\bsoldiers?\b|\bbattlefield\b|\bworld war\b/,
   },
   {
@@ -297,8 +300,9 @@ export const THEMES: ThemeDef[] = [
     id: 'realities', label: 'Dreams & Other Worlds', icon: 'Infinity',
     strong: ['parallel world', 'multiverse', 'alternate reality', 'alternative reality', 'simulation', 'simulated reality', 'virtual reality', 'dream', 'dream world', 'alternate universe', 'other dimension', 'portal'],
     weak: ['fantasy world', 'secret world'],
-    exclude: ['american dream', 'dream job', 'dream girl', 'dream house'],
+    exclude: [...WISHES, 'internet portal'],
     overview: /\bparallel (world|universe)s?\b|\bmultiverse\b|\balternate reality\b|\bsimulation\b|\bdreams?\b/,
+    overviewExclude: /\b(big|lifelong|childhood|american) dreams?\b|\bdream (job|home|house|girl|man|woman|wedding|vacation)\b|\bdreams? of (\w+ing|a better|stardom|fame|glory|success)\b|\bof (his|her|their|your) dreams\b|\b(follow|chas|pursu|achiev|fulfill?|reali[sz]|liv)(e|es|ed|s|ing)? (his|her|their|your|the|a) dreams?\b|\bdreams? (come|comes|came|coming) true\b/g,
   },
   {
     id: 'historical', label: 'Historical Epics', icon: 'Landmark',
@@ -414,7 +418,7 @@ export const MOODS: MoodDef[] = [
     // Losing one's memory is as often a comedy's or a spy movie's setup.
     weak: ['amnesia', 'memory loss', 'psychological', 'identity', 'time travel', 'mystery', 'baffled', 'bewildered', 'introspective', 'split personality', 'illusion', 'perspective'],
     negativeGenres: { Family: 1 },
-    exclude: ['american dream', 'dream job', 'dream girl', 'dream house', 'dream come true', "following one's dream", "life's dream", 'lifelong dream', 'secret identity', 'dual identity', 'mistaken identity', 'identity theft', 'puzzle box', 'jigsaw puzzle', 'crossword puzzle', 'cerebral palsy', 'cerebral hemorrhage', 'class consciousness', 'self consciousness', 'regains consciousness', 'oliver twist', 'twist dance', 'psychological abuse', 'psychological trauma', 'psychological warfare'],
+    exclude: [...WISHES, 'secret identity', 'dual identity', 'mistaken identity', 'identity theft', 'puzzle box', 'jigsaw puzzle', 'crossword puzzle', 'cerebral palsy', 'cerebral hemorrhage', 'class consciousness', 'self consciousness', 'regains consciousness', 'oliver twist', 'twist dance', 'psychological abuse', 'psychological trauma', 'psychological warfare'],
     threshold: 2,
   },
   {

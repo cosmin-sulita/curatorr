@@ -290,7 +290,7 @@ export const TAGGED_MOVIES: TaggedMovie[] = [
     keywords: ['australia', 'convoy attack', 'dark future', 'desert wasteland', 'dystopia', 'freedom quest',
       'high-speed chase', 'intense', 'modified vehicles', 'on the run', 'peak oil', 'post-apocalyptic future',
       'rescue', 'road warfare', 'sandstorm', 'sequel', 'survival', 'tyrannical ruler', 'war boys'],
-    themes: ['dystopia'], moods: ['edge', 'epic'],
+    themes: ['dystopia'], notThemes: ['war'], moods: ['edge', 'epic'],
   },
   {
     title: 'It Ends with Us', genres: ['Drama', 'Romance'], runtime: 131, overview: '',
@@ -427,7 +427,7 @@ export const TAGGED_MOVIES: TaggedMovie[] = [
       'emperor brothers', 'epic battle', 'evil tyrant', 'fallen hero', 'family legacy', 'gladiator',
       'imperial corruption', 'political rival', 'roman empire', 'roman senate', 'second part', 'sequel',
       'sword and sandal', 'sword fighting'],
-    themes: ['historical'], moods: ['epic'],
+    themes: ['historical'], notThemes: ['war'], moods: ['epic'],
   },
   {
     title: 'The Wild Robot', genres: ['Family', 'Animation', 'Science Fiction', 'Adventure'], runtime: 102, overview: '',
@@ -488,7 +488,7 @@ export const TAGGED_MOVIES: TaggedMovie[] = [
     overview: 'After a rare Native American artifact falls onto the black market, a shy waitress with big dreams teams ' +
       'up with a lovelorn military veteran to gain possession of it, putting them in the crosshairs of a ruthless ' +
       'criminal working on behalf of a Western antiquities dealer.',
-    notThemes: ['supernatural'],
+    notThemes: ['supernatural', 'realities'],
   },
   {
     title: "The Marsh King's Daughter", genres: ['Thriller', 'Crime', 'Mystery'], runtime: 109,

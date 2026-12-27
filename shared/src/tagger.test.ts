@@ -56,6 +56,13 @@ describe('tagThemes', () => {
     expect(explainTags({ ...base, keywords: ['cat and mouse'] }).themes).not.toHaveProperty('animals');
     expect(tagThemes({ ...base, keywords: ['cold war', 'soldier'] }).war).toBe(2);
     expect(explainTags({ ...base, keywords: ['cold war'] }).themes.spies?.score).toBe(1);
+    for (const keyword of ['post war', 'mob war', 'tug of war', 'toy soldier']) {
+      expect(explainTags({ ...base, keywords: [keyword] }).themes, keyword).not.toHaveProperty('war');
+    }
+    for (const keyword of ["following one's dream", 'dream come true', 'dream house']) {
+      expect(explainTags({ ...base, keywords: [keyword] }).themes, keyword).not.toHaveProperty('realities');
+    }
+    expect(tagThemes({ ...base, keywords: ['recurring dream'] })).toHaveProperty('realities');
   });
 
   it('only lets a missing person back up a detective story', () => {
@@ -105,6 +112,26 @@ describe('tagThemes', () => {
       'A newly dead couple seeks help from a deranged demon exorcist.',
     ]) {
       expect(plot(haunting), haunting).toHaveProperty('supernatural');
+    }
+  });
+
+  it('tells a wish in the plot from a dream', () => {
+    const plot = (overview: string) => tagThemes({ ...base, overview });
+    for (const wish of [
+      'A shy waitress with big dreams leaves her small town.',
+      'Two dancers chase their dreams in New York.',
+      'A clerk who dreams of becoming a singer enters a contest.',
+      'He lands his dream job and meets the woman of his dreams.',
+      'A wish on a star makes her dream come true.',
+    ]) {
+      expect(plot(wish), wish).not.toHaveProperty('realities');
+    }
+    for (const dream of [
+      'A thief steals secrets from dreams.',
+      "A killer returns in the dreams of his victims' children.",
+      'A girl with big dreams wakes up trapped in a dream.',
+    ]) {
+      expect(plot(dream), dream).toHaveProperty('realities');
     }
   });
 
