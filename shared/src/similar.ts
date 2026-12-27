@@ -2,7 +2,7 @@ import { emptySagaState } from './sagas.ts';
 import { addedReasons, personalAdjustment, profileSignals, seenReasons, wantedReasons } from './personal.ts';
 import { qualityScore } from './quality.ts';
 import { NEXT_PART_BONUS, tagStrength, topRanked, type RankOptions, type RankedMovie } from './ranking.ts';
-import { keywordPhrases } from './tagger.ts';
+import { TONE_KEYWORDS, termPhrases } from './tagger.ts';
 import { normalizeKeyword } from './text.ts';
 import { moodById, themeById, type MoodDef, type ThemeDef } from './taxonomy.ts';
 import type { FeedbackEvent, Movie, Reason } from './types.ts';
@@ -16,28 +16,6 @@ import type { FeedbackEvent, Movie, Reason } from './types.ts';
 
 /** TMDB bookkeeping keywords that say nothing about the movie itself. */
 export const IGNORED_KEYWORDS = new Set(['duringcreditsstinger', 'aftercreditsstinger', 'woman director', 'sequel', 'prequel']);
-/**
- * TMDB's tone words (absurd, amused, suspenseful…) say how a movie feels to someone, which the moods already
- * capture, not what happens in it. Contributors add them unevenly: The Woman in the Yard is "absurd" and
- * "suspense", and so is a Jack Ryan movie, so as keywords they made unrelated movies look alike.
- */
-const TONE_KEYWORDS = new Set([
-  'absurd', 'admiring', 'adoring', 'affectation', 'aggressive', 'ambiguous', 'ambivalent', 'amused', 'angry',
-  'antagonistic', 'anxious', 'appreciative', 'approving', 'arrogant', 'assertive', 'audacious', 'awestruck', 'baffled',
-  'bewildered', 'biting', 'bitter', 'bleak', 'blunt', 'bold', 'callous', 'calm', 'campy', 'candid', 'cautionary',
-  'celebratory', 'cheerful', 'cliché', 'clinical', 'comforting', 'commanding', 'compassionate', 'complex',
-  'complicated', 'conceited', 'critical', 'cruel', 'curious', 'cynical', 'dark', 'defiant', 'demeaning', 'depressing',
-  'derisive', 'didactic', 'disdainful', 'disgusted', 'disturbed', 'distressing', 'dramatic', 'dreary', 'earnest',
-  'embarrassed', 'empathetic', 'energetic', 'enthusiastic', 'excited', 'exhilarated', 'exuberant', 'farcical',
-  'foreboding', 'frantic', 'frightened', 'frustrated', 'furious', 'ghoulish', 'gloomy', 'grand', 'grim', 'gritty',
-  'hard', 'harsh', 'hilarious', 'hopeful', 'hopeless', 'horrified', 'hostile', 'inflammatory', 'informative',
-  'insecure', 'inspirational', 'intense', 'intimate', 'ironic', 'joyful', 'joyous', 'light-hearted', 'lighthearted',
-  'loving', 'macabre', 'malicious', 'melancholy', 'melodramatic', 'mischievous', 'mocking', 'modest', 'mysterious',
-  'nostalgic', 'ominous', 'optimistic', 'philosophical', 'playful', 'powerful', 'pretentious', 'provocative',
-  'reflective', 'respectful', 'ridiculous', 'romantic', 'sarcastic', 'satirical', 'scathing', 'sentimental', 'serene',
-  'serious', 'shocking', 'sincere', 'sinister', 'skeptical', 'somber', 'suspense', 'suspenseful', 'sympathetic',
-  'tense', 'thoughtful', 'tragic', 'vibrant', 'vindictive', 'whimsical', 'wistful', 'witty', 'wonder', 'wry', 'zealous',
-]);
 const THEME_WEIGHT = 4;
 const MOOD_WEIGHT = 2;
 const GENRE_WEIGHT = 1;
@@ -53,6 +31,10 @@ const STRONG_SHARE = 0.4;
 
 export type Signature = Map<string, number>;
 
+/**
+ * The keywords that count. Not TMDB's tone words: the moods already capture them, and as keywords they made unrelated
+ * movies look alike.
+ */
 function usableKeywords(m: Movie): Set<string> {
   const out = new Set<string>();
   for (const raw of m.keywords) {
@@ -171,7 +153,7 @@ function tagReasons(shared: Shared): Reason[] {
     ...shared.themes.flatMap((id) => termsOf(themeById.get(id))),
     ...shared.moods.flatMap((id) => termsOf(moodById.get(id))),
   ]);
-  const keywords = shared.keywords.filter((k) => ![...keywordPhrases(k)].some((p) => covered.has(p)));
+  const keywords = shared.keywords.filter((k) => !termPhrases(k).some((p) => covered.has(p)));
   return [
     ...shared.themes.slice(0, 2).map((id): Reason => ({ kind: 'theme', label: themeById.get(id)?.label ?? id })),
     ...keywords.slice(0, 2).map((k): Reason => ({ kind: 'keyword', label: sentenceCase(k) })),

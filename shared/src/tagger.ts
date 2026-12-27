@@ -36,6 +36,29 @@ const OVERVIEW_HIT = 2;
 const SPARSE_KEYWORDS = 5;
 const THEME_THRESHOLD = 2;
 
+/**
+ * TMDB's tone words (absurd, amused, suspenseful…) say how a movie feels to someone, not what happens in it.
+ * Contributors add them unevenly: The Woman in the Yard is "absurd" and "suspense", and so is a Jack Ryan movie. So most
+ * only back up a mood, and "Something like…" leaves them out.
+ */
+export const TONE_KEYWORDS = new Set([
+  'absurd', 'admiring', 'adoring', 'affectation', 'aggressive', 'ambiguous', 'ambivalent', 'amused', 'angry',
+  'antagonistic', 'anxious', 'appreciative', 'approving', 'arrogant', 'assertive', 'audacious', 'awestruck', 'baffled',
+  'bewildered', 'biting', 'bitter', 'bleak', 'blunt', 'bold', 'callous', 'calm', 'campy', 'candid', 'cautionary',
+  'celebratory', 'cheerful', 'cliché', 'clinical', 'comforting', 'commanding', 'compassionate', 'complex',
+  'complicated', 'conceited', 'critical', 'cruel', 'curious', 'cynical', 'dark', 'defiant', 'demeaning', 'depressing',
+  'derisive', 'didactic', 'disdainful', 'disgusted', 'disturbed', 'distressing', 'dramatic', 'dreary', 'earnest',
+  'embarrassed', 'empathetic', 'energetic', 'enthusiastic', 'excited', 'exhilarated', 'exuberant', 'farcical',
+  'foreboding', 'frantic', 'frightened', 'frustrated', 'furious', 'ghoulish', 'gloomy', 'grand', 'grim', 'gritty',
+  'hard', 'harsh', 'hilarious', 'hopeful', 'hopeless', 'horrified', 'hostile', 'inflammatory', 'informative',
+  'insecure', 'inspirational', 'intense', 'intimate', 'ironic', 'joyful', 'joyous', 'light-hearted', 'lighthearted',
+  'loving', 'macabre', 'malicious', 'melancholy', 'melodramatic', 'mischievous', 'mocking', 'modest', 'mysterious',
+  'nostalgic', 'ominous', 'optimistic', 'philosophical', 'playful', 'powerful', 'pretentious', 'provocative',
+  'reflective', 'respectful', 'ridiculous', 'romantic', 'sarcastic', 'satirical', 'scathing', 'sentimental', 'serene',
+  'serious', 'shocking', 'sincere', 'sinister', 'skeptical', 'somber', 'suspense', 'suspenseful', 'sympathetic',
+  'tense', 'thoughtful', 'tragic', 'vibrant', 'vindictive', 'whimsical', 'wistful', 'witty', 'wonder', 'wry', 'zealous',
+]);
+
 type TermIndex = Map<string, { id: string; weight: number }[]>;
 
 interface Vocabulary {
@@ -88,12 +111,18 @@ export function keywordPhrases(keyword: string): Set<string> {
   return phrases;
 }
 
+/**
+ * The phrases of a keyword that a term can match. A tone word only counts as the whole keyword, since inside a longer
+ * one it says something else: "dark future" isn't dark, nor is every "tragic hero" tragic.
+ */
+export function termPhrases(keyword: string): string[] {
+  const whole = normalizeKeyword(keyword);
+  return [...keywordPhrases(keyword)].filter((phrase) => phrase === whole || !TONE_KEYWORDS.has(phrase));
+}
+
 /** Whether any theme or mood term matches the keyword, whole or as a run of its words. */
 export function inVocabulary(keyword: string): boolean {
-  for (const phrase of keywordPhrases(keyword)) {
-    if (themeVocabulary.terms.has(phrase) || moodVocabulary.terms.has(phrase)) return true;
-  }
-  return false;
+  return termPhrases(keyword).some((p) => themeVocabulary.terms.has(p) || moodVocabulary.terms.has(p));
 }
 
 function push(map: Map<string, TagEvidence[]>, id: string, evidence: TagEvidence) {
@@ -113,7 +142,7 @@ function keywordEvidence(keywords: string[], vocabulary: Vocabulary): Map<string
   for (const raw of keywords) {
     const keyword = normalizeKeyword(raw);
     const best = new Map<string, { term: string; weight: number }>();
-    for (const phrase of keywordPhrases(keyword)) {
+    for (const phrase of termPhrases(keyword)) {
       for (const hit of vocabulary.terms.get(phrase) ?? []) {
         if (used.has(`${hit.id}|${phrase}`) || vocabulary.excluded.get(hit.id)?.has(keyword)) continue;
         const current = best.get(hit.id);
