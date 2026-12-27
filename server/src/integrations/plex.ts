@@ -249,6 +249,25 @@ export interface PlexItem {
   imdbId: string | null;
 }
 
+/** One time someone played something to the end, from the server's own history. */
+export interface PlexPlay {
+  id: string;
+  /** What was played: movie, episode, track… */
+  type: string;
+  /** The item played; null once it has left Plex, which then only knows its title and release date. */
+  ratingKey: string | null;
+  sectionKey: string | null;
+  title: string;
+  releaseYear: number | null;
+  /** The server's own id for whoever played it: `OWNER_ACCOUNT` for its owner, their plex.tv id for anyone else. */
+  accountId: number;
+  at: number;
+}
+
+/** The id a Plex server gives its owner, whatever theirs is on plex.tv. */
+export const OWNER_ACCOUNT = 1;
+const HISTORY_PAGE = 1000;
+
 export class PlexServerClient {
   readonly baseUrl: string;
   private readonly clientId: string;
@@ -293,6 +312,26 @@ export class PlexServerClient {
     const qs = new URLSearchParams({ type: '1', includeGuids: '1', ...UNUSED });
     const body = await this.get<any>(`/library/sections/${sectionKey}/all?${qs}`, TIMEOUT.listing);
     return asArray<any>(body.MediaContainer?.Metadata).map(toPlexItem);
+  }
+
+  /** Everything everyone played, the newest first. Plex only tells the owner about the others. */
+  async history(): Promise<PlexPlay[]> {
+    const plays = new Map<string, PlexPlay>();
+    for (let start = 0; ; ) {
+      const qs = new URLSearchParams({
+        sort: 'viewedAt:desc',
+        'X-Plex-Container-Start': String(start),
+        'X-Plex-Container-Size': String(HISTORY_PAGE),
+      });
+      const body = await this.get<any>(`/status/sessions/history/all?${qs}`, TIMEOUT.listing);
+      if (!body?.MediaContainer) throw notTheApp(SERVICE, this.baseUrl);
+      const page = asArray<any>(body.MediaContainer.Metadata).map(toPlexPlay);
+      const before = plays.size;
+      for (const play of page) plays.set(play.id, play);
+      // Until a page brings nothing new, as the server may send fewer than it was asked for, or everything at once.
+      if (plays.size === before) return [...plays.values()];
+      start += page.length;
+    }
   }
 
   /** Marks an item watched for the user this client's token belongs to. */
@@ -346,6 +385,20 @@ export function toPlexItem(m: any): PlexItem {
     slug: typeof m.slug === 'string' && m.slug ? m.slug : null,
     plexGuid: plexGuidId(m.guid),
     ...ids,
+  };
+}
+
+function toPlexPlay(m: any): PlexPlay {
+  const text = (v: unknown) => (v == null || v === '' ? null : String(v));
+  return {
+    id: text(m.historyKey) ?? `${m.accountID}|${m.viewedAt}|${m.title}`,
+    type: String(m.type ?? ''),
+    ratingKey: text(m.ratingKey) ?? /^\/library\/metadata\/(\d+)/.exec(m.key ?? '')?.[1] ?? null,
+    sectionKey: text(m.librarySectionID),
+    title: String(m.title ?? ''),
+    releaseYear: Number(/^\d{4}/.exec(m.originallyAvailableAt ?? '')?.[0]) || null,
+    accountId: Number(m.accountID),
+    at: Number(m.viewedAt) * 1000,
   };
 }
 

@@ -23,6 +23,8 @@ npm run eval         # ranking report on config/curatorr.db; -- --save <file> th
                      # -- --like <title> explains one "Something like…" list
                      # -- --parts shows what each part of the score does; -- --weights taste=0 reweighs parts (0 drops one)
                      # -- --watch <title> replays the evenings a movie was watched, with each part of the top 12
+npm run plex-history # how far back Plex's own play history goes, and what it would add to the year in review; needs to reach Plex
+                     # -- --url <address> when the one Curatorr has only works from its container
 npm run icons        # regenerates the committed PWA icons from web/public/logo.svg and app-icon.svg, and the iPhone startup images
 ```
 
@@ -54,6 +56,7 @@ Guidance that only matters to one part goes in that part's file. This one is for
 - Real TMDB keywords are much messier than the demo library's, so tune the vocabulary against `npm run tags` (coverage, unmatched keywords, idiom candidates), not the demo.
 - `npm run eval` replays each watch with that evening's library, history and wizard questions (`evalReplay.ts` beside it: nothing from after the choice, so not that evening's own passes, nor the arrival of a file newer than the watch), and reports MRR and hit@k for new arrivals and the backlog, plus a staleness simulation. What the watches can't tell, whether the picks suit the answers, is under "Tonight": how often the first pick clearly fits the theme and mood asked for, where a movie does. It never reads `settings`. Measure ranking changes with `--save` and `--compare` rather than by feel.
 - `--parts` reports what each part of the score (`RankedMovie.parts`) does: its spread among the matches, how well it alone picks out the watched movie, and how often it decides the first pick. `--weights part=x` ranks with parts reweighed, so with `--compare` it measures an ablation without touching the code. `--watch <title>` prints the evenings a movie was watched, with every part of its questions' top 12.
+- `npm run plex-history` (`plexHistory.ts`, with the pure part in `plexHistoryDiary.ts`) is the only one that goes online: it reads the owner's token from `settings` and asks their Plex server for every play (`PlexServerClient.history`), to decide whether the year in review should import them. The token only goes to an address that answered as the same server (`identity()`), and nothing is changed there. A movie that has left Plex only has its title and release date in that history, no ids.
 - The reports print the household's profile names and what they watched. Keep both out of commits, code and issues; label profiles A, B, C… with their watch counts instead.
 - "Something like…" has no watches to replay, so `npm run eval` checks its lists from every movie a profile watched: picks sharing a genre or a theme, and movies crowding the top 3. `--like <title>` explains one list: what each pick shares with the movie, and how much of their likeness each shared keyword, theme, mood or genre makes up.
 

@@ -414,3 +414,53 @@ describe('reading a Plex Watchlist', () => {
     }
   });
 });
+
+describe("reading a Plex server's play history", () => {
+  const plays = Array.from({ length: 1200 }, (_, i) => ({
+    historyKey: `/status/sessions/history/${i}`,
+    key: `/library/metadata/${i}`,
+    librarySectionID: '1',
+    title: `Movie ${i}`,
+    type: 'movie',
+    originallyAvailableAt: '1995-12-15',
+    viewedAt: 1_766_000_000 - i,
+    accountID: 1,
+  }));
+  /** A server that sends `most` plays at a time at the most, wherever asked to start if it `pages`. */
+  const server = (most: number, pages = true) =>
+    fakeServer((req, res) => {
+      const qs = new URL(req.url!, 'http://plex').searchParams;
+      const start = pages ? Number(qs.get('X-Plex-Container-Start')) : 0;
+      const size = Math.min(most, Number(qs.get('X-Plex-Container-Size')));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ MediaContainer: { Metadata: plays.slice(start, start + (pages ? size : most)) } }));
+    });
+  const read = (base: string) => new PlexServerClient(base, 'client', 'token').history();
+
+  it('reads it to the end, also from a server that sends less than it was asked for, or everything at once', async () => {
+    await using whole = await server(5000);
+    await using small = await server(500);
+    await using unpaged = await server(5000, false);
+    for (const { base } of [whole, small, unpaged]) expect(await read(base)).toHaveLength(1200);
+  });
+
+  it('keeps what is left of a movie that has gone: its title and the year it came out', async () => {
+    await using plex = await fakeServer((req, res) => {
+      const first = new URL(req.url!, 'http://plex').searchParams.get('X-Plex-Container-Start') === '0';
+      const { key: _, ...gone } = plays[0]!;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ MediaContainer: first ? { Metadata: [plays[1], gone] } : {} }));
+    });
+    const [there, gone] = await read(plex.base);
+    expect(there).toMatchObject({ ratingKey: '1', sectionKey: '1', accountId: 1, at: 1_765_999_999_000 });
+    expect(gone).toMatchObject({ ratingKey: null, title: 'Movie 0', releaseYear: 1995 });
+  });
+
+  it("doesn't take another app's answer for an empty history", async () => {
+    await using other = await fakeServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{"ok":true}');
+    });
+    await expect(read(other.base)).rejects.toThrow(/not as Plex/);
+  });
+});
