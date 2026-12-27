@@ -47,6 +47,7 @@ import {
   isSurprise,
   isVerdict,
   libraryIndex,
+  matchesCriteria,
   matchesShelf,
   moodById,
   qualityScore,
@@ -56,6 +57,7 @@ import {
   seenEchoes,
   surpriseOrder,
   tagMovie,
+  tagStrength,
   themeById,
   topRanked,
   wizardOptions,
@@ -106,6 +108,8 @@ const FRESH = 30 * DAY;
 /** Profiles with fewer replayable watches than this are skipped. */
 const MIN_WATCHES = 20;
 const EVENINGS = Number(values.evenings) || 60;
+/** How strongly a movie is tagged (`tagStrength`) to be a clear example of a theme or mood, not a borderline one. */
+const CLEAR = 2 / 3;
 
 /** `--weights taste=0,arrival=2`: each named part of the picks' score times its weight; the others as they are. */
 const weights = new Map(
@@ -545,10 +549,16 @@ function staleness(profileId: number) {
 // What decides tonight's pick, and where the wizard leads
 // ---------------------------------------------------------------------------
 
+/** Whether a movie is a clear example of the theme and mood asked for. */
+const clearlyFits = (m: Movie, c: Criteria) =>
+  (!c.theme || tagStrength(m.themes[c.theme]) >= CLEAR) && (!c.mood || tagStrength(m.moods[c.mood]) >= CLEAR);
+
 function tonight(profileId: number) {
   const p = picking(dataAt(profileId, nextEvening), nextEvening, { taste: true });
   const paths = wizardPaths(p);
   let weight = 0;
+  let withClear = 0;
+  let clearFirst = 0;
   let bestRated = 0;
   let personalChip = 0;
   let padded = 0;
@@ -561,6 +571,16 @@ function tonight(profileId: number) {
     const top = ranked[0];
     if (!top) continue;
     weight += path.weight;
+    // A saga's first part brought in for its sequel needn't have the theme or mood itself, so it says nothing here.
+    const { c } = path;
+    if (
+      (c.theme || c.mood) &&
+      matchesCriteria(top.movie, c) &&
+      p.eligible.some((m) => matchesCriteria(m, c) && clearlyFits(m, c))
+    ) {
+      withClear += path.weight;
+      if (clearlyFits(top.movie, c)) clearFirst += path.weight;
+    }
     const sameTier = ranked.filter((r) => r.tier === top.tier);
     const best = Math.max(...sameTier.map((r) => qualityScore(r.movie.ratings)));
     if (qualityScore(top.movie.ratings) >= best) bestRated += path.weight;
@@ -577,6 +597,7 @@ function tonight(profileId: number) {
   const top10 = [...firstWeight.values()].sort((a, b) => b - a).slice(0, 10).reduce((a, b) => a + b, 0);
   heading(`Tonight (${day(nextEvening)}), over the ${paths.length} answer paths the wizard offers, each answer equally likely:`);
   const line = (label: string, value: string) => console.log(`  ${label.padEnd(54)}${value}`);
+  line('first pick clearly fits the theme and mood asked for', `${pct(clearFirst / withClear)}, where a movie does`);
   line('first pick is the best-rated movie of its tier', share(bestRated));
   line('first pick has a chip beyond the answers and rating', share(personalChip));
   line('first pick rated under 60', share(poor));
