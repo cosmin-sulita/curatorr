@@ -2,7 +2,8 @@
  * Curated vocabulary used to turn TMDB genres + keywords into wizard answers.
  *
  * Terms are matched against TMDB keywords (lowercase) either exactly or as a
- * whole-word phrase inside a longer keyword ("zombie" matches "zombie apocalypse").
+ * whole-word phrase inside a longer keyword ("zombie" matches "zombie apocalypse"),
+ * except TMDB's tone words, which only match exactly ("dark" doesn't match "dark future").
  * `strong` terms score 2, `weak` terms score 1. Each keyword counts once per tag, through
  * its best term, and each term counts once. Weak terms only add to a tag that has stronger
  * evidence too: a strong term, an implying genre or the plot (for moods, a genre lean, a
@@ -395,7 +396,7 @@ export const MOODS: MoodDef[] = [
     weak: ['death', 'murder', 'addiction', 'loss', 'suicide', 'corruption', 'violence', 'violent', 'dreary', 'body horror'],
     negative: ['lighthearted', 'whimsical', 'heartwarming', 'hilarious'],
     negativeGenres: { Family: 2, Animation: 1, Comedy: 1 },
-    exclude: ['dark secret', 'dark past', 'dark horse', 'memory loss', 'fake death'],
+    exclude: ['memory loss', 'fake death'],
     threshold: 2,
   },
   {

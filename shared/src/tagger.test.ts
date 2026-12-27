@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { moodById, themeById } from './taxonomy.ts';
 import { TAGGED_MOVIES } from './tagger.fixtures.ts';
-import { explainTags, inVocabulary, keywordPhrases, tagMovie, type TaggableMovie } from './tagger.ts';
+import { TONE_KEYWORDS, explainTags, inVocabulary, keywordPhrases, tagMovie, type TaggableMovie } from './tagger.ts';
 
 const base = { genres: [], keywords: [], overview: '', runtime: 110 };
 const tagThemes = (movie: TaggableMovie) => tagMovie(movie).themes;
@@ -19,6 +19,9 @@ describe('keywordPhrases', () => {
   it('knows which keywords the vocabulary covers', () => {
     expect(inVocabulary('zombie apocalypse')).toBe(true);
     expect(inVocabulary('new york city')).toBe(false);
+    // A tone word isn't read inside a longer keyword, so the tagging report should list that keyword.
+    expect(inVocabulary('tragic')).toBe(true);
+    expect(inVocabulary('tragic hero')).toBe(false);
   });
 });
 
@@ -125,6 +128,24 @@ describe('tagMoods', () => {
     expect(tagMoods({ ...base, keywords: ['suspenseful'] })).toHaveProperty('edge');
     const twisty = { ...base, genres: ['Science Fiction'], keywords: ['twist ending'] };
     expect(tagMoods(twisty)).toHaveProperty('mind-bending');
+  });
+
+  it('reads a tone word as a whole keyword, not inside a longer one', () => {
+    const thriller = { ...base, genres: ['Thriller'] };
+    expect(explainTags({ ...thriller, keywords: ['dark'] }).moods.dark?.score).toBe(2.5);
+    // Mad Max: Fury Road and The Dark Knight.
+    for (const keyword of ['dark future', 'tragic hero']) {
+      expect(explainTags({ ...thriller, keywords: [keyword] }).moods.dark?.score, keyword).toBe(0.5);
+    }
+    // Terms of their own still match, tone word or not.
+    expect(tagMoods({ ...base, genres: ['Drama'], keywords: ['tragic love'] })).toHaveProperty('moving');
+    expect(tagMoods({ ...base, genres: ['Drama'], keywords: ['romantic drama film'] })).toHaveProperty('moving');
+  });
+
+  it('leaves tone words to the moods: none is a theme term', () => {
+    for (const { id, strong, weak = [] } of themeById.values()) {
+      expect([...strong, ...weak].filter((term) => TONE_KEYWORDS.has(term)), id).toEqual([]);
+    }
   });
 
   it('only lets cheerful tone words back up a genre lean', () => {
