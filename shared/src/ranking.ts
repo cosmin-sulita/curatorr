@@ -118,11 +118,19 @@ export function tagStrength(score: number | undefined) {
   return Math.min(score ?? 0, TAG_SATURATION) / TAG_SATURATION;
 }
 
-/** The points for how strongly a movie fits the theme and mood asked for. */
+/** How strongly a movie has a mood that goes against this one. */
+function againstMood(m: Movie, mood: string) {
+  return Math.max(0, ...(moodById.get(mood)?.opposites ?? []).map((id) => tagStrength(m.moods[id])));
+}
+
+/**
+ * The points for how strongly a movie fits the theme and mood asked for. A close match without the mood loses as many
+ * for an opposite one: asked for Light & Fun, a Dark & Heavy movie comes after the others.
+ */
 export function answerPoints(m: Movie, c: Pick<Criteria, 'theme' | 'mood'>) {
-  const theme = c.theme ? MAX_THEME_BONUS * tagStrength(m.themes[c.theme]) : 0;
-  const mood = c.mood ? MAX_MOOD_BONUS * tagStrength(m.moods[c.mood]) : 0;
-  return theme + mood;
+  const theme = c.theme ? tagStrength(m.themes[c.theme]) : 0;
+  const mood = c.mood ? tagStrength(m.moods[c.mood]) || -againstMood(m, c.mood) : 0;
+  return MAX_THEME_BONUS * theme + MAX_MOOD_BONUS * mood;
 }
 
 /** "45m", "1h 05m", "2h": the pick's header and its chips write a length the same way. */
@@ -314,7 +322,7 @@ export function rankMovies(
     const others = onWatchlist ? Math.max(0, (wantedBy?.watchlist.length ?? 0) - 1) : 0;
     const parts: ScoreParts = {
       quality: saga.rating ?? quality,
-      answers: Math.max(answerPoints(m, c), startsFor.get(m.id) ?? 0),
+      answers: Math.max(answerPoints(m, c), startsFor.get(m.id) ?? -Infinity),
       season: season && onHoliday(m, season) ? SEASON_BONUS : 0,
       saga: saga.bonus * WANTED_WEIGHT,
       taste: taste.get(m.id) ?? 0,

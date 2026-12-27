@@ -354,6 +354,8 @@ export interface MoodDef {
   /** The first entry the runtime reaches applies; a negative bonus pulls long movies away. */
   runtimeBonus?: { min: number; bonus: number }[];
   threshold: number;
+  /** Moods that go against this one, both ways: with one of them, a close match comes later (`answerPoints`). */
+  opposites?: string[];
 }
 
 export const MOODS: MoodDef[] = [
@@ -368,6 +370,7 @@ export const MOODS: MoodDef[] = [
     // Easy viewing doesn't run past two and a half hours.
     runtimeBonus: [{ min: 150, bonus: -1 }],
     threshold: 2,
+    opposites: ['dark'],
   },
   {
     id: 'feel-good', label: 'Feel-Good', description: 'Warm, uplifting, leaves you smiling', icon: 'Smile',
@@ -380,6 +383,7 @@ export const MOODS: MoodDef[] = [
     negativeGenres: { Thriller: 1, Crime: 1, War: 1 },
     excludeGenres: ['Horror'],
     threshold: 2,
+    opposites: ['dark', 'edge'],
   },
   {
     id: 'edge', label: 'Edge of Your Seat', description: 'Tense, gripping, pulse-pounding', icon: 'HeartPulse',
@@ -388,6 +392,7 @@ export const MOODS: MoodDef[] = [
     weak: ['survival', 'conspiracy', 'pursuit', 'escape', 'excited', 'exhilarated', 'aggressive', 'natural disaster', 'disaster movie'],
     negativeGenres: { Family: 1, Animation: 1 },
     threshold: 2,
+    opposites: ['feel-good', 'moving'],
   },
   {
     id: 'dark', label: 'Dark & Heavy', description: 'Bleak, haunting, hits hard', icon: 'CloudMoon',
@@ -398,6 +403,7 @@ export const MOODS: MoodDef[] = [
     negativeGenres: { Family: 2, Animation: 1, Comedy: 1 },
     exclude: ['memory loss', 'fake death'],
     threshold: 2,
+    opposites: ['light', 'feel-good'],
   },
   {
     id: 'mind-bending', label: 'Mind-Bending', description: 'Twisty, cerebral, makes you think', icon: 'Brain',
@@ -429,6 +435,7 @@ export const MOODS: MoodDef[] = [
     excludeGenres: ['Horror'],
     exclude: ['dying and death'],
     threshold: 2.5,
+    opposites: ['edge'],
   },
 ];
 
