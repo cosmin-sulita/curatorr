@@ -10,6 +10,7 @@ import {
   timesOver,
   watchTime,
   yearCards,
+  yearFacts,
   yearFrom,
   yearHint,
   yearUrl,
@@ -53,7 +54,7 @@ describe('the year in review, in words', () => {
   });
 
   it('leaves out the cards with nothing to say', () => {
-    expect(yearCards(review({ 3: 5 }))).toEqual(['opening', 'total', 'all']);
+    expect(yearCards(review({ 3: 5 }))).toEqual(['opening', 'total', 'all', 'ticket']);
     const full = review(
       { 3: 5, 4: 1 },
       {
@@ -62,7 +63,7 @@ describe('the year in review, in words', () => {
         loved: [movie(1)],
       },
     );
-    expect(yearCards(full)).toEqual(['opening', 'total', 'months', 'moods', 'together', 'loved', 'all']);
+    expect(yearCards(full)).toEqual(['opening', 'total', 'months', 'moods', 'together', 'loved', 'all', 'ticket']);
     // What a screen reader hears as each comes.
     expect(yearCards(full).map((c) => cardTitle(c, full))).toEqual([
       'Your 2026',
@@ -72,8 +73,31 @@ describe('the year in review, in words', () => {
       'You watched with Sam',
       'You loved',
       'Everything you watched',
+      'Your 2026 in short',
     ]);
     expect(cardTitle('opening', { ...full, soFar: true })).toBe('Your 2026 so far');
+  });
+
+  it('prints the year in short on the ticket, without the lines that have nothing to say', () => {
+    const lines = (r: YearReview) => yearFacts(r).map((f) => `${f.label}: ${f.value}`);
+    // One month is no big one, when it's all there was.
+    expect(lines(review({ 3: 5 }))).toEqual(['Movies: 5', 'Time: 10 hours']);
+    const full = review(
+      { 3: 5, 4: 1 },
+      { moods: [{ id: 'dark', movies: 3, posters: [] }], together: [sam, kids], loved: [movie(1), movie(2)] },
+    );
+    expect(lines(full)).toEqual([
+      'Movies: 6',
+      'Time: 12 hours',
+      'Big month: April',
+      'Top mood: Dark & Heavy',
+      'Watched with: Sam and Kids',
+      'Loved: 2 movies',
+    ]);
+    // The only one they loved is named.
+    expect(lines(review({ 3: 5 }, { loved: [movie(1)] })).at(-1)).toBe('Loved: Movie 1');
+    expect(lines(review({ 0: 3, 5: 1, 11: 3 }))).toContain('Big months: January and December');
+    expect(lines(review({ 0: 2, 5: 2, 11: 2 })).join()).not.toContain('Big');
   });
 
   it('says how long the movies took, in whole hours', () => {
@@ -136,9 +160,11 @@ describe('the year in review, in words', () => {
       together: ['/301.jpg', '/300.jpg'],
       loved: ['/300.jpg', '/301.jpg'],
       all: ['/300.jpg', '/301.jpg', '/400.jpg'],
+      // The loved ones first, the latest of them leading.
+      ticket: ['/301.jpg', '/300.jpg', '/400.jpg'],
     });
     expect(yearCards(r).map((c) => cardGlow(c, r))).toEqual([
-      null, '/301.jpg', '/300.jpg', '/400.jpg', '/301.jpg', '/300.jpg', null,
+      null, '/301.jpg', '/300.jpg', '/400.jpg', '/301.jpg', '/300.jpg', null, null,
     ]);
     // Without a movie watched twice, the year's last one lights the total.
     expect(cardGlow('total', { ...r, most: null })).toBe('/400.jpg');
