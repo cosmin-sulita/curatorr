@@ -151,6 +151,8 @@ try {
       assert(cards < 10, "The story doesn't end");
       await tap('Next');
     }
+    // It ends on a ticket with the year in short.
+    await page.getByRole('region', { name: /in short$/ }).getByText('Watched with').waitFor();
     await tap('Done');
     await titleIs('Settings');
     await page.goto(question);

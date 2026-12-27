@@ -20,6 +20,7 @@ import {
   type YearCard,
 } from '../../lib/year';
 import { CountUp, useMoves } from './moves';
+import { Ticket } from './Ticket';
 
 export interface CardProps {
   review: YearReview;
@@ -34,6 +35,7 @@ export const CARDS: Record<YearCard, ComponentType<CardProps>> = {
   together: Together,
   loved: Loved,
   all: Everything,
+  ticket: Ticket,
 };
 
 /** Words in fg/85 rather than muted: muted ones don't stand out from the light of a white poster. */

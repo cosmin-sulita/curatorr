@@ -8,6 +8,8 @@ export const WALL = 24;
 const SHOWN = 6;
 /** Movies the list of everything starts with: as many more come each time its end is near. */
 export const LISTED = 40;
+/** Posters printed on the ticket. */
+const PRINTED = 4;
 
 export const yearUrl = (year: number) => `/year/${year}`;
 
@@ -18,7 +20,7 @@ export const yearFrom = (path: string) => {
 };
 
 /** The story's cards, in order. One with nothing to say is left out. */
-export type YearCard = 'opening' | 'total' | 'months' | 'moods' | 'together' | 'loved' | 'all';
+export type YearCard = 'opening' | 'total' | 'months' | 'moods' | 'together' | 'loved' | 'all' | 'ticket';
 
 export function yearCards(r: YearReview): YearCard[] {
   return [
@@ -29,6 +31,7 @@ export function yearCards(r: YearReview): YearCard[] {
     ...(r.together.length ? (['together'] as const) : []),
     ...(r.loved.length ? (['loved'] as const) : []),
     'all',
+    'ticket',
   ];
 }
 
@@ -54,12 +57,17 @@ export function cardPosters(card: YearCard, r: YearReview): string[] {
       return postersOf(lovedLast(r));
     case 'all':
       return postersOf(r.months.flatMap((m) => m.movies).slice(0, LISTED));
+    case 'ticket':
+      return bestPosters(r).slice(0, PRINTED);
   }
 }
 
-/** The poster whose light a card stands in: one it shows, or else the year's last. The wall and the list have none. */
+/**
+ * The poster whose light a card stands in: one it shows, or else the year's last. The wall, the list and the ticket
+ * have none.
+ */
 export const cardGlow = (card: YearCard, r: YearReview) =>
-  card === 'opening' || card === 'all' ? null : (cardPosters(card, r)[0] ?? lastPosters(r)[0] ?? null);
+  card === 'opening' || card === 'all' || card === 'ticket' ? null : (cardPosters(card, r)[0] ?? lastPosters(r)[0] ?? null);
 
 /** How long the movies took: "1 day and 17 hours". */
 export function watchTime(minutes: number) {
@@ -90,6 +98,7 @@ export function busiestMonths(r: YearReview) {
   return {
     counts,
     most,
+    names,
     title,
     line: `${plural(most, 'movie')}${months.length > 1 ? ' each' : ''}`,
     month,
@@ -119,7 +128,23 @@ export function cardTitle(card: YearCard, r: YearReview): string {
       return 'You loved';
     case 'all':
       return 'Everything you watched';
+    case 'ticket':
+      return `Your ${named(r)} in short`;
   }
+}
+
+/** The year in short, as the ticket prints it. A line with nothing to say is left out. */
+export function yearFacts(r: YearReview): { label: string; value: string }[] {
+  const { names } = busiestMonths(r);
+  const facts: [label: string, value: string][] = [
+    ['Movies', String(r.movies)],
+    ['Time', watchTime(r.minutes)],
+    [names.length > 1 ? 'Big months' : 'Big month', r.months.length > 1 ? listNames(names) : ''],
+    ['Top mood', r.moods.length ? moodLabel(r.moods[0]!.id) : ''],
+    ['Watched with', listNames(r.together.map((t) => t.profile.name))],
+    ['Loved', r.loved.length > 1 ? plural(r.loved.length, 'movie') : (r.loved[0]?.title ?? '')],
+  ];
+  return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 }
 
 /** What Settings' card says: the latest year there's a review of, or how to get one. */
