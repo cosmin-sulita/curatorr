@@ -142,6 +142,25 @@ describe('tagMoods', () => {
     expect(tagMoods({ ...base, genres: ['Drama'], keywords: ['romantic drama film'] })).toHaveProperty('moving');
   });
 
+  it('ignores idioms a mood excludes', () => {
+    // Each holds a word that counts by itself, like "dream" or "battle", and tagged a movie on its own or with a genre.
+    const idioms: Record<string, string[]> = {
+      'feel-good': ['toxic friendship'],
+      edge: ['wild goose chase', 'fire escape'],
+      dark: ['abuse of power', 'loss of virginity', 'suicide mission'],
+      'mind-bending': ["following one's dream", 'cerebral palsy', 'class consciousness', 'psychological abuse'],
+      epic: ['gun battle', 'urban legend', 'united kingdom'],
+      moving: ['black widow'],
+    };
+    for (const [mood, keywords] of Object.entries(idioms)) {
+      for (const keyword of keywords) {
+        expect(explainTags({ ...base, keywords: [keyword] }).moods, keyword).not.toHaveProperty(mood);
+      }
+    }
+    expect(tagMoods({ ...base, genres: ['Action'], keywords: ['epic battle'] })).toHaveProperty('epic');
+    expect(tagMoods({ ...base, keywords: ['dream within a dream'] })).toHaveProperty('mind-bending');
+  });
+
   it('leaves tone words to the moods: none is a theme term', () => {
     for (const { id, strong, weak = [] } of themeById.values()) {
       expect([...strong, ...weak].filter((term) => TONE_KEYWORDS.has(term)), id).toEqual([]);
