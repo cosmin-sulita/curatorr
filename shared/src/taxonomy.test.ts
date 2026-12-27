@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { termPhrases } from './tagger.ts';
 import {
   GENRES,
   MOODS,
@@ -33,6 +34,13 @@ describe('the vocabulary', () => {
     for (const s of SEASONS) {
       s.genres?.forEach(genre);
       for (const id of Object.keys(s.themes ?? {})) expect(themeById.has(id), `theme ${id}`).toBe(true);
+    }
+  });
+
+  it("only excludes keywords that one of a mood's terms would match", () => {
+    for (const { id, strong, weak = [], negative = [], exclude = [] } of MOODS) {
+      const terms = new Set([...strong, ...weak, ...negative]);
+      expect(exclude.filter((keyword) => !termPhrases(keyword).some((phrase) => terms.has(phrase))), id).toEqual([]);
     }
   });
 
