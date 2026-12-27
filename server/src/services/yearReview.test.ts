@@ -20,7 +20,9 @@ function home() {
   const { store, close } = tempStore('year-review', { demo: false });
   closers.push(close);
   const ratings = ['PG', 'G', 'PG', 'R', 'PG', 'PG'];
-  const movies = ratings.map((certification, i) => movie({ title: `M${i + 1}`, tmdbId: 101 + i, certification, moods: { light: 1 } }));
+  const movies = ratings.map((certification, i) =>
+    movie({ title: `M${i + 1}`, tmdbId: 101 + i, certification, moods: { light: 1 }, posterUrl: `/m${i + 1}.jpg` }),
+  );
   store.replaceMovies(movies, NOW);
   const row = (name: string, opts = {}) => store.profileRow(store.createLocalProfile(name, opts))!;
   const [alex, sam, kids] = [row('Alex', { admin: true }), row('Sam'), row('Kids', { restriction: 'older_kid' })];
@@ -52,18 +54,23 @@ describe('the year in review', () => {
     for (const p of [alex, sam]) store.addFeedback(p.id, movies[0]!.id, 'accepted', NOW - 5 * HOUR);
     const { review } = yearReviewFor(store, alex, 2026, NOW);
     expect(review!.months.map((m) => m.month)).toEqual([4, 11]);
-    expect(review!.together).toEqual([{ profile: { id: sam.id, name: 'Sam', avatarUrl: null }, movies: 1 }]);
+    expect(review!.together).toEqual([
+      { profile: { id: sam.id, name: 'Sam', avatarUrl: null }, movies: 1, posters: ['/m1.jpg'] },
+    ]);
   });
 
   it("names whoever watched along, except someone hidden from Who's watching, and nothing they watched alone", () => {
     const { store, movies, alex, sam, kids, may } = home();
     may(sam.id, [1, 2]);
     may(kids.id, [3]);
-    write(store, sam.id, movie({ title: 'Secret', tmdbId: 777 }), at(2026, 5, 4));
+    write(store, sam.id, movie({ title: 'Secret', tmdbId: 777, posterUrl: '/secret.jpg' }), at(2026, 5, 4));
     write(store, sam.id, movies[4]!, at(2026, 6, 5));
     const answer = () => yearReviewFor(store, alex, 2026, NOW);
-    expect(answer().review!.together.map((t) => [t.profile.name, t.movies])).toEqual([['Sam', 2], ['Kids', 1]]);
-    expect(JSON.stringify(answer())).not.toContain('Secret');
+    expect(answer().review!.together.map((t) => [t.profile.name, t.movies, t.posters])).toEqual([
+      ['Sam', 2, ['/m2.jpg', '/m1.jpg']],
+      ['Kids', 1, ['/m3.jpg']],
+    ]);
+    expect(JSON.stringify(answer())).not.toMatch(/secret/i);
     store.setProfileHidden(kids.id, true);
     expect(answer().review!.together.map((t) => t.profile.name)).toEqual(['Sam']);
   });
@@ -72,6 +79,10 @@ describe('the year in review', () => {
     const { store, movies, kids, may, titles } = home();
     may(kids.id, [1, 2, 3, 4, 5, 6]);
     expect(titles(kids.id)).toEqual(['M1', 'M2', 'M3', 'M5', 'M6']);
+    // Nor its poster among those watched with Alex.
+    expect(yearReviewFor(store, kids, 2026, NOW).review!.together.map((t) => [t.profile.name, t.movies, t.posters])).toEqual([
+      ['Alex', 5, ['/m6.jpg', '/m5.jpg', '/m3.jpg']],
+    ]);
     store.replaceMovies(movies.slice(0, 2), NOW);
     expect(titles(kids.id)).toEqual(['M1', 'M2', 'M3', 'M5', 'M6']);
     // Its certification changed since they watched it.

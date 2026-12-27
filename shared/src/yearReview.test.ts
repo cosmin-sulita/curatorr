@@ -115,6 +115,14 @@ describe('yearReview', () => {
     expect(together(['Sam', Array.from({ length: 8 }, (_, i) => watched('2026-02-01', i + 1))])).toEqual([]);
   });
 
+  it('shows the last posters watched together, never of what the other watched alone', () => {
+    const mine = [...days('2026-02', 1, 2, 3, 4), watched('2026-03-01', 5, { posterUrl: null })];
+    const sam = { profile: { id: 1, name: 'Sam', avatarUrl: null }, diary: [...mine, watched('2026-04-01', 9)] };
+    expect(reviewOf(2026, mine, { others: [sam] }).together).toEqual([
+      { profile: sam.profile, movies: 5, posters: ['poster-4', 'poster-3', 'poster-2'] },
+    ]);
+  });
+
   it('shows the ones they loved, and when the diary began if the year had begun by then', () => {
     const diary = days('2026-02', 1, 2, 3);
     expect(ids(reviewOf(2026, diary, { loved: new Set([3, 1, 9]) }).loved)).toEqual([1, 3]);
