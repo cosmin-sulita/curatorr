@@ -39,24 +39,29 @@ const THEME_THRESHOLD = 2;
 /**
  * TMDB's tone words (absurd, amused, suspenseful…) say how a movie feels to someone, not what happens in it.
  * Contributors add them unevenly: The Woman in the Yard is "absurd" and "suspense", and so is a Jack Ryan movie. So most
- * only back up a mood, and "Something like…" leaves them out.
+ * only back up a mood, and "Something like…" leaves them out. TMDB added the ones it didn't have yet in one go: ids
+ * 325761 to 325857 in its list of keywords.
  */
 export const TONE_KEYWORDS = new Set([
   'absurd', 'admiring', 'adoring', 'affectation', 'aggressive', 'ambiguous', 'ambivalent', 'amused', 'angry',
-  'antagonistic', 'anxious', 'appreciative', 'approving', 'arrogant', 'assertive', 'audacious', 'awestruck', 'baffled',
-  'bewildered', 'biting', 'bitter', 'bleak', 'blunt', 'bold', 'callous', 'calm', 'campy', 'candid', 'cautionary',
-  'celebratory', 'cheerful', 'cliché', 'clinical', 'comforting', 'commanding', 'compassionate', 'complex',
-  'complicated', 'conceited', 'critical', 'cruel', 'curious', 'cynical', 'dark', 'defiant', 'demeaning', 'depressing',
-  'derisive', 'didactic', 'disdainful', 'disgusted', 'disturbed', 'distressing', 'dramatic', 'dreary', 'earnest',
-  'embarrassed', 'empathetic', 'energetic', 'enthusiastic', 'excited', 'exhilarated', 'exuberant', 'farcical',
-  'foreboding', 'frantic', 'frightened', 'frustrated', 'furious', 'ghoulish', 'gloomy', 'grand', 'grim', 'gritty',
-  'hard', 'harsh', 'hilarious', 'hopeful', 'hopeless', 'horrified', 'hostile', 'inflammatory', 'informative',
-  'insecure', 'inspirational', 'intense', 'intimate', 'ironic', 'joyful', 'joyous', 'light-hearted', 'lighthearted',
-  'loving', 'macabre', 'malicious', 'melancholy', 'melodramatic', 'mischievous', 'mocking', 'modest', 'mysterious',
-  'nostalgic', 'ominous', 'optimistic', 'philosophical', 'playful', 'powerful', 'pretentious', 'provocative',
-  'reflective', 'respectful', 'ridiculous', 'romantic', 'sarcastic', 'satirical', 'scathing', 'sentimental', 'serene',
-  'serious', 'shocking', 'sincere', 'sinister', 'skeptical', 'somber', 'suspense', 'suspenseful', 'sympathetic',
-  'tense', 'thoughtful', 'tragic', 'vibrant', 'vindictive', 'whimsical', 'wistful', 'witty', 'wonder', 'wry', 'zealous',
+  'antagonistic', 'anxious', 'apathetic', 'apologetic', 'appreciative', 'approving', 'arrogant', 'assertive',
+  'audacious', 'authoritarian', 'awestruck', 'baffled', 'bewildered', 'biting', 'bitter', 'bleak', 'blunt', 'bold',
+  'brisk', 'callous', 'calm', 'campy', 'candid', 'cautionary', 'celebratory', 'cheerful', 'cliché', 'clinical',
+  'comforting', 'commanding', 'compassionate', 'complex', 'complicated', 'conceited', 'condescending', 'critical',
+  'cruel', 'curious', 'cynical', 'dark', 'defiant', 'demeaning', 'depressing', 'derisive', 'derogatory', 'didactic',
+  'dignified', 'disapproving', 'disdainful', 'disgusted', 'disheartening', 'disrespectful', 'distressing', 'disturbed',
+  'doubtful', 'dramatic', 'dreary', 'dubious', 'earnest', 'embarrassed', 'empathetic', 'enchant', 'energetic',
+  'enraged', 'enthusiastic', 'euphoric', 'excited', 'exhilarated', 'exuberant', 'familiar', 'farcical', 'forceful',
+  'foreboding', 'frantic', 'frightened', 'frustrated', 'furious', 'gentle', 'ghoulish', 'gloomy', 'grand', 'grim',
+  'gritty', 'hard', 'harsh', 'hilarious', 'hopeful', 'hopeless', 'horrified', 'hostile', 'hum', 'impartial',
+  'indifferent', 'inflammatory', 'informative', 'insecure', 'inspirational', 'instructive', 'intense', 'intimate',
+  'ironic', 'joyful', 'joyous', 'light-hearted', 'lighthearted', 'loving', 'macabre', 'malicious', 'matter of fact',
+  'mean spirited', 'melancholy', 'melodramatic', 'mischievous', 'mocking', 'modest', 'mysterious', 'nostalgic',
+  'objective', 'ominous', 'optimistic', 'pessimistic', 'philosophical', 'playful', 'powerful', 'pretentious',
+  'provocative', 'reflective', 'respectful', 'ridiculous', 'romantic', 'sarcastic', 'sardonic', 'satirical', 'scathing',
+  'sceptical', 'sentimental', 'serene', 'serious', 'shocking', 'sincere', 'sinister', 'skeptical', 'somber',
+  'straightforward', 'subjective', 'suspense', 'suspenseful', 'sympathetic', 'tense', 'thoughtful', 'tragic', 'urgent',
+  'vibrant', 'vindictive', 'whimsical', 'wistful', 'witty', 'wonder', 'wry', 'zealous',
 ]);
 
 type TermIndex = Map<string, { id: string; weight: number }[]>;
