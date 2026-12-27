@@ -23,6 +23,7 @@
     "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p web --noEmit && tsc -p web/tsconfig.node.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "tags": "npm run tags -w server --",
     "eval": "npm run eval -w server --",
+    "plex-history": "npm run plex-history -w server --",
     "icons": "npm run icons -w web"
   },
   "devDependencies": {
