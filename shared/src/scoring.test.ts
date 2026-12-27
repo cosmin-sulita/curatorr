@@ -259,6 +259,22 @@ describe('rankMovies', () => {
     ]);
   });
 
+  it('puts a clear example of the theme or mood before a better-rated borderline one', () => {
+    // 6 points of rating apart for the theme and 2 for the mood, with room for the daily jitter (±1.5 each).
+    const clearHeist = movie({ themes: { heist: 6 }, ratings: { rt: 80 } });
+    const partlyHeist = movie({ themes: { heist: 2 }, ratings: { rt: 92 } });
+    expect(rank([partlyHeist, clearHeist], { theme: 'heist' })[0]!.movie.id).toBe(clearHeist.id);
+    const clearlyDark = movie({ moods: { dark: 6 }, ratings: { rt: 80 } });
+    const partlyDark = movie({ moods: { dark: 2 }, ratings: { rt: 84 } });
+    expect(rank([partlyDark, clearlyDark], { mood: 'dark' })[0]!.movie.id).toBe(clearlyDark.id);
+  });
+
+  it('still puts a far better-rated match first, however clear the other one is', () => {
+    const clear = movie({ themes: { heist: 6 }, moods: { light: 6 }, ratings: { rt: 40, imdb: 5 } });
+    const loose = movie({ themes: { heist: 2 }, moods: { light: 2 }, ratings: { rt: 90, imdb: 7 } });
+    expect(rank([clear, loose], { theme: 'heist', mood: 'light' })[0]!.movie.id).toBe(loose.id);
+  });
+
   it('returns only exact matches when there are enough', () => {
     const exact = Array.from({ length: 8 }, () => movie({ themes: { heist: 2 } }));
     const other = movie({ ratings: { rt: 100 } });
@@ -470,6 +486,17 @@ describe('wizardOptions', () => {
     expect(res.total).toBe(10);
   });
 
+  it('pictures a clear example of the theme or mood, not just the best-rated movie with it', () => {
+    const partly = movie({ themes: { heist: 2 }, moods: { dark: 2 }, ratings: { rt: 100 } });
+    const clear = movie({ themes: { heist: 6 }, moods: { dark: 6 }, ratings: { rt: 96 } });
+    const other = movie({ themes: { heist: 2 }, moods: { dark: 2 } });
+    const movies = [partly, clear, other, movie()];
+    const picture = (step: 'theme' | 'mood', id: string) =>
+      wizardOptions(movies, step, {}, { image }).options.find((o) => o.id === id)!.images[0];
+    expect(picture('theme', 'heist')).toBe(clear.posterUrl);
+    expect(picture('mood', 'dark')).toBe(clear.fanartUrl);
+  });
+
   it('features a different movie on each genre card', () => {
     const shared = movie({ genres: ['Action', 'Adventure'], ratings: { rt: 100 } });
     const movies = [shared, ...Array.from({ length: 4 }, () => movie({ genres: ['Action', 'Adventure'] }))];
@@ -570,6 +597,19 @@ describe('sagas in picks', () => {
     expect(first.tier).toBe(0);
     expect(first.reasons.map((r) => r.label)).toContain('Start of Back to the Future');
     expect(ranked.some((r) => r.movie.id === p2.id)).toBe(false);
+  });
+
+  it('ranks the first part by how clearly its sequel fits the answers', () => {
+    const p1 = part(57, 1, 2, { ratings: { rt: 80 } });
+    const p2 = part(57, 2, 2, { themes: { 'time-travel': 6 } });
+    // Rated 5 points better, but only just about time travel.
+    const others = Array.from({ length: 6 }, () =>
+      movie({ genres: ['Comedy'], themes: { 'time-travel': 2 }, ratings: { rt: 90 } }),
+    );
+    const library = [p1, p2, ...others];
+    const sagas = sagaState(library, new Set());
+    const ranked = rankMovies(eligibleMovies(library, ctx({ sagas })), { theme: 'time-travel' }, [], opts(sagas));
+    expect(ranked[0]!.movie.id).toBe(p1.id);
   });
 
   it('does not swap in a first part from another genre', () => {
