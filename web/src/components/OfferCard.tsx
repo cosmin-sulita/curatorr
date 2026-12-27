@@ -3,10 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CalendarHeart, ListChecks, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { closeWhichSeen, errorMessage, sawYearReview, wizardQuery } from '../lib/api';
+import { closeWhichSeen, errorMessage, sawYearReview, useYearReview, wizardQuery } from '../lib/api';
 import { WHICH_SEEN } from '../lib/marks';
 import { holdTaps, justArrived, Link } from '../lib/router';
-import { yearUrl } from '../lib/year';
+import { bestPosters, yearUrl } from '../lib/year';
+import { PosterFan } from './FanCard';
 import { focusTitle } from './Title';
 import { useToast } from './Toast';
 
@@ -18,7 +19,7 @@ export function WhichSeenCard({ offered }: { offered: boolean }) {
     <OfferCard
       offered={offered}
       to={WHICH_SEEN}
-      icon={<ListChecks className="size-5" aria-hidden />}
+      picture={<Plate icon={<ListChecks className="size-5" aria-hidden />} />}
       title="Which have you seen?"
       subtitle="They'll stay out of your picks"
       without={{ whichSeen: undefined }}
@@ -36,7 +37,7 @@ export function YearCard({ year }: { year: number | undefined }) {
     <OfferCard
       offered={year != null}
       to={yearUrl(came)}
-      icon={<CalendarHeart className="size-5" aria-hidden />}
+      picture={<YearPosters year={came} />}
       title={`Your ${came} in review`}
       subtitle="What you watched, and who with"
       without={{ yearReview: undefined }}
@@ -46,6 +47,21 @@ export function YearCard({ year }: { year: number | undefined }) {
   );
 }
 
+/** Posters from the year. They come with the whole review, so the story opens at once. */
+function YearPosters({ year }: { year: number }) {
+  const { data, isPending } = useYearReview(year);
+  const posters = bestPosters(data?.review ?? null);
+  return posters.length > 0 || isPending ? (
+    <PosterFan images={posters} small />
+  ) : (
+    <Plate icon={<CalendarHeart className="size-5" aria-hidden />} />
+  );
+}
+
+const Plate = ({ icon }: { icon: ReactNode }) => (
+  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-raised text-indigo-300">{icon}</span>
+);
+
 /**
  * Something to open, above the first question's answers, with ✕ to keep it away. It only comes with the question.
  * Offered later, after "How was it?" say, it waits for the next time, or it would push down what they're about to tap.
@@ -53,7 +69,7 @@ export function YearCard({ year }: { year: number | undefined }) {
 function OfferCard({
   offered,
   to,
-  icon,
+  picture,
   title,
   subtitle,
   without,
@@ -62,7 +78,7 @@ function OfferCard({
 }: {
   offered: boolean;
   to: string;
-  icon: ReactNode;
+  picture: ReactNode;
   title: string;
   subtitle: string;
   /** What to take out of the first question's answer, so the card goes at once. */
@@ -119,9 +135,7 @@ function OfferCard({
               onClick={(e) => justArrived() && e.preventDefault()}
               className="press-row flex min-w-0 flex-1 items-center gap-4 rounded-2xl py-3 pl-4 transition"
             >
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-raised text-indigo-300">
-                {icon}
-              </span>
+              {picture}
               <span className="min-w-0 flex-1">
                 <span className="block leading-snug font-semibold">{title}</span>
                 <span className="block text-sm text-muted">{subtitle}</span>

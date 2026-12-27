@@ -4,24 +4,28 @@ import { Link } from '../lib/router';
 import { Img, PICTURE, sized } from './ui';
 
 /** How each poster leans, by how many there are: three fan out like a hand of cards, two lean apart, one stands. */
-const TILTS = [[''], ['-rotate-6 translate-x-2', 'rotate-6 -translate-x-2'], ['-rotate-6 translate-x-4', 'z-10', 'rotate-6 -translate-x-4']];
+const TILTS = [[''], ['-rotate-6', 'rotate-6'], ['-rotate-6', 'z-10', 'rotate-6']];
 
 /**
  * Up to three posters, centred in the room three take, so cards stacked above each other line up. `isolate` keeps
  * the middle poster's lift inside the fan, so a loading overlay on the card covers all three. Small posters, at a fan's
- * size (questionPicture in lib/api.ts loads the themes' ones ahead at the same size).
+ * size (questionPicture in lib/api.ts loads the themes' ones ahead at the same size). `small` ones take an icon's place.
  */
-export function PosterFan({ images }: { images: string[] }) {
+export function PosterFan({ images, small = false }: { images: string[]; small?: boolean }) {
   const shown = images.slice(0, 3).map((src) => sized(src, PICTURE.fan));
   const tilt = TILTS[shown.length - 1] ?? [];
   return (
-    <span className="-mr-2 isolate flex w-30 shrink-0 items-center justify-center sm:w-33" aria-hidden>
+    <span
+      className={clsx('isolate flex shrink-0 items-center justify-center', small ? 'size-11' : '-mr-2 w-30 sm:w-33')}
+      aria-hidden
+    >
       {shown.map((src, i) => (
         <Img
           key={src}
           src={src}
           className={clsx(
-            'h-14 w-10 rounded-md object-cover shadow-lg shadow-black/50 ring-1 ring-black/40 sm:h-16 sm:w-11',
+            'shrink-0 rounded-md object-cover shadow-lg shadow-black/50 ring-1 ring-black/40',
+            small ? '-mx-2.75 h-12 w-8' : '-mx-2 h-14 w-10 sm:h-16 sm:w-11',
             tilt[i],
           )}
         />

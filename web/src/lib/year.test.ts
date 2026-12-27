@@ -1,6 +1,19 @@
 import type { YearMovie, YearReview } from '@curatorr/shared';
 import { describe, expect, it } from 'vitest';
-import { busiestMonths, cardTitle, lastPosters, timesOver, watchTime, yearCards, yearFrom, yearHint, yearUrl } from './year';
+import {
+  bestPosters,
+  busiestMonths,
+  cardGlow,
+  cardPosters,
+  cardTitle,
+  lastPosters,
+  timesOver,
+  watchTime,
+  yearCards,
+  yearFrom,
+  yearHint,
+  yearUrl,
+} from './year';
 
 const movie = (tmdbId: number, posterUrl: string | null = `/${tmdbId}.jpg`): YearMovie => ({
   tmdbId,
@@ -30,6 +43,8 @@ const review = (counts: Record<number, number>, over: Partial<YearReview> = {}):
     ...over,
   };
 };
+const sam = { profile: { id: 2, name: 'Sam', avatarUrl: null }, movies: 2, posters: ['/301.jpg', '/300.jpg'] };
+const kids = { profile: { id: 3, name: 'Kids', avatarUrl: null }, movies: 1, posters: ['/301.jpg'] };
 
 describe('the year in review, in words', () => {
   it('has an address', () => {
@@ -43,7 +58,7 @@ describe('the year in review, in words', () => {
       { 3: 5, 4: 1 },
       {
         moods: [{ id: 'dark', movies: 3, posters: [] }],
-        together: [{ profile: { id: 2, name: 'Sam', avatarUrl: null }, movies: 2 }],
+        together: [sam],
         loved: [movie(1)],
       },
     );
@@ -82,6 +97,9 @@ describe('the year in review, in words', () => {
       line: '3 movies each',
     });
     expect(busiestMonths(review({ 0: 2, 5: 2, 11: 2 }))).toMatchObject({ title: 'Month by month', line: '2 movies each' });
+    // Its last six movies are shown.
+    const busy = busiestMonths(review({ 0: 1, 10: 8 }));
+    expect([busy.month, busy.movies.map((m) => m.tmdbId)]).toEqual([10, [1002, 1003, 1004, 1005, 1006, 1007]]);
   });
 
   it("says in Settings which year there's a review of, or how to get one", () => {
@@ -95,5 +113,35 @@ describe('the year in review, in words', () => {
     const r = review({}, { months: [{ month: 0, movies: [movie(1), movie(2)] }, { month: 1, movies: [movie(3, null), movie(4), movie(1)] }] });
     expect(lastPosters(r)).toEqual(['/1.jpg', '/4.jpg', '/2.jpg']);
     expect(lastPosters(null)).toEqual([]);
+    // The first question's card starts with those they loved, the last one first.
+    expect(bestPosters({ ...r, loved: [movie(2), movie(4)] })).toEqual(['/4.jpg', '/2.jpg', '/1.jpg']);
+    expect(bestPosters(null)).toEqual([]);
+  });
+
+  it('knows the posters of each card, to load them before it comes, and which one lights it', () => {
+    const r = review(
+      { 3: 2, 4: 1 },
+      {
+        most: { movie: movie(301), times: 2 },
+        moods: [{ id: 'dark', movies: 2, posters: ['/400.jpg', '/300.jpg'] }],
+        together: [sam, kids],
+        loved: [movie(300), movie(5, null), movie(301)],
+      },
+    );
+    expect(Object.fromEntries(yearCards(r).map((c) => [c, cardPosters(c, r)]))).toEqual({
+      opening: ['/400.jpg', '/301.jpg', '/300.jpg'],
+      total: ['/301.jpg'],
+      months: ['/300.jpg', '/301.jpg'],
+      moods: ['/400.jpg', '/300.jpg'],
+      together: ['/301.jpg', '/300.jpg'],
+      loved: ['/300.jpg', '/301.jpg'],
+      all: ['/300.jpg', '/301.jpg', '/400.jpg'],
+    });
+    expect(yearCards(r).map((c) => cardGlow(c, r))).toEqual([
+      null, '/301.jpg', '/300.jpg', '/400.jpg', '/301.jpg', '/300.jpg', null,
+    ]);
+    // Without a movie watched twice, the year's last one lights the total.
+    expect(cardGlow('total', { ...r, most: null })).toBe('/400.jpg');
+    expect(cardGlow('total', review({}))).toBeNull();
   });
 });

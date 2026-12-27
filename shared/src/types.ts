@@ -363,8 +363,8 @@ export interface YearReview {
   most: { movie: YearMovie; times: number } | null;
   /** Up to three, the most watched first. */
   moods: { id: string; movies: number; posters: string[] }[];
-  /** Who watched the same movies the same evenings, the most first. */
-  together: { profile: { id: number; name: string; avatarUrl: string | null }; movies: number }[];
+  /** Who watched the same movies the same evenings, the most first, with posters of the last ones. */
+  together: { profile: { id: number; name: string; avatarUrl: string | null }; movies: number; posters: string[] }[];
   /** Those they said they loved. */
   loved: YearMovie[];
   /** The months they watched something in, 0 for January, with the movies in the order they were watched. */

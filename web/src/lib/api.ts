@@ -435,16 +435,20 @@ export function useWhichSeen(q: string, enabled = true) {
 export const closeWhichSeen = () => api<{ ok: true }>('/api/which-seen/close', { method: 'POST', json: {} });
 
 /** What the profile watched in `year`, or in the latest year there's a review of. */
-export function useYearReview(year?: number) {
-  const qc = useQueryClient();
-  const latest = [...keys.yearReview, 'latest'];
-  return useQuery({
-    queryKey: year ? [...keys.yearReview, year] : latest,
+export const yearReviewQuery = (year?: number) =>
+  queryOptions({
+    queryKey: [...keys.yearReview, year ?? 'latest'],
     queryFn: () => api<YearReviewResponse>(withQuery('/api/year-review', { year })),
     staleTime: FRESH_QUESTIONS,
+  });
+
+export function useYearReview(year?: number) {
+  const qc = useQueryClient();
+  return useQuery({
+    ...yearReviewQuery(year),
     // Settings has the latest year already, so it opens at once from there.
     placeholderData: () => {
-      const there = qc.getQueryData<YearReviewResponse>(latest);
+      const there = qc.getQueryData(yearReviewQuery().queryKey);
       return year && there?.review?.year === year ? there : undefined;
     },
   });

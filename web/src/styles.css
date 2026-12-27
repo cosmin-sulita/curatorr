@@ -23,8 +23,15 @@
   --color-imdb: #f5c518;
 }
 
-/* A small phone, like an iPhone SE. Before `short`, which wins where both hold. */
+/* A small phone, like an iPhone SE. Before `beside` and `short`, which win where they hold too. */
 @custom-variant low (@media (max-height: 700px));
+
+/* Room for pictures beside the words: a wide screen, or a phone held sideways. */
+@custom-variant beside {
+  @media (min-width: 64rem), (min-width: 35rem) and (max-height: 500px) {
+    @slot;
+  }
+}
 
 /* A phone held sideways: about 320 to 440 points tall, less in a browser. */
 @custom-variant short (@media (max-height: 500px));

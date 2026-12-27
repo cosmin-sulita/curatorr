@@ -93,9 +93,10 @@ export function yearReview(
     most: mostWatched(entries),
     moods: topMoods(movies),
     together: others
-      .map(({ profile, diary }) => ({ profile, movies: sharedWith(watchedOnly(diary), entries) }))
-      .filter((o) => o.movies > 0)
-      .sort((a, b) => b.movies - a.movies),
+      .map(({ profile, diary }) => ({ profile, shared: sharedWith(watchedOnly(diary), entries) }))
+      .filter((o) => o.shared.length > 0)
+      .sort((a, b) => b.shared.length - a.shared.length)
+      .map(({ profile, shared }) => ({ profile, movies: shared.length, posters: lastPosters(shared).slice(0, POSTERS) })),
     loved: movies.filter((e) => loved.has(e.tmdbId)).map(toYearMovie),
     months: [...groupBy(entries, (e) => evening(e.at).getMonth())].map(([month, watched]) => ({
       month,
@@ -122,18 +123,21 @@ function topMoods(movies: DiaryEntry[]): YearReview['moods'] {
     .sort((a, b) => b.movies.length - a.movies.length)
     .slice(0, TOP_MOODS)
     .map((m) => {
-      const all = m.movies.flatMap((e) => e.movie.posterUrl ?? []).reverse();
+      const all = lastPosters(m.movies);
       const posters = [...all.filter((p) => !shown.has(p)), ...all.filter((p) => shown.has(p))].slice(0, POSTERS);
       for (const p of posters) shown.add(p);
       return { id: m.id, movies: m.movies.length, posters };
     });
 }
 
-/** How many movies of `entries` this person watched too, the same evenings. */
-function sharedWith(theirs: DiaryEntry[], entries: DiaryEntry[]): number {
+/** The movies of `entries` this person watched too, the same evenings. */
+function sharedWith(theirs: DiaryEntry[], entries: DiaryEntry[]): DiaryEntry[] {
   const times = groupBy(theirs, (e) => e.tmdbId);
-  return distinct(entries.filter((e) => times.get(e.tmdbId)?.some((t) => sameViewing(t.at, e.at)))).length;
+  return distinct(entries.filter((e) => times.get(e.tmdbId)?.some((t) => sameViewing(t.at, e.at))));
 }
+
+/** Their posters, the last ones watched first. */
+const lastPosters = (movies: DiaryEntry[]) => movies.flatMap((e) => e.movie.posterUrl ?? []).reverse();
 
 /** The year whose review the first question offers: this one from 26 December on, last year's through January. */
 export function yearToOffer(now: number): number | null {
