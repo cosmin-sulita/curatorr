@@ -1,7 +1,7 @@
 // The wizard's questions: which answers to offer, how many movies each keeps, their pictures, and when to skip one.
 import { matchesGenre, matchesMood, matchesTheme, matchesTime } from './criteria.ts';
 import { qualityScore } from './quality.ts';
-import { MAX_RESULTS } from './ranking.ts';
+import { MAX_RESULTS, answerPoints } from './ranking.ts';
 import { seasonFor, shelfMovies, type ShelfOptions } from './shelves.ts';
 import {
   GENRES,
@@ -27,26 +27,24 @@ export interface FacetOptions extends ShelfOptions {
   now?: number;
 }
 
-function byQuality(a: Movie, b: Movie) {
-  return qualityScore(b.ratings) - qualityScore(a.ratings);
-}
-
+/** A card's pictures: its best-rated movies, and for a theme or mood (`answer`) the ones that fit it clearly first. */
 function topImages(
   movies: Movie[],
   kind: 'fanart' | 'poster',
   count: number,
   opts: FacetOptions,
-  used?: Set<number>,
+  used: Set<number>,
+  answer: Pick<Criteria, 'theme' | 'mood'> = {},
 ): string[] {
   const out: string[] = [];
-  const sorted = [...movies].sort(byQuality);
+  const points = new Map(movies.map((m) => [m, qualityScore(m.ratings) + answerPoints(m, answer)]));
+  const sorted = [...movies].sort((a, b) => points.get(b)! - points.get(a)!);
   // Prefer movies not already featured on another card.
-  const ordered = used ? [...sorted.filter((m) => !used.has(m.id)), ...sorted.filter((m) => used.has(m.id))] : sorted;
-  for (const m of ordered) {
+  for (const m of [...sorted.filter((m) => !used.has(m.id)), ...sorted.filter((m) => used.has(m.id))]) {
     const url = opts.image(m, kind);
     if (!url) continue;
     out.push(url);
-    used?.add(m.id);
+    used.add(m.id);
     if (out.length >= count) break;
   }
   return out;
@@ -125,7 +123,7 @@ export function wizardOptions(
         label: t.label,
         icon: t.icon,
         count: movies.length,
-        images: topImages(movies, 'poster', 3, opts, used),
+        images: topImages(movies, 'poster', 3, opts, used, { theme: t.id }),
       }));
   } else if (step === 'mood') {
     const used = new Set<number>();
@@ -137,7 +135,7 @@ export function wizardOptions(
         description: md.description,
         icon: md.icon,
         count: movies.length,
-        images: topImages(movies, 'fanart', 1, opts, used),
+        images: topImages(movies, 'fanart', 1, opts, used, { theme: c.theme, mood: md.id }),
       }));
   } else {
     options = TIME_OPTIONS.map((t) => ({

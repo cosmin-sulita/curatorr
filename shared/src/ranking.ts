@@ -30,8 +30,12 @@ import {
 } from './taxonomy.ts';
 import type { Criteria, FeedbackEvent, Movie, Reason } from './types.ts';
 
-const MAX_THEME_BONUS = 5;
-const MAX_MOOD_BONUS = 3;
+/**
+ * How much the answers count, for a movie that clearly fits them; a borderline one gets about a third. So a clear
+ * example comes before one rated up to 10 points better for a theme, or 6 for a mood (decided with the maintainer).
+ */
+const MAX_THEME_BONUS = 15;
+const MAX_MOOD_BONUS = 9;
 const TAG_SATURATION = 6;
 /** The next part of a saga the profile has started. */
 export const NEXT_PART_BONUS = 4;
@@ -114,6 +118,13 @@ export function tagStrength(score: number | undefined) {
   return Math.min(score ?? 0, TAG_SATURATION) / TAG_SATURATION;
 }
 
+/** The points for how strongly a movie fits the theme and mood asked for. */
+export function answerPoints(m: Movie, c: Pick<Criteria, 'theme' | 'mood'>) {
+  const theme = c.theme ? MAX_THEME_BONUS * tagStrength(m.themes[c.theme]) : 0;
+  const mood = c.mood ? MAX_MOOD_BONUS * tagStrength(m.moods[c.mood]) : 0;
+  return theme + mood;
+}
+
 /** "45m", "1h 05m", "2h": the pick's header and its chips write a length the same way. */
 export function formatRuntime(minutes: number) {
   const h = Math.floor(minutes / 60);
@@ -190,7 +201,8 @@ export function surpriseOrder(ranked: RankedMovie[], opts: RankOptions): RankedM
 /**
  * A matching sequel whose earlier part is unwatched brings in that part instead, as long as it fits the genre and time
  * answers, what was wrong with the picks before, and a season's shortcut. On "Just arrived" it needn't be new, nor on
- * the watchlist on "Watchlist". Adds those first parts to `base`, and answers them: they rank as exact matches.
+ * the watchlist on "Watchlist". Adds those first parts to `base`, and answers them with their sequel's `answerPoints`
+ * (the best, of several): they rank as exact matches, as clearly as the sequel fits.
  */
 function pullInFirstParts(
   base: Movie[],
@@ -200,8 +212,8 @@ function pullInFirstParts(
   season: SeasonDef | undefined,
   now: number,
   wanted: Set<number>,
-): Set<number> {
-  const startsFor = new Set<number>();
+): Map<number, number> {
+  const startsFor = new Map<number, number>();
   const eligibleById = new Map(eligible.map((m) => [m.id, m]));
   const inBase = new Set(base.map((m) => m.id));
   for (const parts of sagas.owned.values()) {
@@ -210,7 +222,7 @@ function pullInFirstParts(
       if (!first || !matchesCriteria(sequel, c) || !matchesShelf(sequel, c.shelf, now, wanted)) continue;
       if (!matchesGenre(first, c.genre) || !matchesTime(first, c.time) || !fitsLimits(first, c)) continue;
       if (season && !inSeason(first, season)) continue;
-      startsFor.add(first.id);
+      startsFor.set(first.id, Math.max(startsFor.get(first.id) ?? 0, answerPoints(sequel, c)));
       if (!inBase.has(first.id)) {
         base.push(first);
         inBase.add(first.id);
@@ -224,7 +236,7 @@ function pullInFirstParts(
  * What a saga means for a pick: to start one ("Start a saga"), a saga is judged by all its parts, and says how many it
  * has; the next part of a started one gets NEXT_PART_BONUS; a first part brought in for its sequel says it starts one.
  */
-function sagaPart(m: Movie, sagas: SagaState, startingSaga: boolean, startsFor: Set<number>) {
+function sagaPart(m: Movie, sagas: SagaState, startingSaga: boolean, startsFor: Map<number, number>) {
   const reasons: Reason[] = [];
   const owned = m.saga ? sagas.owned.get(m.saga.id) : undefined;
   if (startingSaga && owned && m.saga) {
@@ -274,7 +286,7 @@ export function rankMovies(
       (!startingSaga || sagas.starters.has(m.id)),
   );
   const startsFor = startingSaga
-    ? new Set<number>()
+    ? new Map<number, number>()
     : pullInFirstParts(base, eligible, c, sagas, season, opts.now, signals.wanted);
 
   const watchingAgain = c.shelf === WATCH_AGAIN.id;
@@ -295,8 +307,6 @@ export function rankMovies(
   const ranked = base.map((m): RankedMovie => {
     const quality = qualityScore(m.ratings);
     const saga = sagaPart(m, sagas, startingSaga, startsFor);
-    const theme = c.theme ? MAX_THEME_BONUS * tagStrength(m.themes[c.theme]) : 0;
-    const mood = c.mood ? MAX_MOOD_BONUS * tagStrength(m.moods[c.mood]) : 0;
     const adj = personalAdjustment(m, signals, opts);
     const before = opts.seen?.get(m.id);
     const wantedBy = opts.wantedBy?.get(m.id);
@@ -304,7 +314,7 @@ export function rankMovies(
     const others = onWatchlist ? Math.max(0, (wantedBy?.watchlist.length ?? 0) - 1) : 0;
     const parts: ScoreParts = {
       quality: saga.rating ?? quality,
-      answers: theme + mood,
+      answers: Math.max(answerPoints(m, c), startsFor.get(m.id) ?? 0),
       season: season && onHoliday(m, season) ? SEASON_BONUS : 0,
       saga: saga.bonus * WANTED_WEIGHT,
       taste: taste.get(m.id) ?? 0,
