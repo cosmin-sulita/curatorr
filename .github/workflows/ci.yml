@@ -117,6 +117,19 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+          # The README's example of pinning a version and the bug report's version field show the top version, so
+          # the release commit updates them too.
+          minor=${version%.*}
+          stale=
+          expect() {
+            grep -qF -- "$2" "$1" && return
+            echo "::error file=$1::The newest version is $version, so this file must say: $2"
+            stale=1
+          }
+          expect README.md "curatorr:$minor\` gets only the fixes for $minor, and \`:$version\` stays"
+          expect .github/ISSUE_TEMPLATE/bug_report.yml "placeholder: $version"
+          if [ -n "$stale" ]; then exit 1; fi
+
           # Between releases the top version is the latest release. A new one must be newer: latest
           # follows it, and an older build would run on a database migrated by a newer one.
           if ! latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName | ltrimstr("v")' 2>&1); then
