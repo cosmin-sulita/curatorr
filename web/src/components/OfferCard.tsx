@@ -41,7 +41,7 @@ export function YearCard({ year }: { year: number | undefined }) {
       subtitle="What you watched, and who with"
       without={{ yearReview: undefined }}
       save={() => sawYearReview(came)}
-      closed="It's in Settings, under Your lists, whenever you want it"
+      closed="It's in Settings, under Your picks and your year, whenever you want it"
     />
   );
 }
