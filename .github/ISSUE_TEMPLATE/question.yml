@@ -1,0 +1,20 @@
+name: Question
+description: How something works, or help with your setup.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: The README's [Troubleshooting](https://github.com/cosmin-sulita/curatorr#troubleshooting) may already have the answer. If a movie never comes up, Settings → Why isn't this offered? says what keeps it out.
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to know?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: >-
+        If it's about your setup, say how you run Curatorr, whether with Plex or Jellyfin, and its version (it's at the
+        bottom of Settings). Leave out tokens, API keys and passwords.
