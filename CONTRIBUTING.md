@@ -48,6 +48,10 @@ Node runs the server's TypeScript as it is, leaving the types out, with no build
 - There's no linter or formatter, so match the surrounding code: 2-space indent, single quotes, lines up to about 120 characters, and sparse comments that explain why.
 - If you change how picks are scored, update "How picks work" in the README as well, since it quotes the numbers.
 
+## Using AI
+
+Curatorr is built with AI coding agents, and the CLAUDE.md files are there for them. Pull requests made with AI help are welcome too, if you say so in the pull request, understand every change well enough to explain it, and have tried it in the running app. One that nobody has read or tested gets closed.
+
 ## Branches and commits
 
 - Branch from `develop` and open pull requests against it. `main` only moves when a release is made.

@@ -10,3 +10,4 @@ What changes, and why:
 - [ ] `npm run typecheck`, `npm test` and `npm run build` pass
 - [ ] New behaviour in `shared/` or `server/` comes with tests
 - [ ] UI changes work on a phone (390×844) and a desktop (1440×900)
+- [ ] If AI helped, I say so above, and I understand every change and tried it in the running app
