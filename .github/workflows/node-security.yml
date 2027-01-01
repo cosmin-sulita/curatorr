@@ -1,8 +1,8 @@
 name: Node security
 
 # Dependabot proposes new base images and packages, but says nothing when it can't: one package can hold another back,
-# as @fastify/static did with glob. This fails, which GitHub mails about, when develop's image lacks a security release
-# of Node or ships a package with a known vulnerability. Released images only get the fixes with the next release.
+# as @fastify/static did with glob. This fails, which GitHub mails about, when the image lacks a security release of
+# Node or ships a package with a known vulnerability: develop's (check and packages) or the latest release's (released).
 on:
   schedule:
     - cron: '23 6 * * 1'
@@ -40,3 +40,20 @@ jobs:
       # What the image ships, going by the lockfile, so nothing needs installing. It misses Workbox, which the service
       # worker is made of, since that's a dev dependency.
       - run: npm audit --omit=dev --audit-level=moderate
+
+  # What people run: main is the latest release. When only this one fails, the fix is on develop, waiting for a release.
+  released:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - run: node .github/scripts/node-security.mjs
+      - if: '!cancelled()'
+        run: npm audit --omit=dev --audit-level=moderate
