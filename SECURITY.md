@@ -18,6 +18,8 @@ Please don't open a public issue. Report it privately on GitHub instead, under *
 
 Say which version you found it in (it's at the bottom of Settings), how to reproduce it and what someone could do with it. Leave out real tokens and API keys, and never send your `curatorr.db` or its copies in `backups`: they hold your Plex or Jellyfin sign-in and your Radarr and Seerr API keys.
 
+If an AI tool found it, confirm it on a running Curatorr first and say how you did. Reports that nobody has checked get closed.
+
 Curatorr is maintained by one person, so a reply can take a few days. A fix ships in a release, and the advisory is published afterwards, crediting you if you'd like.
 
 ## What to report
