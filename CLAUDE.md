@@ -141,3 +141,13 @@ The feedback kinds are `shown`, `skipped`, `seen`, `never`, `accepted` and `late
 - **Publishing:** when a new top version reaches `main`, CI builds the image without the Actions cache (any job on `develop` can write to that), pushes it as `X.Y.Z` and signs it, tries that very image, tags `vX.Y.Z`, publishes the section as a GitHub Release, and only then points `X.Y` and `latest` at the image. If one of these fails, `latest` stays on the last release: re-run the failed jobs to carry on. (Re-running all jobs does nothing once the release is out.) A push to `main` without a new version publishes nothing. Don't create tags or releases by hand.
 - **Changelog check:** every run, on `develop` and pull requests too, checks that the first `## ` heading is the version, that its section isn't empty, and that it's the latest release or newer. An older one would move `latest` back, onto a database a newer build migrated. It also fails while the version examples don't show that version.
 - **Popup:** it opens after an update only when an unseen release has a `feat` or a hand-written intro (`hasHeadlineNews`). Fix-only releases are listed under Settings → What's new.
+
+## GitHub settings
+
+What they should be. A cloud session can read the rules (`gh api repos/{owner}/{repo}/rulesets`), but not the Actions and security settings, so ask the maintainer about those. Change a setting there and here together.
+
+- **`main` and `develop`:** nobody can force-push to them or delete them, and only the maintainer can push without a pull request. That needs an approval, its threads resolved and the three checks under CI above, and is squashed or rebased. CodeQL isn't a required check, since it doesn't run on Dependabot's pull requests.
+- **Release tags (`v*`):** nobody can move or delete one, and releases are immutable.
+- **Actions:** only GitHub's own and `docker/*`, pinned to a commit, with a token that can only read unless a job asks for more. Every run for an outside contributor waits for the maintainer's approval.
+- **Security:** private vulnerability reporting, Dependabot's alerts (malware too) and security updates, secret scanning with push protection, and CodeQL's default setup.
+- **Issues:** through the forms only, questions too. The wiki, projects and discussions are off.
