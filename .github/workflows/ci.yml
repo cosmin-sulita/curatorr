@@ -153,6 +153,8 @@ jobs:
     runs-on: ubuntu-latest
     # A hung build would otherwise hold main's queue, which is never cancelled, for six hours.
     timeout-minutes: 30
+    # Nothing from the cache: any job on develop can write to it, test tools included, and this image gets signed.
+    cache-mode: none
     permissions:
       contents: read
       packages: write
@@ -194,8 +196,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
       # Says which commit and run it was built from, for `gh attestation verify` (SECURITY.md).
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
