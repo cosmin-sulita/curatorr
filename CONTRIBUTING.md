@@ -14,6 +14,8 @@ npm run dev        # the same against your real Radarr and Plex or Jellyfin; set
 
 npm skips dependencies' install scripts unless `allowScripts` in `package.json` allows them. esbuild's is denied on purpose, since esbuild works without it. If a new dependency needs its script, review it and run `npm install-scripts approve <package>`.
 
+npm also waits a week before it picks a new version (`min-release-age` in `.npmrc`), since a hijacked package is usually caught by then. What the lockfile has installs either way. For a security fix that can't wait, run `npm update <package> --min-release-age=0`.
+
 The demo library has about 95 movies and three profiles (Alex, Sam and Kids). In demo mode everyone counts as the admin and no profile has a PIN. `npm run dev` keeps its database in `config/`, which git ignores.
 
 ```sh
