@@ -1,4 +1,8 @@
+blank_issues_enabled: false
 contact_links:
+  - name: Troubleshooting
+    url: https://github.com/cosmin-sulita/curatorr#troubleshooting
+    about: What goes wrong most often, and how to fix it.
   - name: Report a security problem
     url: https://github.com/cosmin-sulita/curatorr/security/advisories/new
     about: Please report it privately, not in a public issue.

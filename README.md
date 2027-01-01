@@ -213,7 +213,7 @@ Everything is set in the web UI. A few environment variables exist for special c
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. [ROADMAP.md](ROADMAP.md) lists what's planned and what isn't. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, the conventions and how to tune tags and ranking against your own library. Please report security problems privately, as [SECURITY.md](SECURITY.md) explains. To try it from source (Node 26):
+Questions, bug reports and ideas are welcome [as issues](https://github.com/cosmin-sulita/curatorr/issues/new/choose), and so are pull requests. [ROADMAP.md](ROADMAP.md) lists what's planned and what isn't. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, the conventions and how to tune tags and ranking against your own library. Please report security problems privately, as [SECURITY.md](SECURITY.md) explains. To try it from source (Node 26):
 
 ```sh
 npm install
