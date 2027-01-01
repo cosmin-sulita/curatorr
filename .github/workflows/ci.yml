@@ -16,9 +16,11 @@ concurrency:
 
 # Actions are pinned to commits, with their release in a comment: the image job pushes the image
 # everyone pulls, and a tag can be moved. Nothing pushes with git, so checkouts don't keep the token.
+#
+# The branch rules on GitHub ask for three of these jobs by name: test (26), image-check and version. Rename one there
+# at the same time, or every pull request waits for a check that never comes.
 jobs:
   test:
-    # The branch rules on GitHub ask for this name: change both together.
     name: test (26)
     runs-on: ubuntu-latest
     timeout-minutes: 10
